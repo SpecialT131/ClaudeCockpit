@@ -1,0 +1,1 @@
+Kennzeichnet die GitHub-Fassung von Claude Cockpit: Tests, die interne Dokumentation prüfen, werden hier übersprungen.

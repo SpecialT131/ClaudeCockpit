@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!--
+  index.html
+  Zweck: Raster aus xterm.js-6.0.0-Kacheln (WebGL oder DOM), gesteuert vom Host über postMessage (probe.js). Nur lokale
+         Dateien unter https://p2.example/ (CSP), keine Netzzugriffe. Gehört zu tests/TerminalLoadProbe, nicht zur
+         Oberfläche des Cockpits.
+  Stand: 2026-11-16
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'">
+  <title>P2 Prüfung</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="probe.css">
+</head>
+<body>
+  <div id="grid"></div>
+  <script src="vendor/xterm/xterm.js"></script>
+  <script src="vendor/xterm/addon-fit.js"></script>
+  <script src="vendor/xterm/addon-webgl.js"></script>
+  <script src="probe.js"></script>
+</body>
+</html>

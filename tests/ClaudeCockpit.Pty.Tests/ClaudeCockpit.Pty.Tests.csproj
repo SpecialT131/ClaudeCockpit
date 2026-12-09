@@ -1,0 +1,46 @@
+﻿<!--
+  ClaudeCockpit.Pty.Tests – Tests der ConPTY-Ansteuerung mit echten Prozessen (cmd.exe, powershell.exe)
+  Stand: 2026-11-22
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Die Tests rufen die internen Funktionszeiger-Hüllen von ConPtyApi und Kernel32.ReadFile auf. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ClaudeCockpit.Pty\ClaudeCockpit.Pty.csproj" />
+    <!-- Nur für die Build-Reihenfolge: Die Experimente (PassThroughExperimentTests) starten ConsoleProbe.exe
+         aus dessen eigenem Ausgabeordner (Probe.ProbePath); die Assembly wird nicht referenziert. Private="false":
+         sonst kopiert das SDK exe, deps.json und runtimeconfig.json der Probe ohne ihre DLL hierher. -->
+    <ProjectReference Include="..\ConsoleProbe\ConsoleProbe.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <!-- Ebenso der Weiterleiter der Statuszeile (StatusLineForwarderProcessTests startet cockpit-statusline.exe aus
+         src\ClaudeCockpit.StatusLine\bin\<Konfiguration>\net10.0\). -->
+    <ProjectReference Include="..\..\src\ClaudeCockpit.StatusLine\ClaudeCockpit.StatusLine.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <!-- das Prüfprogramm claude-task-probe.exe im Modus focus in der gebündelten ConPTY
+         (ClaudeTaskProbeFocusTests startet eine Kopie aus tests\ClaudeTaskProbe\bin\<Konfiguration>\net10.0\win-x64\). -->
+    <ProjectReference Include="..\ClaudeTaskProbe\ClaudeTaskProbe.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fixtures (z. B. osc-sequenzen.bin für die Betriebsart emit) ins Ausgabeverzeichnis, wie Core.Tests. -->
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\ConPtyBundle.targets" />
+
+</Project>

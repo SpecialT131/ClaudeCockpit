@@ -1,0 +1,304 @@
+/*
+  messages.css
+  Zweck: Gestaltung der gemeinsamen Nachrichtenliste (message-list.js: .msg-*), des Reiters „Nachrichten“ der
+         Seitenleiste (messages-tab.js: .messages-*) und des Reiters „Nachrichten“ der Detailansicht (agent-detail.js:
+         .detail__panel--messages, Rundenköpfe, Fuß, Zeilen auf dem Grund der Schublade). Eigene Datei, weil die Liste
+         eine eigene Komponente ist und agents.css sonst ein zweites
+         Konzept bekäme. index.html und agents.html laden sie nach agents.css.
+  Stand: 2026-12-01
+*/
+
+/* ---------- Reiter „Nachrichten“ der Seitenleiste ---------- */
+
+/* Kopf (Filterfeld) steht fest, nur die Liste rollt. */
+.sidebar__panel.messages-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.messages-head {
+  flex: none;
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.messages-filter {
+  width: 100%;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-reading);
+}
+
+.messages-filter::placeholder {
+  color: var(--wb-text-3);
+  opacity: 1;
+}
+
+.messages-filter:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.messages-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--space-half) 0 var(--space-1);
+}
+
+/* ---------- Liste (message-list.js) ---------- */
+
+.msg-dropped,
+.msg-empty {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--wb-text-3);
+}
+
+.msg-empty {
+  font-size: var(--wb-fs-reading);
+}
+
+/* „Ältere Einträge zeigen (‹n›)“ über der ersten Zeile, über die ganze Breite. */
+.msg-older {
+  display: flex;
+  justify-content: center;
+  width: calc(100% - 2 * var(--space-1));
+  margin: var(--space-half) var(--space-1);
+}
+
+.msg-older:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* Kopf eines Abschnitts in Normalschreibung. */
+.msg-group__head {
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-half);
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.msg-group__footer {
+  margin: 0;
+  padding: var(--space-half) var(--space-1) var(--space-1) calc(var(--space-1) + 2.75em + var(--space-half));
+  color: var(--wb-text-3);
+}
+
+/* Zeile: Grund der Seitenleiste, Trennlinie unten; aufgeklappt auf dem Grund der Kacheln. */
+.msg-row {
+  background: var(--wb-panel);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.msg-row--open {
+  background: var(--wb-card);
+}
+
+/* Ziel nach „Zum Agenten“: innerer Streifen links in der Akzentfarbe. */
+.msg-row[data-target="true"] {
+  box-shadow: inset 2px 0 0 var(--wb-accent);
+}
+
+/* Die Zeile selbst ist ein Knopf (Klick, Leertaste, Eingabetaste klappen auf). */
+.msg-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.msg-row__main:hover {
+  background: var(--wb-panel-hover);
+}
+
+.msg-row__main:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.msg-row__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.msg-row__time {
+  flex: none;
+  min-width: 2.75em;
+  color: var(--wb-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.msg-row__icon,
+.msg-row__arrow {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  color: var(--wb-text-3);
+}
+
+.msg-row__parties {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.msg-party {
+  color: var(--party-color, inherit);
+}
+
+/* Zusammenfassung einzeilig mit Auslassung (eine lange Zeile ohne Leerzeichen rollt nicht waagrecht). */
+.msg-row__summary,
+.msg-row__status {
+  display: block;
+  min-width: 0;
+  margin-left: calc(2.75em + var(--space-half));
+}
+
+.msg-row__summary {
+  overflow: hidden;
+  color: var(--wb-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Zustellstand · Runde: Symbol (eigenes Element) und Wörter, die Farbe kommt dazu. */
+.msg-row__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  color: var(--wb-text-3);
+}
+
+.msg-row__status[data-delivery="delivered"] {
+  color: var(--wb-state-done);
+}
+
+.msg-row__status[data-delivery="pending"] {
+  color: var(--wb-state-waiting);
+}
+
+.msg-row__status[data-delivery="sent"] {
+  color: var(--wb-text-3);
+}
+
+/* Körper (erst beim ersten Aufklappen): eingerückt unter die Parteien. */
+.msg-row__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-half);
+  padding: 0 var(--space-1) var(--space-1) calc(var(--space-1) + 2.75em + var(--space-half));
+  font-size: var(--wb-fs-body);
+}
+
+.msg-row__text {
+  align-self: stretch;
+  min-width: 0;
+  padding: var(--space-half) var(--space-1);
+  border-left: 3px solid var(--wb-control-line);
+  color: var(--wb-text);
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+
+.msg-row__more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.msg-row__note {
+  margin: 0;
+  color: var(--wb-text-3);
+}
+
+.msg-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+}
+
+.msg-copy:focus-visible,
+.msg-agent:focus-visible,
+.msg-workflow:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Reiter „Nachrichten“ der Detailansicht ---------- */
+
+/* Das Reiterfeld rollt; die Zeilen reichen bis 8 px an den Rand, ihr Text steht wie in den anderen Reitern bei 16 px. */
+.detail__panel--messages {
+  padding: var(--space-1) var(--space-1) var(--space-2);
+}
+
+/* Abstand zwischen den Runden. */
+.agent-detail .msg-group + .msg-group .msg-group__head {
+  padding-top: var(--space-2);
+}
+
+/* „Abschluss: läuft …“ unter der letzten Zeile der laufenden Runde: Text mit „…“ in der Farbe „läuft“. */
+.agent-detail .msg-group__footer {
+  padding-top: var(--space-1);
+  color: var(--wb-state-running);
+  font-size: var(--wb-fs-body);
+}
+
+/* Zeilen auf dem Grund der Schublade bzw. der rechten Spalte des Agentenfensters, aufgeklappt auf dem der Kacheln. */
+.agent-detail .msg-row {
+  background: var(--wb-raised);
+}
+
+.agent-detail .msg-row--open {
+  background: var(--wb-card);
+}
+
+@media (forced-colors: active) {
+  .msg-row--open {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .msg-row[data-target="true"] {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* „Im Agentenfenster zeigen“: Symbol und Wort in einer Zeile. */
+.msg-workflow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+}

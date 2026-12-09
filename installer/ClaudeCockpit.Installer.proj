@@ -1,0 +1,33 @@
+<!--
+  ClaudeCockpit.Installer.proj – baut das Setup mit Inno Setup aus dem NuGet-Paket Tools.InnoSetup
+  Aufruf: nur über scripts\build.ps1 -Setup. Das Skript stellt das Paket wieder her, liest den Pfad von ISCC.exe mit
+          „dotnet msbuild … -getProperty:InnoSetupCompiler“, prüft dessen SHA-256 und ruft dann
+          dotnet msbuild installer\ClaudeCockpit.Installer.proj -t:BuildSetup
+                 -p:AppVersion=1.0.0 -p:CockpitPublishDir=<ordner> -p:Pruefung=0|1
+  Stand: 2026-11-09
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <IsPackable>false</IsPackable>
+    <Pruefung Condition="'$(Pruefung)' == ''">0</Pruefung>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tools.InnoSetup" Version="7.1.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="BuildSetup">
+    <Error Condition="'$(AppVersion)' == ''" Text="AppVersion fehlt (-p:AppVersion=x.y.z)." />
+    <Error Condition="'$(CockpitPublishDir)' == '' Or !Exists('$(CockpitPublishDir)\ClaudeCockpit.exe')" Text="CockpitPublishDir fehlt oder enthält kein ClaudeCockpit.exe ($(CockpitPublishDir))." />
+    <Error Condition="'$(Pruefung)' != '0' And '$(Pruefung)' != '1'" Text="Pruefung muss 0 oder 1 sein ($(Pruefung))." />
+    <Error Condition="'$(InnoSetupCompiler)' == '' Or !Exists('$(InnoSetupCompiler)')" Text="ISCC.exe aus Tools.InnoSetup nicht gefunden ($(InnoSetupCompiler))." />
+    <Exec Command="&quot;$(InnoSetupCompiler)&quot; /Q --messages-jsonl &quot;/DAppVersion=$(AppVersion)&quot; &quot;/DPublishDir=$(CockpitPublishDir)&quot; &quot;/DPruefung=$(Pruefung)&quot; &quot;$(MSBuildThisFileDirectory)ClaudeCockpit.iss&quot;"
+          CustomWarningRegularExpression="&quot;severity&quot;:&quot;warning&quot;"
+          CustomErrorRegularExpression="&quot;severity&quot;:&quot;error&quot;" />
+  </Target>
+
+</Project>

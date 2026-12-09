@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  archive.html – Seite des Archivfensters
+  Stand: 2026-12-08
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-t="archive.page.title">Archiv – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/files.css">
+  <link rel="stylesheet" href="css/archive.css">
+  <script type="module" src="js/archive-main.js"></script>
+</head>
+<body>
+  <div class="ar-app" id="app">
+    <header class="ar-head wb-winhead" id="ar-head">
+      <span class="wb-winhead__icon" id="ar-head-icon"></span>
+      <h1 class="wb-winhead__title" data-t="archive.page.heading">Archiv</h1>
+      <p class="ar-readonly wb-winhead__sub" id="ar-readonly" role="status" title="Nur lesen – Packen und Verschieben gehen im Fenster „Archiv“ eines Cockpits." data-t-title="archive.page.readOnly" data-t="archive.page.readOnly" hidden>Nur lesen – Packen und Verschieben gehen im Fenster „Archiv“ eines Cockpits.</p>
+      <div class="ar-search" role="search">
+        <div class="ar-searchbox">
+          <span class="ar-searchbox__icon" id="ar-search-icon"></span>
+          <input class="ar-search__input" id="ar-query" type="search" maxlength="200" autocomplete="off" spellcheck="false"
+                 placeholder="Im Archiv suchen" data-t-placeholder="archive.page.searchPlaceholder" aria-label="Suchbegriff" data-t-aria-label="archive.page.queryLabel">
+          <kbd class="wb-kbd" aria-hidden="true" data-t="archive.page.searchKey">Strg+F</kbd>
+        </div>
+        <span class="ar-select">
+          <select class="ar-select__control" id="ar-project" aria-label="Projekt" data-t-aria-label="archive.page.projectLabel"><option value="" data-t="archive.page.allProjects">Alle Projekte</option></select>
+          <span class="ar-select__chevron" id="ar-project-chevron"></span>
+        </span>
+        <span class="ar-select">
+          <select class="ar-select__control" id="ar-range" aria-label="Zeitraum" data-t-aria-label="archive.page.rangeLabel">
+            <option value="all" data-t="archive.page.rangeAll">Gesamter Zeitraum</option>
+            <option value="today" data-t="archive.page.rangeToday">heute</option>
+            <option value="7" data-t="archive.page.range7">letzte 7 Tage</option>
+            <option value="30" data-t="archive.page.range30">letzte 30 Tage</option>
+            <option value="365" data-t="archive.page.range365">letzte 12 Monate</option>
+            <option value="custom" data-t="archive.page.rangeCustom">eigener Zeitraum …</option>
+          </select>
+          <span class="ar-select__chevron" id="ar-range-chevron"></span>
+        </span>
+        <span class="ar-range-custom" id="ar-range-custom" hidden>
+          <input class="ar-date" id="ar-from" type="date" aria-label="Zeitraum von" data-t-aria-label="archive.page.fromLabel">
+          <span aria-hidden="true">–</span>
+          <input class="ar-date" id="ar-to" type="date" aria-label="Zeitraum bis" data-t-aria-label="archive.page.toLabel">
+        </span>
+      </div>
+      <div class="wb-winhead__actions">
+        <button class="button ar-menu-button" id="ar-menu-button" type="button" aria-haspopup="menu" aria-controls="archive-menu"
+                aria-expanded="false" aria-label="Weitere Aktionen" data-t-aria-label="archive.page.moreActions" title="Weitere Aktionen" data-t-title="archive.page.moreActions"><span class="ar-menu-button__icon" id="ar-menu-icon"></span></button>
+      </div>
+    </header>
+
+    <div class="ar-packed" id="ar-packed" role="status" hidden>
+      <span class="ar-packed__text" id="ar-packed-text"></span>
+      <span aria-hidden="true">·</span>
+      <button class="ar-link" id="ar-packed-close" type="button"><span class="ar-link__icon" id="ar-packed-icon"></span><span data-t="archive.page.backToCurrent">Zurück zum laufenden Archiv</span></button>
+    </div>
+
+    <div class="banner-stack wb-winnotes" id="banners" aria-live="polite"></div>
+
+    <div class="ar-body wb-winpanel">
+      <section class="ar-left" id="ar-left" aria-label="Treffer und Sitzungen" data-t-aria-label="archive.page.hitsAndSessions">
+        <p class="ar-hint" id="ar-index-hint" role="status" hidden></p>
+        <p class="ar-hint ar-hint--folder" id="ar-folder-hint" hidden>
+          <span class="ar-hint__icon" id="ar-folder-warn"></span>
+          <span class="ar-hint__text" id="ar-folder-text"></span>
+          <button class="ar-link" id="ar-folder-button" type="button"><span class="ar-link__icon" id="ar-folder-icon"></span><span data-t="archive.page.chooseFolder">Ordner wählen …</span></button>
+        </p>
+        <p class="ar-list-status" id="ar-list-status" role="status"></p>
+        <div class="ar-list-scroll" id="ar-list-scroll">
+          <ul class="ar-list" id="ar-list" aria-label="Treffer" data-t-aria-label="archive.list.label"></ul>
+          <button class="button ar-more" id="ar-more" type="button" data-t="archive.list.moreHits" hidden>Weitere Treffer zeigen</button>
+          <button class="ar-link ar-standard" id="ar-standard" type="button" hidden></button>
+          <h2 class="ar-list-heading" id="ar-standard-head" data-t="archive.list.standardHead" hidden>Nur in Standard-Anhängen</h2>
+          <ul class="ar-list" id="ar-standard-list" aria-labelledby="ar-standard-head" hidden></ul>
+        </div>
+      </section>
+
+      <section class="ar-main" id="ar-main" aria-label="Agent" data-t-aria-label="archive.page.agentLabel">
+        <div class="ar-agent" id="ar-agent"></div>
+        <div class="ar-toolbar" id="ar-toolbar">
+          <div class="ar-filters wb-seg" id="ar-filters" role="radiogroup" aria-label="Filter" data-t-aria-label="archive.filters.label">
+            <button class="ar-filter wb-seg__opt" type="button" role="radio" data-filter="all" aria-checked="true" tabindex="0" data-t="archive.filters.all">Alles</button>
+            <button class="ar-filter wb-seg__opt" type="button" role="radio" data-filter="messages" aria-checked="false" tabindex="-1" data-t="archive.filters.messages">Nachrichten</button>
+            <button class="ar-filter wb-seg__opt" type="button" role="radio" data-filter="files" aria-checked="false" tabindex="-1" data-t="archive.filters.files">Dateien</button>
+            <button class="ar-filter wb-seg__opt" type="button" role="radio" data-filter="tools" aria-checked="false" tabindex="-1" data-t="archive.filters.tools">Werkzeuge</button>
+            <button class="ar-filter wb-seg__opt" type="button" role="radio" data-filter="text" aria-checked="false" tabindex="-1" data-t="archive.filters.text">Text</button>
+          </div>
+          <span class="ar-counter" id="ar-counter" role="status"></span>
+          <button class="button ar-step" id="ar-prev" type="button" aria-label="Vorige Fundstelle" data-t-aria-label="archive.page.prev" title="Vorige Fundstelle (Umschalt+F3)" data-t-title="archive.page.prevTitle" disabled><span class="ar-step__icon" id="ar-prev-icon"></span></button>
+          <button class="button ar-step" id="ar-next" type="button" aria-label="Nächste Fundstelle" data-t-aria-label="archive.page.next" title="Nächste Fundstelle (F3)" data-t-title="archive.page.nextTitle" disabled><span class="ar-step__icon" id="ar-next-icon"></span></button>
+          <button class="button ar-back" id="ar-back" type="button" title="Zurück zum vorigen Agenten (Alt+←)" data-t-title="archive.page.backTitle" disabled><span class="ar-back__icon" id="ar-back-icon"></span><span data-t="archive.page.back">Zurück</span></button>
+        </div>
+        <p class="ar-empty" id="ar-empty" data-t="archive.strand.empty">Links einen Treffer oder eine Sitzung wählen.</p>
+        <ol class="ar-strand" id="ar-strand" aria-label="Strang" data-t-aria-label="archive.strand.label" hidden></ol>
+      </section>
+
+      <aside class="ar-files" id="ar-files" aria-label="Dateien des Agenten" data-t-aria-label="archive.strand.filesLabel"></aside>
+    </div>
+
+    <footer class="ar-foot wb-winfoot" id="ar-foot" role="status"></footer>
+
+    <div class="ar-dialogs" id="ar-dialogs"></div>
+    <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" hidden></div>
+  </div>
+</body>
+</html>

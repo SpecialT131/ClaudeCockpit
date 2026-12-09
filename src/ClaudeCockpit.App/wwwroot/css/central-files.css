@@ -1,0 +1,704 @@
+/*
+  central-files.css – Bereich „Dateien“ der Zentrale; nur central.html lädt die Datei, als
+                      letzte nach central.css und central-side.css
+  Zweck: Detailseite ohne Innenabstand (.wb-detail--files), Kopf .wb-files__head, Suchleiste
+         .wb-files__bar mit Statuszeile .wb-fstatus, Zweiteilung .wb-files__split (F2 a: minmax(340px, min(40 %, 560px)) | 1fr,
+         unter 880 px Breite der Detailseite untereinander), Liste .wb-flist mit Zeilen .wb-frow (Treffer .wb-frow--hit,
+         git-Marke .wb-gmark in der Farbe der Art .wb-g--‹art›, Treffer mark.wb-match), Vorschau .wb-prev (preview-pane.css liest
+         --wb-* selbst; hier nur Lage, Höhen, Radien, Kopf; unter 560 px, mit Segmentleiste unter 760 px nur Symbole) und der
+         Dialog „Öffnen mit …“ (.editor-choice, deckend). Am Ende der Kontrastmodus dieser Elemente.
+         untereinander ist .wb-files die
+         Rollfläche (Kopf und Suchleiste rollen mit), die Teilung so hoch wie die sichtbare Fläche (Liste 45 %; ohne gewählte
+         Datei, data-pick="none", die Liste die Höhe und die Karte nur ihr Inhalt).
+  Stand: 2026-12-01
+*/
+
+/* ---------- Bereich „Dateien“ ---------- */
+
+/* Detailseite ohne Innenabstand (6.2): nur Liste und Vorschau rollen. */
+.wb-detail.wb-detail--files {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wb-files__pad {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--wb-space-6) var(--wb-space-8) 48px 28px;
+  overflow: auto;
+}
+
+.wb-files {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wb-files__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wb-space-3);
+  min-width: 0;
+  padding: var(--wb-space-4) var(--wb-space-6) 10px;
+}
+
+.wb-files__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+}
+
+.wb-files__name {
+  flex: 0 1 auto;
+  min-width: 3em;
+  margin: 0;
+  overflow: hidden;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chips kürzen statt umzubrechen; der Pfad gibt seinen Platz zuerst ab (6.2). */
+.wb-files__head .wb-chips {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.wb-files__head .wb-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.wb-files__head .wb-chip--path {
+  flex-shrink: 8;
+}
+
+/* Die Zahl ist die einzige Aussage des Chips: er kürzt nie. */
+.wb-files__head .wb-chip--changes {
+  flex-shrink: 0;
+}
+
+.wb-files__head > .wb-btn {
+  flex: none;
+}
+
+.wb-files__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 var(--wb-space-6) var(--wb-space-3);
+}
+
+.wb-files__bar .wb-search {
+  flex: 1 1 420px;
+  max-width: 560px;
+}
+
+/* Statuszeile (6.4): Text ohne Live-Bereich; ein Fehler mit Symbol und Farbe. */
+.wb-fstatus {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-fstatus--error {
+  color: var(--wb-error);
+}
+
+/* Zweiteilung (F2 a): Liste links, Vorschau rechts. */
+.wb-files__split {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(340px, min(40%, 560px)) minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-flist {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--wb-space-1) var(--wb-space-2) var(--wb-space-4);
+  overflow: auto;
+  border-right: 1px solid var(--wb-line);
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-ftree:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Gruppen als Behälter (role none): der Kopf klebt nur, solange seine Gruppe im Blick ist. */
+.wb-fgrp {
+  display: block;
+}
+
+.wb-fgroup {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--wb-space-1) var(--wb-space-2) 0;
+  background: var(--wb-panel);
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-label)/28px var(--wb-font-head);
+}
+
+/* Zeile einer Datei (32 px, Radius 6): Art, Name, Ordner (kürzt zuerst bis ganz weg), rechts git-Marke, Wort, Hinweis. */
+.wb-frow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--wb-space-2);
+  border-radius: var(--wb-radius-control);
+  cursor: default;
+  user-select: none;
+}
+
+.wb-frow:hover,
+.wb-frow[data-menu-open="true"] {
+  background: var(--wb-panel-hover);
+}
+
+.wb-frow[aria-selected="true"] {
+  background: var(--wb-selected);
+}
+
+.wb-frow[aria-selected="true"]::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+  content: "";
+}
+
+.wb-frow:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-frow > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+/* Name vor Ordner: Der Name hat seine Breite (mindestens 6 em), der Ordner nimmt nur den Rest und verschwindet
+   zuerst; er steht dann noch im Tooltip und im Namen der Zeile. */
+.wb-frow__name {
+  flex: 0 1 auto;
+  min-width: 6em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-frow__dir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-frow__kind {
+  flex: none;
+  min-width: 7.5em; /* Breite von „nicht verfolgt“: die Marken stehen ruhiger untereinander */
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-frow__note {
+  flex: none;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+/* Zeilen mit git-Wort („Nicht committet“): der Vermerk („vorgemerkt“) steht vor der Marke und nimmt dem Ordner Platz, so stehen
+   die Marken untereinander. Der Name der Zeile für Bildschirmleser bleibt gleich. */
+.wb-frow:has(> .wb-frow__kind) > .wb-frow__note {
+  order: 1;
+}
+
+.wb-frow:has(> .wb-frow__kind) > .wb-gmark,
+.wb-frow:has(> .wb-frow__kind) > .wb-frow__kind {
+  order: 2;
+}
+
+/* Inhaltstreffer (28 px, eingerückt 32 px): Zeilennummer, Ausschnitt. */
+.wb-frow--hit {
+  gap: 10px;
+  min-height: 28px;
+  padding-left: var(--wb-space-8);
+}
+
+.wb-frow__ln {
+  flex: none;
+  min-width: 36px;
+  color: var(--wb-text-3);
+  font: 400 12px/16px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.wb-frow__snip {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  font: 12.5px/18px var(--wb-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+mark.wb-match {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--wb-match);
+  color: var(--wb-text);
+}
+
+/* git-Marke 20 × 18 wie die Marke der Quelle (C 6.13), Symbol 12 px in der Farbe der Art (4.7). */
+.wb-gmark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 18px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+}
+
+/* Auf der gewählten Zeile hielte --wb-field-border nur 2,76:1 (dunkel): Rand in --wb-text-3. */
+.wb-frow[aria-selected="true"] .wb-gmark {
+  border-color: var(--wb-text-3);
+}
+
+.wb-gmark > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-g--modified { color: var(--wb-warn); }
+.wb-g--added,
+.wb-g--untracked { color: var(--wb-diff-add); }
+.wb-g--deleted { color: var(--wb-diff-del); }
+.wb-g--renamed,
+.wb-g--copied { color: var(--wb-info); }
+.wb-g--typechange,
+.wb-g--other { color: var(--wb-text-2); }
+.wb-g--conflict { color: var(--wb-error); }
+
+.wb-flist-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: var(--wb-space-4) var(--wb-space-2);
+  color: var(--wb-text-2);
+}
+
+/* Fehler der Suche auch in der Liste: Symbol EA39 und Text in --wb-error wie die Statuszeile. */
+.wb-flist-empty--error {
+  color: var(--wb-error);
+}
+
+.wb-flist-more {
+  padding: 6px var(--wb-space-2) 0 var(--wb-space-8);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Vorschau (6.3): Kopf, Inhalt auf dem Codegrund; die Bausteine (preview-pane.css) lesen --wb-* selbst, hier nur
+   Lage, Höhen, Radien und Kopf. */
+.wb-prev {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.wb-prev > .preview-layer {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--wb-code-bg);
+}
+
+.wb-prev .preview__head {
+  height: auto;
+  min-height: 44px;
+  gap: var(--wb-space-2);
+  padding: 6px var(--wb-space-3) 6px var(--wb-space-4);
+  border-bottom: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+}
+
+/* Name über dem Ordner (look.title 'split'); der Name behält mindestens 6 em, die Knöpfe geben vorher ihr Wort ab (unten). */
+.wb-prev .preview__path--split {
+  display: flex;
+  flex: 1 1 8em;
+  flex-direction: column;
+  min-width: 6em;
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-body);
+  line-height: 1.25;
+}
+
+.wb-prev .preview__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-prev .preview__dir {
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Segmentleiste „Vorschau | Änderungen“ (28 px) und Knöpfe 28 px mit Symbol und Wort. */
+.wb-prev .preview__switch {
+  height: 28px;
+  box-sizing: border-box;
+  align-items: center;
+  border-color: var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+}
+
+.wb-prev .preview__switch-button {
+  height: 26px;
+  padding: 0 var(--wb-space-2);
+  color: var(--wb-text-2);
+}
+
+.wb-prev .preview__switch-button[aria-checked="true"] {
+  background: var(--wb-seg-selected);
+  box-shadow: inset 0 -2px 0 var(--wb-accent); /* gewählt wie „Zeitraum“ */
+  color: var(--wb-text);
+}
+
+.wb-prev .preview__action {
+  gap: 6px;
+  height: var(--wb-control-height-compact);
+  padding: 0 10px;
+  border-color: var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+}
+
+.wb-prev .preview__action:hover {
+  background: var(--wb-control-hover);
+}
+
+.wb-prev .preview__action > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+/* Unter 560 px Breite der Vorschau nur Symbole; das Wort bleibt für Bildschirmleser (6.3). */
+@container (max-width: 559px) {
+  .wb-prev .preview__head .preview__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .wb-prev .preview__head .preview__action {
+    padding: 0 6px;
+  }
+}
+
+/* Mit der Segmentleiste „Vorschau | Änderungen“ reicht der Platz schon unter 760 px nicht für Name und drei Wörter (Bild
+   t8-dark-markdown.png vor dieser Regel: Name „20…“): dort ebenfalls nur Symbole. */
+@container (max-width: 759px) {
+  .wb-prev .preview__head:has(> .preview__switch:not([hidden])) .preview__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .wb-prev .preview__head:has(> .preview__switch:not([hidden])) .preview__action {
+    padding: 0 6px;
+  }
+}
+
+.wb-prev .preview__body {
+  background: var(--wb-code-bg);
+}
+
+/* Markierte Zeile: die Markierung deckt die Nummernspalte dieser Zeile, trägt die Nummer in --wb-accent-text 600
+   (text-view.js, Option markNumber) und den Strich 3 px --wb-accent an der rechten Kante, direkt vor dem Text; kein
+   farbiger Zeilengrund (--code-* hielten auf --wb-selected nicht). */
+.wb-prev .preview__mark {
+  right: 0;
+  width: auto;
+  box-sizing: border-box;
+  padding-right: 12px;
+  background: var(--wb-code-bg);
+  box-shadow: inset -3px 0 0 var(--wb-accent);
+  color: var(--wb-accent-text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.wb-prev .preview__note {
+  border-color: var(--wb-line);
+}
+
+/* Doku im Rahmen auf der Fläche (6.3; im Dokument des Rahmens legt tokens.css den Grund auf --wb-panel). */
+.wb-prev .md-frame {
+  background: var(--wb-panel);
+}
+
+/* Karten der Vorschau ohne Lesen: „Keine Datei gewählt“, „Programmdatei“, Ordner (6.3). */
+.wb-prev__state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  max-width: 460px;
+  margin: 36px 28px;
+}
+
+.wb-prev__state:focus-visible {
+  outline-offset: 4px;
+}
+
+.wb-prev__state > .wb-icon {
+  margin-bottom: var(--wb-space-1);
+  color: var(--wb-text-3);
+}
+
+.wb-prev__title-text {
+  margin: 0;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.wb-prev__text {
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-prev__state > .wb-actions {
+  margin-top: var(--wb-space-3);
+}
+
+/* Schmal (unter 880 px Breite der Detailseite, etwa 1024 × 640 oder Zoom 200 %): Liste oben (45 %), Vorschau darunter (F2 a).
+   Kopf und Suchleiste rollen mit .wb-files; die Teilung ist so hoch wie die
+   sichtbare Fläche (nie höher – keine Rollfläche in einer größeren Rollfläche); ohne gewählte Datei nimmt die Liste die Höhe. */
+@container (max-width: 879px) {
+  .wb-files {
+    overflow-y: auto;
+    scrollbar-color: var(--wb-field-border) transparent;
+    scrollbar-width: thin;
+  }
+
+  .wb-files__split {
+    box-sizing: border-box; /* mit dem Rand oben genau so hoch wie die Fläche */
+    flex: none;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+  }
+
+  .wb-files__split[data-pick="none"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Ohne gewählte Datei ist die Karte nur der Satz – ohne Symbol und Titel, wie „Keine Aufgabe gewählt“. */
+  .wb-files__split[data-pick="none"] .wb-prev__state > .wb-icon,
+  .wb-files__split[data-pick="none"] .wb-prev__title-text {
+    display: none;
+  }
+
+  .wb-files__split[data-pick="none"] .wb-prev__state {
+    margin-block: var(--wb-space-3);
+  }
+
+  .wb-flist {
+    border-right: 0;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  /* Kopf: Name und „Im Explorer zeigen“ in der ersten Zeile, die Chips (kürzend, der Pfad zuerst) darunter; die Statuszeile
+     darf unter das Suchfeld. */
+  .wb-files__head {
+    flex-wrap: wrap;
+    row-gap: var(--wb-space-2);
+    padding-inline: var(--wb-space-4);
+  }
+
+  .wb-files__head .wb-chips {
+    order: 5;
+    flex: 1 1 100%;
+  }
+
+  .wb-files__bar {
+    flex-wrap: wrap;
+    padding-inline: var(--wb-space-4);
+  }
+}
+
+/* Dialog „Öffnen mit …“ (editor-choice.js; in der Zentrale ohne files.css): deckende Ebene, Kasten wie der Dialog (6.10). */
+.editor-choice {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 100%);
+  padding: var(--wb-space-4);
+  background: var(--wb-scrim);
+}
+
+.editor-choice__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  max-height: 100%;
+  padding: var(--wb-space-5) var(--wb-space-6);
+  overflow: auto;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-raised);
+  box-shadow: var(--wb-shadow-3);
+}
+
+.editor-choice__title {
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.editor-choice__text {
+  margin: 0 0 var(--wb-space-1);
+  color: var(--wb-text-2);
+}
+
+.editor-choice__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-1);
+}
+
+.editor-choice__option {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--wb-control-height);
+  padding: 0 var(--wb-space-3);
+  overflow: hidden;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-choice__option:hover {
+  background: var(--wb-control-hover);
+}
+
+.editor-choice__other {
+  color: var(--wb-text-2);
+}
+
+.editor-choice__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--wb-space-2);
+}
+
+/* ---------- Kontrastmodus ---------- */
+
+@media (forced-colors: active) {
+  /* Bereich „Dateien“: Treffer Mark, gewählte Zeile wie im Band, git-Marke mit Rand, Strich der
+     markierten Zeile in Highlight; Diffgründe fallen weg, die Zeichen tragen die Bedeutung. */
+  .wb-gmark {
+    border-color: CanvasText;
+  }
+
+  mark.wb-match {
+    background: Mark;
+    color: MarkText;
+    forced-color-adjust: none;
+  }
+
+  .wb-frow[aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .wb-frow[aria-selected="true"] * {
+    color: inherit;
+  }
+
+  /* Treffer der gewählten Zeile: Mark/MarkText, nicht HighlightText auf Mark. */
+  .wb-frow[aria-selected="true"] mark.wb-match {
+    background: Mark;
+    color: MarkText;
+  }
+
+  .wb-frow[aria-selected="true"]::before {
+    display: none;
+  }
+
+  .wb-prev .preview__mark {
+    background: Canvas;
+    box-shadow: inset -3px 0 0 Highlight;
+    color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .wb-prev .preview__switch-button[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

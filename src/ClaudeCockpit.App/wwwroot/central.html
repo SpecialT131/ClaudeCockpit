@@ -1,0 +1,295 @@
+<!doctype html>
+<!--
+  central.html – Seite der Zentrale
+  Zweck: Seite des Fensters der Zentrale. Oben die Kopfzeile (6.2) mit
+         Wortmarke, Suchfeld, Zeitraum, „Nur aktive“, Abzeichen „wartet auf dich“, Aktualisieren und Einstellungen; darunter
+         die Voraussetzungen-Leiste (6.3, nur bei Bedarf), die Bereiche und das Panel (6.1) mit dem
+         Band links und der Detailseite rechts (6.6–6.8),
+         unten rechts die Hinweise. Dazu der Dialog
+         „Voraussetzungen“ (6.10) und die Fläche „Ordner hier ablegen“ (6.8). Unter ≈ 1180 px verdichtet sich die Kopfzeile
+         (central.css): Abzeichen als Glocke mit Zahl (#central-badge-count); der Name bleibt.
+         Feste Vorlage; alle Inhalte setzen die Module als Text ein (central-main.js legt Einstieg und Seite an).
+  Stand: 2026-12-08
+-->
+<html lang="de" data-surface="central">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-t="central.head.title">Zentrale – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/preview-pane.css">
+  <link rel="stylesheet" href="css/markdown-detail.css">
+  <link rel="stylesheet" href="css/central.css">
+  <link rel="stylesheet" href="css/central-side.css">
+  <link rel="stylesheet" href="css/central-files.css">
+  <link rel="stylesheet" href="css/central-tasks.css">
+  <link rel="stylesheet" href="css/central-artifacts.css">
+  <link rel="stylesheet" href="css/central-stats.css">
+  <link rel="stylesheet" href="css/guide.css">
+  <script src="vendor/markdown-it/markdown-it.umd.min.js"></script>
+  <script src="js/prism-setup.js"></script>
+  <script src="vendor/prism/prism-core.min.js"></script>
+  <script src="vendor/prism/prism-clike.min.js"></script>
+  <script src="vendor/prism/prism-markup.min.js"></script>
+  <script src="vendor/prism/prism-css.min.js"></script>
+  <script src="vendor/prism/prism-javascript.min.js"></script>
+  <script src="vendor/prism/prism-typescript.min.js"></script>
+  <script src="vendor/prism/prism-json.min.js"></script>
+  <script src="vendor/prism/prism-csharp.min.js"></script>
+  <script src="vendor/prism/prism-powershell.min.js"></script>
+  <script src="vendor/prism/prism-bash.min.js"></script>
+  <script src="vendor/prism/prism-python.min.js"></script>
+  <script src="vendor/prism/prism-yaml.min.js"></script>
+  <script src="vendor/prism/prism-sql.min.js"></script>
+  <script type="module" src="js/central-main.js"></script>
+</head>
+<body>
+  <div class="app wb-app" id="app">
+    <header class="wb-head" id="central-head">
+      <span class="wb-brand" data-t="central.head.brand">Zentrale</span>
+      <div class="wb-search" id="central-search-box" role="search">
+        <span class="wb-icon" aria-hidden="true">&#xE721;</span>
+        <input class="wb-search__input" id="central-search" type="search" placeholder="Titel oder Ordner suchen" data-t-placeholder="centralTalks.talks.placeholderPlain"
+               aria-label="In Titeln und Ordnern suchen" data-t-aria-label="centralTalks.talks.labelPlain" aria-keyshortcuts="Control+F" autocomplete="off" spellcheck="false">
+        <span class="wb-kbd" id="central-search-kbd" aria-hidden="true" data-t="central.head.searchKey">Strg+F</span>
+        <button type="button" class="wb-iconbtn wb-iconbtn--small" id="central-search-clear" aria-label="Suche leeren" data-t-aria-label="centralList.list.clearSearch" title="Suche leeren (Esc)" data-t-title="centralFiles.texts.clearTitle" hidden><span class="wb-icon wb-icon--small" aria-hidden="true">&#xE711;</span></button>
+      </div>
+      <div class="wb-seg" id="central-period" role="radiogroup" aria-label="Zeitraum" data-t-aria-label="central.head.periodLabel">
+        <button type="button" class="wb-seg__opt" role="radio" data-value="today" aria-checked="false" tabindex="-1" data-t="central.head.today">Heute</button>
+        <button type="button" class="wb-seg__opt" role="radio" data-value="7d" aria-checked="false" tabindex="-1" data-t="central.head.days7">7 Tage</button>
+        <button type="button" class="wb-seg__opt" role="radio" data-value="30d" aria-checked="false" tabindex="-1" data-t="central.head.days30">30 Tage</button>
+        <button type="button" class="wb-seg__opt" role="radio" data-value="all" aria-checked="false" tabindex="-1" data-t="central.head.all">Alle</button>
+      </div>
+      <button type="button" class="wb-switch" id="central-only-active" role="switch" aria-checked="false"
+              title="Nur Sitzungen zeigen, die gerade offen sind" data-t-title="central.head.onlyActiveTitle"><span class="wb-switch__track" aria-hidden="true"></span><span data-t="central.head.onlyActive">Nur aktive</span></button>
+      <span class="wb-flex"></span>
+      <button type="button" class="wb-badge" id="central-badge" title="Holt die erste wartende Sitzung nach vorn" data-t-title="central.head.badgeTitle" hidden><span class="wb-icon" aria-hidden="true">&#xEA8F;</span><span class="wb-badge__text" id="central-badge-text"></span><span class="wb-badge__count" id="central-badge-count" aria-hidden="true"></span></button>
+      <button type="button" class="wb-iconbtn" id="central-artifact-tabs" aria-label="claude.ai-Reiter öffnen" data-t-aria-label="central.head.artifactTabsLabel" title="claude.ai-Reiter" data-t-title="central.head.artifactTabs" hidden><span class="wb-icon" aria-hidden="true">&#xE8A7;</span></button>
+      <button type="button" class="wb-iconbtn" id="central-refresh" aria-label="Aktualisieren" data-t-aria-label="central.head.refresh" title="Aktualisieren (F5)" data-t-title="central.head.refreshTitle"><span class="wb-icon" aria-hidden="true">&#xE72C;</span></button>
+      <button type="button" class="wb-iconbtn" id="central-settings" aria-label="Einstellungen" data-t-aria-label="central.head.settings" title="Einstellungen" data-t-title="central.head.settings" aria-haspopup="menu"
+              aria-expanded="false" aria-controls="central-settings-menu"><span class="wb-icon" aria-hidden="true">&#xE713;</span></button>
+    </header>
+
+    <div class="wb-prereq-zone" id="central-prereq"></div>
+
+    <div class="wb-areas" id="central-areas" role="tablist" aria-label="Bereiche" data-t-aria-label="central.tabs.areasLabel">
+      <button type="button" class="wb-tab" id="central-tab-sessions" role="tab" aria-selected="true" aria-controls="central-panel-sessions"
+              tabindex="0"><span class="wb-icon" aria-hidden="true">&#xE8BD;</span><span data-t="central.tabs.sessions">Sitzungen</span></button>
+      <button type="button" class="wb-tab" id="central-tab-files" role="tab" aria-selected="false" aria-controls="central-panel-files"
+              tabindex="-1" aria-disabled="true" title="Projekt links wählen" data-t-title="centralFiles.tabReasons.none" aria-description="Projekt links wählen"><span class="wb-icon" aria-hidden="true">&#xE8B7;</span><span data-t="central.tabs.files">Dateien</span></button>
+      <button type="button" class="wb-tab" id="central-tab-artifacts" role="tab" aria-selected="false" aria-controls="central-panel-artifacts"
+              tabindex="-1" aria-label="Artefakte" data-t-aria-label="central.tabs.artifacts"><span class="wb-icon" aria-hidden="true">&#xE8A1;</span><span data-t="central.tabs.artifacts">Artefakte</span><span class="wb-count" aria-hidden="true" hidden></span></button>
+      <button type="button" class="wb-tab" id="central-tab-tasks" role="tab" aria-selected="false" aria-controls="central-panel-tasks"
+              tabindex="-1" aria-label="Aufgaben" data-t-aria-label="central.tabs.tasks"><span class="wb-icon" aria-hidden="true">&#xE916;</span><span data-t="central.tabs.tasks">Aufgaben</span><span class="wb-count" aria-hidden="true" hidden></span><span class="wb-dot" aria-hidden="true" hidden></span></button>
+      <button type="button" class="wb-tab" id="central-tab-stats" role="tab" aria-selected="false" aria-controls="central-panel-stats"
+              tabindex="-1"><span class="wb-icon" aria-hidden="true">&#xE9D2;</span><span data-t="central.tabs.stats">Statistik</span></button>
+    </div>
+
+    <div class="wb-panel" id="central-panel">
+      <nav class="wb-band" id="central-band" aria-label="Projekte und Sitzungen" data-t-aria-label="centralList.list.treeLabel">
+        <div class="wb-band__top">
+          <div class="wb-seg wb-seg--full" id="central-order" role="radiogroup" aria-label="Liste ordnen" data-t-aria-label="central.sessions.orderLabel">
+            <button type="button" class="wb-seg__opt" role="radio" data-value="project" aria-checked="false" tabindex="-1" data-t="central.sessions.byProject">Nach Projekt</button>
+            <button type="button" class="wb-seg__opt" role="radio" data-value="time" aria-checked="false" tabindex="-1" data-t="central.sessions.byTime">Nach Zeit</button>
+          </div>
+        </div>
+        <div class="wb-list" id="central-list"></div>
+        <section class="wb-hits" id="central-talks" aria-labelledby="central-talks-title" hidden>
+          <div class="wb-hits__head"><span class="wb-icon" aria-hidden="true">&#xE721;</span><h2 class="wb-hits__title" id="central-talks-title" data-t="centralTalks.talks.title">In Gesprächen</h2><span class="wb-hits__n" id="central-talks-count"></span></div>
+          <ul class="wb-hits__list" id="central-talks-list" role="listbox" aria-label="Treffer in Gesprächen" data-t-aria-label="centralTalks.talks.listName" hidden></ul>
+          <div class="wb-hits__notes" id="central-talks-notes"></div>
+          <span class="visually-hidden" id="central-talks-live" role="status"></span>
+        </section>
+        <span class="visually-hidden" id="central-band-live" role="status"></span>
+        <div class="wb-band__notes" id="central-notes" hidden></div>
+        <div class="wb-band__foot">
+          <button type="button" class="wb-rowbtn" id="central-open-folder"
+                  title="Ordner wählen, in dem Claude arbeiten soll – oder einen Ordner auf die Zentrale ziehen" data-t-title="central.sessions.openFolderTitle"><span class="wb-icon" aria-hidden="true">&#xE710;</span><span data-t="centralDetail.actions.openFolder">Ordner öffnen …</span></button>
+          <button type="button" class="wb-rowbtn wb-quota__head" id="central-quota-toggle" aria-expanded="true" aria-controls="central-quota-body"><span class="wb-icon wb-icon--small wb-chev-icon" aria-hidden="true">&#xE70D;</span><span class="wb-icon" aria-hidden="true">&#xEC4A;</span><span data-t="central.sessions.quota">Kontingent</span><span class="wb-quota__sum" id="central-quota-sum"></span></button>
+          <div class="wb-quota__body" id="central-quota-body"></div>
+          <p class="wb-band__version" id="central-version" hidden></p>
+        </div>
+      </nav>
+      <div class="wb-detail-pane" id="central-panel-sessions" role="tabpanel" aria-labelledby="central-tab-sessions">
+        <main class="wb-detail" id="central-detail" tabindex="-1" aria-label="Detailseite" data-t-aria-label="central.sessions.detailLabel"></main>
+      </div>
+      <div class="wb-detail-pane" id="central-panel-files" role="tabpanel" aria-labelledby="central-tab-files" hidden>
+        <main class="wb-detail wb-detail--files" id="central-files" tabindex="-1" aria-label="Dateien" data-t-aria-label="centralFiles.treeLabel"></main>
+      </div>
+      <div class="wb-detail-pane" id="central-panel-artifacts" role="tabpanel" aria-labelledby="central-tab-artifacts" hidden>
+        <main class="wb-detail wb-artarea" id="central-artifacts-area" tabindex="-1" aria-label="Artefakte" data-t-aria-label="central.artifacts.title">
+          <div class="wb-artarea__scroll" id="central-artifacts-scroll">
+          <div class="wb-artarea__top" id="central-artifacts-top">
+            <div class="wb-artarea__head">
+              <span class="wb-artarea__badge" aria-hidden="true"><span class="wb-icon" aria-hidden="true">&#xE8A1;</span></span>
+              <h1 class="wb-artarea__title" id="central-artifacts-title" aria-describedby="central-artifacts-chips" data-t="central.artifacts.title">Artefakte</h1>
+              <span class="wb-chips wb-artarea__chips" id="central-artifacts-chips"></span>
+            </div>
+            <p class="wb-artarea__src" id="central-artifacts-source" data-t="centralArtifacts.main.source">Aus den Sitzungen auf diesem Rechner; Titel und „gelöscht“ nach ihrem letzten Stand.</p>
+            <div class="wb-artarea__read" id="central-artifacts-reading" hidden>
+              <span class="wb-artarea__readtext" id="central-artifacts-reading-text"></span>
+              <div class="wb-progress wb-artarea__progress" id="central-artifacts-reading-bar" role="progressbar" aria-label="Nachlesen" data-t-aria-label="centralArtifacts.main.readingName" aria-valuemin="0" aria-valuemax="100"><i class="wb-progress__fill"></i></div>
+            </div>
+            <div class="wb-artarea__bars" id="central-artifacts-bars"></div>
+            <div class="wb-artarea__bar" id="central-artifacts-toolbar">
+              <div class="wb-search wb-artarea__search" role="search">
+                <span class="wb-icon" aria-hidden="true">&#xE721;</span>
+                <input class="wb-search__input" id="central-artifacts-search" type="search" placeholder="Name suchen" data-t-placeholder="centralArtifacts.main.searchPlaceholder"
+                       aria-label="Artefakte nach Namen suchen" data-t-aria-label="artifacts.list.searchLabel" autocomplete="off" spellcheck="false">
+                <button type="button" class="wb-iconbtn wb-iconbtn--small" id="central-artifacts-search-clear" aria-label="Suche leeren" data-t-aria-label="centralList.list.clearSearch" title="Suche leeren (Esc)" data-t-title="centralFiles.texts.clearTitle" hidden><span class="wb-icon wb-icon--small" aria-hidden="true">&#xE711;</span></button>
+              </div>
+              <div class="wb-seg wb-artarea__sort" id="central-artifacts-sort" role="radiogroup" aria-label="Sortierung" data-t-aria-label="artifacts.list.sortLabel">
+                <button type="button" class="wb-seg__opt" role="radio" data-sort="recent" aria-checked="true" tabindex="0" data-t="artifacts.list.sorts.recent">Zuletzt</button>
+                <button type="button" class="wb-seg__opt" role="radio" data-sort="name" aria-checked="false" tabindex="-1" data-t="artifacts.list.sorts.name">Name</button>
+                <button type="button" class="wb-seg__opt" role="radio" data-sort="created" aria-checked="false" tabindex="-1" data-t="artifacts.list.sorts.created">Erstellt</button>
+              </div>
+              <button type="button" class="wb-switch wb-artarea__deleted" id="central-artifacts-deleted" role="switch" aria-checked="false" hidden><span class="wb-switch__track" aria-hidden="true"></span><span data-t="centralArtifacts.main.deletedSwitch">Gelöschte zeigen</span><span class="wb-artarea__n" aria-hidden="true"></span></button>
+            </div>
+          </div>
+          <div class="wb-artarea__split" id="central-artifacts-split">
+            <div class="wb-artarea__list" id="central-artifacts-list-scroll">
+              <div class="wb-artarea__loading" id="central-artifacts-loading">
+                <div class="wb-artarea__skel" aria-hidden="true"></div>
+                <div class="wb-artarea__skel" aria-hidden="true"></div>
+                <div class="wb-artarea__skel" aria-hidden="true"></div>
+                <div class="wb-artarea__skel" aria-hidden="true"></div>
+                <div class="wb-artarea__skel" aria-hidden="true"></div>
+                <div class="wb-artarea__skel" aria-hidden="true"></div>
+                <span class="visually-hidden" role="status" data-t="centralArtifacts.main.loading">Artefakte werden gelesen …</span>
+              </div>
+              <ul class="wb-artarea__tree" id="central-artifacts-tree" role="tree" aria-label="Artefakte und Bezüge" data-t-aria-label="central.artifacts.treeLabel" aria-busy="true"></ul>
+              <div class="wb-artarea__empty" id="central-artifacts-empty" hidden></div>
+              <p class="wb-artarea__sub" id="central-artifacts-sub" role="presentation" hidden><span id="central-artifacts-sub-text"></span> <button type="button" class="wb-linkbtn" id="central-artifacts-sub-act" data-act="all-projects" data-t="centralArtifacts.main.allProjectsShow">Alle Projekte zeigen</button></p>
+            </div>
+            <div class="wb-artarea__detail" id="central-artifacts-detail" tabindex="-1"></div>
+          </div>
+          <div class="wb-artarea__wide" id="central-artifacts-wide" hidden></div>
+          </div>
+        </main>
+      </div>
+      <div class="wb-detail-pane" id="central-panel-tasks" role="tabpanel" aria-labelledby="central-tab-tasks" hidden>
+        <main class="wb-detail wb-tarea" id="central-tasks-area" tabindex="-1" aria-label="Aufgaben" data-t-aria-label="central.tasks.title">
+          <div class="wb-tarea__scroll" id="central-tasks-scroll">
+          <div class="wb-tarea__top" id="central-tasks-top">
+            <div class="wb-tarea__head">
+              <span class="wb-tarea__badge" aria-hidden="true"><span class="wb-icon" aria-hidden="true">&#xE916;</span></span>
+              <h1 class="wb-tarea__title" id="central-tasks-title" aria-describedby="central-tasks-chips" data-t="central.tasks.title">Aufgaben</h1>
+              <span class="wb-chips wb-tarea__chips" id="central-tasks-chips"></span>
+              <span class="wb-flex"></span>
+              <button type="button" class="wb-btn wb-btn--primary" id="central-tasks-new"><span class="wb-icon" aria-hidden="true">&#xE710;</span><span class="wb-btn__label" data-t="central.tasks.newTask">Neue Aufgabe</span></button>
+            </div>
+            <p class="wb-tarea__runner" id="central-tasks-runner"></p>
+            <div class="wb-tarea__bars" id="central-tasks-bars"></div>
+            <div class="wb-tarea__bar" id="central-tasks-toolbar">
+              <div class="wb-seg wb-tarea__filter" id="central-tasks-filter" role="radiogroup" aria-label="Aufgaben filtern" data-t-aria-label="central.tasks.filterLabel">
+                <button type="button" class="wb-seg__opt" role="radio" data-filter="all" aria-checked="true" tabindex="0"><span data-t="central.tasks.filterAll">Alle</span><span class="wb-tarea__n" aria-hidden="true"></span></button>
+                <button type="button" class="wb-seg__opt" role="radio" data-filter="active" aria-checked="false" tabindex="-1"><span data-t="central.tasks.filterActive">Aktiv</span><span class="wb-tarea__n" aria-hidden="true"></span></button>
+                <button type="button" class="wb-seg__opt" role="radio" data-filter="paused" aria-checked="false" tabindex="-1"><span data-t="central.tasks.filterPaused">Pausiert</span><span class="wb-tarea__n" aria-hidden="true"></span></button>
+                <button type="button" class="wb-seg__opt" role="radio" data-filter="review" aria-checked="false" tabindex="-1"><span class="wb-icon wb-tarea__warn" aria-hidden="true" hidden>&#xE7BA;</span><span data-t="central.tasks.filterReview">Bitte prüfen</span><span class="wb-tarea__n" aria-hidden="true"></span></button>
+              </div>
+              <div class="wb-search wb-tarea__search" role="search">
+                <span class="wb-icon" aria-hidden="true">&#xE721;</span>
+                <input class="wb-search__input" id="central-tasks-search" type="search" placeholder="Name oder Auftrag suchen" data-t-placeholder="central.tasks.searchPlaceholder"
+                       aria-label="Aufgaben suchen" data-t-aria-label="central.tasks.searchLabel" autocomplete="off" spellcheck="false">
+                <button type="button" class="wb-iconbtn wb-iconbtn--small" id="central-tasks-search-clear" aria-label="Suche leeren" data-t-aria-label="centralList.list.clearSearch" title="Suche leeren (Esc)" data-t-title="centralFiles.texts.clearTitle" hidden><span class="wb-icon wb-icon--small" aria-hidden="true">&#xE711;</span></button>
+              </div>
+            </div>
+            <div class="wb-tarea__plan" id="central-tasks-plan-slot" hidden></div>
+          </div>
+          <div class="wb-tarea__split" id="central-tasks-split">
+            <div class="wb-tarea__list" id="central-tasks-list-scroll">
+              <div class="wb-tarea__loading" id="central-tasks-loading">
+                <div class="wb-tarea__skel" aria-hidden="true"></div>
+                <div class="wb-tarea__skel" aria-hidden="true"></div>
+                <div class="wb-tarea__skel" aria-hidden="true"></div>
+                <div class="wb-tarea__skel" aria-hidden="true"></div>
+                <div class="wb-tarea__skel" aria-hidden="true"></div>
+                <div class="wb-tarea__skel" aria-hidden="true"></div>
+                <span class="visually-hidden" role="status" data-t="central.tasks.loading">Aufgaben werden gelesen …</span>
+              </div>
+              <ul class="wb-tarea__tree" id="central-tasks-tree" role="tree" aria-label="Aufgaben und Läufe" data-t-aria-label="central.tasks.treeLabel" aria-busy="true"></ul>
+              <div class="wb-tarea__empty" id="central-tasks-empty" hidden></div>
+              <p class="wb-tarea__sub" id="central-tasks-sub" role="presentation" hidden><span id="central-tasks-sub-text"></span> <button type="button" class="wb-linkbtn" data-act="all-projects" data-t="centralArtifacts.main.allProjectsShow">Alle Projekte zeigen</button></p>
+            </div>
+            <div class="wb-tarea__detail" id="central-tasks-detail" tabindex="-1"></div>
+            <div class="wb-tarea__form" id="central-tasks-form" hidden></div>
+          </div>
+          <div class="wb-tarea__wide" id="central-tasks-wide" hidden></div>
+          </div>
+        </main>
+      </div>
+      <div class="wb-detail-pane" id="central-panel-stats" role="tabpanel" aria-labelledby="central-tab-stats" hidden>
+        <main class="wb-detail wb-statarea" id="central-stats-area" aria-label="Statistik" data-t-aria-label="centralStats.texts.title">
+          <div class="wb-statarea__scroll" id="central-stats-scroll" tabindex="-1">
+          <div class="wb-statarea__top" id="central-stats-top">
+            <div class="wb-statarea__head">
+              <span class="wb-statarea__badge" aria-hidden="true"><span class="wb-icon" aria-hidden="true">&#xE9D2;</span></span>
+              <h1 class="wb-statarea__title" id="central-stats-title" tabindex="-1" aria-describedby="central-stats-chips" data-t="centralStats.texts.title">Statistik</h1>
+              <span class="wb-chips wb-statarea__chips" id="central-stats-chips"></span>
+            </div>
+            <p class="wb-statarea__src" id="central-stats-source"></p>
+            <div class="wb-statarea__read" id="central-stats-reading" hidden>
+              <span class="wb-statarea__readtext" id="central-stats-reading-text"></span>
+              <div class="wb-progress wb-statarea__progress" id="central-stats-reading-bar" role="progressbar" aria-label="Zählen" data-t-aria-label="centralStats.texts.readingName" aria-valuemin="0" aria-valuemax="100"><i class="wb-progress__fill"></i></div>
+            </div>
+            <div class="wb-statarea__bars" id="central-stats-bars"></div>
+          </div>
+          <div class="wb-statarea__nav" id="central-stats-jump" role="toolbar" aria-label="Abschnitte" data-t-aria-label="centralStats.texts.jumpName" hidden></div>
+          <div class="wb-statarea__in" id="central-stats-body" aria-busy="true">
+            <div class="wb-statarea__loading" id="central-stats-loading">
+              <div class="wb-statarea__skel" aria-hidden="true"></div>
+              <div class="wb-statarea__skel wb-statarea__skel--tall" aria-hidden="true"></div>
+              <div class="wb-statarea__skel wb-statarea__skel--tall" aria-hidden="true"></div>
+              <span class="visually-hidden" role="status" data-t="centralStats.texts.empty.loading">Statistik wird gelesen …</span>
+            </div>
+            <div class="wb-statarea__empty" id="central-stats-empty" hidden></div>
+            <div class="wb-statarea__sections" id="central-stats-sections" hidden></div>
+          </div>
+          </div>
+        </main>
+      </div>
+      <div class="wb-toasts wb-glass banner-stack" id="central-toasts" role="status"></div>
+      <span class="visually-hidden" id="central-guide-live" role="status"></span>
+    </div>
+
+    <div class="wb-scrim" id="central-dialog" hidden>
+      <div class="wb-dialog wb-glass" id="central-dialog-box" role="dialog" aria-modal="true" aria-labelledby="central-dialog-title"
+           aria-describedby="central-dialog-text">
+        <h2 class="wb-dialog__title" id="central-dialog-title" data-t="central.dialogs.prereqTitle">Voraussetzungen</h2>
+        <p class="wb-dialog__text" id="central-dialog-text" data-t="central.dialogs.prereqText">Was die Zentrale zum Starten von Sitzungen braucht.</p>
+        <p class="wb-dialog__checking" id="central-dialog-checking" role="status" hidden></p>
+        <ul class="wb-req" id="central-dialog-list"></ul>
+        <div class="wb-dialog__foot">
+          <button type="button" class="wb-btn" id="central-dialog-recheck"><span class="wb-icon" aria-hidden="true">&#xE72C;</span><span class="wb-btn__label" data-t="central.dialogs.recheck">Erneut prüfen</span></button>
+          <button type="button" class="wb-btn wb-btn--primary" id="central-dialog-close"><span class="wb-btn__label" data-t="central.dialogs.close">Schließen</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wb-scrim wb-tarea__confirm" id="central-tasks-confirm" hidden>
+      <div class="wb-dialog wb-glass wb-tarea__dialog" role="alertdialog" aria-modal="true" aria-labelledby="central-tasks-confirm-title" aria-describedby="central-tasks-confirm-text">
+        <h2 class="wb-dialog__title" id="central-tasks-confirm-title"></h2>
+        <p class="wb-dialog__text" id="central-tasks-confirm-text"></p>
+        <div class="wb-dialog__foot">
+          <button type="button" class="wb-btn wb-tarea__danger" id="central-tasks-confirm-yes"><span class="wb-icon" aria-hidden="true">&#xE74D;</span><span class="wb-btn__label" data-t="central.dialogs.deleteYes">Löschen</span></button>
+          <button type="button" class="wb-btn wb-btn--primary" id="central-tasks-confirm-no"><span class="wb-btn__label" data-t="central.dialogs.deleteNo">Abbrechen</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" hidden></div>
+
+    <div class="wb-drop" id="central-drop" hidden>
+      <div class="wb-drop__card wb-glass" id="central-drop-card">
+        <div class="wb-drop__inner">
+          <span class="wb-icon wb-icon--large" id="central-drop-icon" aria-hidden="true">&#xE8B7;</span>
+          <b class="wb-drop__title" id="central-drop-title" data-t="central.dialogs.dropTitle">Ordner hier ablegen</b>
+          <span class="wb-drop__text" id="central-drop-text" data-t="central.dialogs.dropText">Claude beginnt darin eine neue Sitzung.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

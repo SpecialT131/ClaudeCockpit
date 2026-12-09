@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  preview.html – Seite des Vorschaufensters
+  Zweck: ein Fenster je abgedocktem Vorschau-Reiter. Es zeigt genau einen Reiter über dieselbe preview-pane.js wie das
+         Hauptfenster (Kopfzeile mit „⇤ Andocken“ statt „⧉ Abdocken“, Suche, Hinweiszeile, Inhalt). Oben die Hinweiszeile
+         #banners, darunter die Ebene der Vorschau #preview-layer, die das übrige Fenster füllt; der Dialog „Öffnen mit …“
+         startet verborgen. Feste Vorlage; alle Inhalte setzen preview-pane.js, banner-bar.js und editor-choice.js als Text
+         ein (preview-main.js legt das Einstiegsmodul an, preview-window-page.js verdrahtet).
+  Stand: 2026-12-06
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-t="preview.page.title">Vorschau – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/preview-pane.css">
+  <link rel="stylesheet" href="css/files.css">
+  <link rel="stylesheet" href="css/preview-window.css">
+  <script src="vendor/markdown-it/markdown-it.umd.min.js"></script>
+  <script type="module" src="js/preview-main.js"></script>
+</head>
+<body>
+  <div class="pv-app" id="app">
+    <div class="banner-stack wb-winnotes" id="banners" aria-live="polite"></div>
+    <section class="preview-layer pv-layer" id="preview-layer" aria-label="Vorschau" data-t-aria-label="preview.page.layerLabel"></section>
+    <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" hidden></div>
+  </div>
+</body>
+</html>

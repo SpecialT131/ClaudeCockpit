@@ -1,0 +1,12 @@
+﻿<!--
+  App.xaml
+  Zweck: ohne StartupUri; App.xaml.cs liest die Befehlszeile, startet den Lauf (ProbeRunner) und beendet sich danach.
+  Stand: 2026-11-16
+-->
+<Application x:Class="TerminalLoadProbe.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+    </Application.Resources>
+</Application>

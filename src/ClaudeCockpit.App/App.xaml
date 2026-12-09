@@ -1,0 +1,15 @@
+﻿<!--
+  App.xaml – Anwendung Claude Cockpit
+  Zweck: ohne StartupUri; App.xaml.cs legt Protokoll und globale Fehlerhandler an, bereitet den Start vor und öffnet
+         das Hauptfenster. ShutdownMode="OnMainWindowClose":
+         Das Cockpit endet mit dem Hauptfenster (App.OnStartup setzt MainWindow), auch wenn das Agentenfenster
+         beim Schließen übrig bliebe; der Standard OnLastWindowClose hielte es sonst am Leben.
+  Stand: 2026-10-30
+-->
+<Application x:Class="ClaudeCockpit.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+    </Application.Resources>
+</Application>

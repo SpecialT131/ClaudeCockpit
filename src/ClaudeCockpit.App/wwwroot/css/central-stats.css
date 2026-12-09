@@ -1,0 +1,1848 @@
+/*
+  central-stats.css – Bereich „Statistik“ der Zentrale;
+                      nur central.html lädt die Datei, als letzte nach central-artifacts.css
+  Zweck: Detailseite ohne Innenabstand (.wb-detail.wb-statarea) mit genau einer Rollfläche (.wb-statarea__scroll) um Kopf (Feld 32 × 32
+         mit E9D2, h1 „Statistik“, Chips des Umfangs und des Zeitraums, Marke „vorläufig“ gestrichelt), Quellenzeile und Zählzeile
+         (Innenabstand 0 24 4 68, Balken 160 × 4), Leisten (deckend, Radius 10, Abstand 6 24 0), die Sprungleiste (klebt oben, Grund
+         --wb-panel, Linien --wb-line, Knöpfe 28 px, bricht um) und den Inhalt (höchstens 1280 px plus 2 × 24 px Innenabstand, unten 48 px):
+         stille Platzhalter 84/180/180, leere Zustände, Abschnitte mit 24 px Abstand (h2 in subtitle mit Symbol 16 px in --wb-text-2,
+         Untertitel in caption höchstens 96 Zeichen), Überblick (Kennzahlen in vier Feldern, unter 640 px Abschnittsbreite 2 × 2; Karte
+         „Token nach Art“ mit zwei gestapelten Balken 12 px, Segmente mit 2 px Lücke und mindestens 3 px, Farbfelder 10 × 10; Kästen;
+         Lesehilfe mit Rand ohne Grund), Ranglisten als Tabellen in einer Karte (Zeilen 36 px, Köpfe Bahnschrift 12/600 --wb-text-3, Zahlen
+         rechtsbündig in tabular-nums, Name nimmt den Rest und kürzt, Anteil 128 px mit Balken 56 × 6, Marken gestrichelt, Textknöpfe
+         mindestens 24 px, Aufklapper 24 × 24, Kindzeilen 46 px eingerückt), die geschätzten Listen im Raster (ab 1064 px Inhaltsbreite zu
+         zweit), die Kreuztabelle in einer Karte mit waagrechtem Bildlauf (erste Spalte 200 px klebt links, Spalten 84 px) und die schmalen
+         Tabellen (Containerabfrage je Abschnitt, Schwellen je Liste, Breite des Abschnitts: Listen mit Token-Spalten voll ab 1190 px
+         (Projekte, Sitzungen), 970 px (Modelle, Effort) und 870 px (Agenten); darunter bis 860 px, 640 px bzw. 540 px die Mittelstufe – die vier
+         Token-Arten als Zeile „Token: …“ unter dem Namen; darunter Blöcke wie die Dateien mit Spalte „Projekt“ unter 820 px und die
+         geschätzten Listen unter 650 px: Zeile 1 Name und Anteil, darunter die Zahlen mit Beschriftung; die Köpfe bleiben nur für
+         Bildschirmleser). „Hinweise“ (Gestaltungsnachtrag „Statistik-Hinweise“, 1–4, 7, 8; Präfix .wb-stathint…): Kopf mit Zahlen und Uhrzeit,
+         Gruppen mit einer Karte je Liste, Zeilen im Raster 12 / 88 / Rest / 148 mit „Gesehen“ rechts, Einzelheiten, gesehene Liste und Tabelle
+         der Regeln; unter 780 px und unter 460 px Abschnittsbreite umgestellt. Am Ende der Kontrastmodus dieser Elemente.
+  Stand: 2026-12-01
+*/
+
+/* ---------- Detailseite, Rollfläche, Kopf (4.4, 4.5) ---------- */
+
+/* Detailseite ohne Innenabstand (wie „Artefakte“): eine Rollfläche über die ganze Höhe – Kopf, Quellen- und Zählzeile rollen mit. */
+.wb-detail.wb-statarea {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wb-statarea__scroll {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-statarea__scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-statarea__head {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-3);
+  min-width: 0;
+  padding: var(--wb-space-4) var(--wb-space-6) 6px;
+}
+
+.wb-statarea__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+}
+
+.wb-statarea__title {
+  flex: none;
+  margin: 0;
+  border-radius: 2px;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  white-space: nowrap;
+}
+
+/* Chips kürzen statt umzubrechen; der Pfad gibt seinen Platz zuerst ab, dann der Titel der Sitzung (4.2). Zeitraum und „vorläufig“ kürzen nie. */
+.wb-statarea__chips.wb-chips {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.wb-statarea__chips .wb-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.wb-statarea__chips .wb-statarea__projchip {
+  flex-shrink: 2;
+}
+
+.wb-statarea__chips .wb-statarea__path {
+  flex-shrink: 8;
+}
+
+.wb-statarea__chips .wb-statarea__sesschip {
+  flex-shrink: 4;
+}
+
+.wb-statarea__chips .wb-statarea__period,
+.wb-statarea__chips .wb-statarea__prov {
+  flex: none;
+}
+
+/* „vorläufig“: gestrichelt wie „nicht gefunden“ (C 6.5). */
+.wb-statarea__prov.wb-chip {
+  border-style: dashed;
+  border-color: var(--wb-field-border);
+}
+
+/* Quellenzeile (Innenabstand 0 24 4 68; caption, kein Live-Bereich); vor der ersten Übersicht leer, hält die Höhe (4.14). */
+.wb-statarea__src {
+  max-width: calc(96ch + 92px);
+  min-height: var(--wb-lh-caption);
+  margin: 0;
+  padding: 0 var(--wb-space-6) 4px 68px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Zählzeile (nur beim Zählen): Text und Balken 160 × 4 (Spur --wb-track, Füllung --wb-accent aus central.css). */
+.wb-statarea__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 0 var(--wb-space-6) 4px 68px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-statarea__progress {
+  flex: none;
+  width: 160px;
+}
+
+/* ---------- Leisten (4.5): deckend, Radius 10, Abstand 6 24 0 ---------- */
+
+.wb-statarea__bars:empty {
+  display: none;
+}
+
+.wb-statarea__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-3);
+  margin: 6px var(--wb-space-6) 0;
+  padding: 10px 14px;
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-warn-bg);
+}
+
+.wb-statarea__notice > .wb-icon {
+  margin-top: 2px;
+  color: var(--wb-warn);
+}
+
+.wb-statarea__notice--info {
+  border-color: var(--wb-info-line);
+  background: var(--wb-info-bg);
+}
+
+.wb-statarea__notice--info > .wb-icon {
+  color: var(--wb-info);
+}
+
+.wb-statarea__notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wb-statarea__notice-title {
+  font-weight: 600;
+}
+
+.wb-statarea__notice-text {
+  color: var(--wb-text-2);
+}
+
+/* ---------- Sprungleiste: klebt oben in der Rollfläche ---------- */
+
+.wb-statarea__nav {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin-top: 10px;
+  padding: 6px 20px;
+  border-top: 1px solid var(--wb-line);
+  border-bottom: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+}
+
+.wb-statarea__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+  white-space: nowrap;
+}
+
+.wb-statarea__go > .wb-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.wb-statarea__go:hover {
+  background: var(--wb-panel-hover);
+  color: var(--wb-text);
+}
+
+.wb-statarea__go:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-statarea__golabel {
+  min-width: 0;
+}
+
+/* ---------- Inhalt (4.4): höchstens 1280 px plus Innenabstand, linksbündig ---------- */
+
+.wb-statarea__in {
+  box-sizing: border-box;
+  max-width: 1328px;
+  padding: 0 var(--wb-space-6) 48px;
+}
+
+/* Laden (4.14): drei stille Platzhalterkarten 84 / 180 / 180, ohne Bewegung. */
+.wb-statarea__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-4);
+  padding-top: var(--wb-space-4);
+}
+
+.wb-statarea__skel {
+  height: 84px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-statarea__skel--tall {
+  height: 180px;
+}
+
+/* Leere Zustände (4.14): über die ganze Breite mit E9D2 in --wb-text-2 (angehängt E71B in --wb-text-3), im Inhalt ohne Symbol. */
+.wb-statarea__wide > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-statarea__wide--attached > .wb-icon {
+  color: var(--wb-text-3);
+}
+
+.wb-statarea__inbody.wb-empty {
+  margin-top: var(--wb-space-6);
+}
+
+/* ---------- Abschnitte (4.4) ---------- */
+
+.wb-stat__sec {
+  min-width: 0;
+  margin-top: var(--wb-space-6);
+  container: wb-statsec / inline-size;
+}
+
+.wb-stat__h {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  margin: 0;
+  border-radius: 2px;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+.wb-stat__h > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-stat__h:focus-visible {
+  outline-offset: 4px;
+}
+
+.wb-stat__htext {
+  min-width: 0;
+}
+
+.wb-stat__sub {
+  max-width: 96ch;
+  margin: 2px 0 10px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-stat__h3 {
+  margin: 18px 0 6px;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-stat__foot {
+  margin: var(--wb-space-2) 0 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-stat__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wb-space-4);
+  margin-top: var(--wb-space-2);
+}
+
+/* Leere Liste (4.14): Karte mit dem Satz der Liste in --wb-text-2. */
+.wb-stat__none {
+  margin: 0;
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+}
+
+/* Geschätzte Listen (4.4): ab 1064 px Inhaltsbreite zwei nebeneinander, sonst untereinander. */
+.wb-stat__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  column-gap: var(--wb-space-6);
+}
+
+/* „≈“ vor einem geschätzten Wert in --wb-text-2 (4.15). */
+.wb-stat__approx {
+  margin-right: 3px;
+  color: var(--wb-text-2);
+}
+
+/* ---------- Überblick (4.7) ---------- */
+
+.wb-stat__first.wb-callout {
+  margin: 0 0 var(--wb-space-3);
+}
+
+.wb-stat__unknown.wb-callout {
+  margin-top: var(--wb-space-3);
+}
+
+.wb-stat__callbody {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wb-statfigs.wb-figures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 0;
+}
+
+.wb-statfigs .wb-fig__s .wb-stat__approx {
+  margin-right: 2px;
+  color: inherit;
+}
+
+@container wb-statsec (max-width: 639px) {
+  .wb-statfigs.wb-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wb-statfigs .wb-fig:nth-child(3) {
+    border-left: 0;
+  }
+
+  .wb-statfigs .wb-fig:nth-child(n + 3) {
+    border-top: 1px solid var(--wb-line);
+  }
+}
+
+/* Token nach Art: Karte mit zwei gestapelten Balken „Token“ und „Verbrauch“ (aria-hidden) über der Tabelle, die die Legende ist. */
+.wb-statkinds {
+  margin-top: var(--wb-space-3);
+  padding: var(--wb-space-3) var(--wb-space-4) 2px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-statkinds__bars {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--wb-space-2) var(--wb-space-3);
+  align-items: center;
+  margin: 2px 0 var(--wb-space-3);
+}
+
+.wb-statkinds__label {
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-statkinds__stack {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  height: 12px;
+}
+
+/* Segmente in der Folge der Tabelle; ihre Breite setzt flex-grow (central-stats-view.js); ab > 0 mindestens 3 px. */
+.wb-statkinds__stack > i {
+  display: block;
+  flex-basis: 0;
+  flex-shrink: 1;
+  min-width: 3px;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.wb-statkinds__seg--input,
+.wb-statkinds__sw--input {
+  background: var(--wb-tokens-new);
+}
+
+.wb-statkinds__seg--write,
+.wb-statkinds__sw--write {
+  background: var(--wb-tokens-write);
+}
+
+.wb-statkinds__seg--read,
+.wb-statkinds__sw--read {
+  background: var(--wb-tokens-read);
+}
+
+.wb-statkinds__seg--out,
+.wb-statkinds__sw--out {
+  background: var(--wb-tokens-out);
+}
+
+.wb-statkinds__sw {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--wb-space-2);
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.wb-statkinds__table {
+  width: 100%;
+  max-width: 720px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+/* Art nimmt den Rest (1fr), die drei Zahlenspalten je 140 px einschließlich Abstand. */
+.wb-statkinds__table th:not(:first-child),
+.wb-statkinds__table td:not(:first-child) {
+  box-sizing: border-box;
+  width: 140px;
+}
+
+.wb-statkinds__table th {
+  padding: 6px 0 6px var(--wb-space-4);
+  border-bottom: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font: 600 12px/15px var(--wb-font-head);
+  text-align: right;
+  vertical-align: bottom;
+}
+
+.wb-statkinds__table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.wb-statkinds__table td {
+  height: 32px;
+  padding: 0 0 0 var(--wb-space-4);
+  border-bottom: 1px solid var(--wb-line);
+  font: 400 var(--wb-fs-time)/20px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wb-statkinds__table td:first-child {
+  padding-left: 0;
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  text-align: left;
+}
+
+/* Schmal (Zoom 200 % gibt ≈ 318 px): drei Zahlenspalten zu 140 px liefen um 143 px aus der Karte; ab hier teilen sie sich die Breite, der Name bricht um. */
+@container wb-statsec (max-width: 579px) {
+  .wb-statkinds__table th:not(:first-child),
+  .wb-statkinds__table td:not(:first-child) {
+    width: 25%;
+    padding-left: var(--wb-space-2);
+  }
+
+  .wb-statkinds__table td:first-child {
+    white-space: normal;
+  }
+}
+.wb-statkinds__total > td {
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.wb-statkinds__table .wb-statkinds__total > td:first-child {
+  font-weight: 600;
+}
+
+/* Lesehilfe: Karte mit Rand --wb-line, ohne Grund; Punkte im Raster in caption, Begriff in --wb-text 600. */
+.wb-stat__legend {
+  margin: var(--wb-space-3) 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-card);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-stat__legendtitle {
+  display: block;
+  margin-bottom: var(--wb-space-1);
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-stat__legend ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--wb-space-1) var(--wb-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-stat__term {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+/* „So zählt die Statistik“ (4.13): Faktenkarte 168 px | Rest. */
+.wb-stat__facts.wb-facts {
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+
+/* ---------- Ranglisten (4.8–4.12) ---------- */
+
+.wb-stattab {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--wb-card);
+}
+
+.wb-stattab th {
+  padding: var(--wb-space-2) 10px;
+  border-bottom: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font: 600 12px/15px var(--wb-font-head);
+  text-align: right;
+  vertical-align: bottom;
+}
+
+.wb-stattab td {
+  width: 68px;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--wb-line);
+  font: 400 var(--wb-fs-time)/20px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wb-stattab tbody .wb-stattab__row:last-child > td,
+.wb-stattab tbody .wb-stattab__row:last-child > th {
+  border-bottom: 0;
+}
+
+.wb-stattab .wb-stattab__row:hover > td,
+.wb-stattab .wb-stattab__row:hover > th {
+  background: var(--wb-panel-hover);
+}
+
+/* Erste Spalte nimmt den Rest der Breite und kürzt mit „…“ (voller Text im Tooltip). */
+.wb-stattab .wb-stattab__c-name {
+  width: 100%;
+  max-width: 0;
+  padding-left: 14px;
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  text-align: left;
+}
+
+.wb-stattab thead .wb-stattab__c-name {
+  font: 600 12px/15px var(--wb-font-head);
+}
+
+.wb-stattab .wb-stattab__c-share {
+  width: 128px;
+  text-align: left;
+}
+
+/* Köpfe „Aus dem Cache“ und „Anteil an den Antworten“ brechen in zwei Zeilen statt drei. */
+.wb-stattab .wb-stattab__c-cache,
+.wb-stattab .wb-stattab__c-answerShare {
+  width: 76px;
+}
+
+/* „Ø / höchstens“ im Kopf bleibt zusammen. */
+.wb-stattab__nobr {
+  white-space: nowrap;
+}
+
+/* Der Name der genauen Listen schrumpft nie unter 160 px. */
+.wb-stattab--exact .wb-stattab__c-name,
+.wb-stattab--wide .wb-stattab__c-name {
+  min-width: 160px;
+}
+
+.wb-stattab .wb-stattab__c-wide {
+  width: 96px;
+}
+
+.wb-stattab .wb-stattab__c-proj {
+  width: 150px;
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.wb-stattab thead .wb-stattab__c-proj {
+  font: 600 12px/15px var(--wb-font-head);
+}
+
+/* Geschätzte Listen: Zahlenspalten 84 px (der Nachtrag lässt sie offen; mit 68 px brach „Token je Aufruf ≈“ in vier Zeilen). */
+.wb-stattab--est td {
+  width: 84px;
+}
+
+.wb-stattab__name {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-width: 0;
+}
+
+.wb-stattab__t {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ordner relativ zum Projekt bzw. „‹n› Werkzeuge“: kürzt zuerst (schrumpft sechsmal so stark, 4.12). */
+.wb-stattab__dir {
+  flex: 0 6 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: 12px/16px var(--wb-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-stattab__time {
+  flex: none;
+  margin-left: auto;
+  padding-left: var(--wb-space-2);
+  color: var(--wb-text-3);
+  font: 400 12px/16px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-stattab .wb-stattab__t.wb-mono {
+  font-size: 12.5px;
+}
+
+/* Textknöpfe in Tabellen (4.8): 600 in --wb-text, unterstrichen beim Überfahren (.wb-link), Klickziel mindestens 24 px. */
+.wb-stattab__pick {
+  min-height: 24px;
+}
+
+.wb-stattab__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px dashed var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-stattab__mark > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-stattab__muted {
+  color: var(--wb-text-3);
+}
+
+/* Anteil (4.8): Balken 56 × 6 (der Anteil selbst, 0–100 %; ab > 0 mindestens 2 px) und die Zahl rechts. */
+.wb-stattab__bar {
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  margin-right: var(--wb-space-2);
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--wb-track);
+  vertical-align: middle;
+}
+
+.wb-stattab__bar > i {
+  display: block;
+  width: var(--wb-pct, 0%);
+  min-width: 2px;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--wb-accent);
+}
+
+.wb-stattab__num {
+  display: inline-block;
+  min-width: 46px;
+  text-align: right;
+}
+
+/* Beschriftungen der Zahlen nur in der schmalen Tabelle (dort sichtbar, sonst trägt der Kopf sie). */
+.wb-stattab__lab {
+  display: none;
+}
+
+.wb-stattab__row--pending > td {
+  color: var(--wb-text-3);
+}
+
+/* MCP-Server (4.12): Aufklapper 24 × 24, Werkzeuge 46 px eingerückt. */
+.wb-stattab__tog {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+.wb-stattab__tog:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.wb-stattab__tog > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-stattab .wb-stattab__row--child > .wb-stattab__c-name {
+  padding-left: 46px;
+}
+
+/* Spalte „Projekt“ der Dateien: Ordnersymbol 12 px und Name in caption. */
+.wb-stattab__proj > .wb-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+/* Kreuztabelle: eigene Karte mit waagrechtem Bildlauf; erste Spalte 200 px klebt links, Spalten 84 px. */
+.wb-stat__xwrap {
+  overflow-x: auto;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-stat__xwrap > .wb-stattab {
+  min-width: 620px;
+  border: 0;
+  border-radius: 0;
+}
+
+.wb-stattab--pair .wb-stattab__c-name {
+  width: 200px;
+  min-width: 200px;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-stattab--pair thead .wb-stattab__c-name,
+.wb-stattab--pair .wb-stattab__rowhead {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--wb-card);
+  text-align: left;
+}
+
+.wb-stattab--pair .wb-stattab__rowhead {
+  height: 36px;
+  padding: 0 10px 0 14px;
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.wb-stattab--pair .wb-stattab__c-x {
+  width: 84px;
+}
+
+/* Mittelstufe der Listen mit Token-Spalten: die vier Token-Arten stehen als Zeile „Token: …“ unter dem Namen, nicht als
+   Spalten; je Liste von der Breite der übrigen Spalten bis „voll ab“ − 1. Ausgeblendet wird mit display: none, nie doppelt im Baum. */
+.wb-stattab__raw {
+  display: none;
+  margin-top: 2px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/16px var(--wb-font-small);
+  white-space: normal;
+}
+
+.wb-stattab__raw > span {
+  white-space: nowrap;
+}
+
+@container wb-statsec (min-width: 860px) and (max-width: 1189px) {
+  .wb-stattab--r1 .wb-stattab__c-tok { display: none; }
+  .wb-stattab--r1 .wb-stattab__raw { display: block; }
+  .wb-stattab--r1 td, .wb-stattab--r1 th.wb-stattab__rowhead { padding-top: 6px; padding-bottom: 6px; height: auto; min-height: 36px; vertical-align: middle; }
+  .wb-stattab--r1 .wb-stattab__c-name { vertical-align: middle; }
+}
+
+@container wb-statsec (min-width: 640px) and (max-width: 969px) {
+  .wb-stattab--r2 .wb-stattab__c-tok { display: none; }
+  .wb-stattab--r2 .wb-stattab__raw { display: block; }
+  .wb-stattab--r2 td, .wb-stattab--r2 th.wb-stattab__rowhead { padding-top: 6px; padding-bottom: 6px; height: auto; min-height: 36px; vertical-align: middle; }
+  .wb-stattab--r2 .wb-stattab__c-name { vertical-align: middle; }
+}
+
+@container wb-statsec (min-width: 540px) and (max-width: 869px) {
+  .wb-stattab--r3 .wb-stattab__c-tok { display: none; }
+  .wb-stattab--r3 .wb-stattab__raw { display: block; }
+  .wb-stattab--r3 td, .wb-stattab--r3 th.wb-stattab__rowhead { padding-top: 6px; padding-bottom: 6px; height: auto; min-height: 36px; vertical-align: middle; }
+  .wb-stattab--r3 .wb-stattab__c-name { vertical-align: middle; }
+}
+
+/* ---------- Schmale Tabellen ---------- */
+
+/* Block: Zeile 1 Name und Anteil (126 px), darunter die Zahlen mit sichtbarer Beschriftung, umbrechend; die Köpfe bleiben nur für
+   Bildschirmleser. Unter 860 px (Projekte, Sitzungen), 640 px (Modelle, Effort), 540 px (Agenten), 820 px (Dateien mit Spalte „Projekt“)
+   und 650 px (geschätzte Listen; nötig 644 px). Die Rohzeile und die Token-Spalten tauschen dort nichts: .raw bleibt aus, .c-tok sind Blöcke. */
+
+@container wb-statsec (max-width: 859px) {
+  .wb-stattab--r1 thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-stattab--r1,
+  .wb-stattab--r1 tbody {
+    display: block;
+  }
+
+  .wb-stattab--r1 .wb-stattab__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 7px 12px 8px 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-stattab--r1 .wb-stattab__row:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-stattab--r1 .wb-stattab__row:hover {
+    background: var(--wb-panel-hover);
+  }
+
+  .wb-stattab--r1 .wb-stattab__row:hover > td {
+    background: none;
+  }
+
+  .wb-stattab--r1 .wb-stattab__row > td {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: var(--wb-text-2);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .wb-stattab--r1 .wb-stattab__row > .wb-stattab__c-name {
+    flex: 1 0 calc(100% - 140px);
+    min-width: 0;
+    max-width: calc(100% - 140px);
+    color: var(--wb-text);
+    font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  }
+
+  .wb-stattab--r1 .wb-stattab__row > .wb-stattab__c-share {
+    flex: 0 0 126px;
+    color: var(--wb-text);
+  }
+
+  .wb-stattab--r1 .wb-stattab__row--child {
+    padding-left: 46px;
+  }
+
+  .wb-stattab--r1 .wb-stattab__row--child > .wb-stattab__c-name {
+    padding-left: 0;
+  }
+
+  .wb-stattab--r1 .wb-stattab__lab {
+    display: inline;
+    margin-right: 4px;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  }
+}
+@container wb-statsec (max-width: 639px) {
+  .wb-stattab--r2 thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-stattab--r2,
+  .wb-stattab--r2 tbody {
+    display: block;
+  }
+
+  .wb-stattab--r2 .wb-stattab__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 7px 12px 8px 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-stattab--r2 .wb-stattab__row:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-stattab--r2 .wb-stattab__row:hover {
+    background: var(--wb-panel-hover);
+  }
+
+  .wb-stattab--r2 .wb-stattab__row:hover > td {
+    background: none;
+  }
+
+  .wb-stattab--r2 .wb-stattab__row > td {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: var(--wb-text-2);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .wb-stattab--r2 .wb-stattab__row > .wb-stattab__c-name {
+    flex: 1 0 calc(100% - 140px);
+    min-width: 0;
+    max-width: calc(100% - 140px);
+    color: var(--wb-text);
+    font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  }
+
+  .wb-stattab--r2 .wb-stattab__row > .wb-stattab__c-share {
+    flex: 0 0 126px;
+    color: var(--wb-text);
+  }
+
+  .wb-stattab--r2 .wb-stattab__row--child {
+    padding-left: 46px;
+  }
+
+  .wb-stattab--r2 .wb-stattab__row--child > .wb-stattab__c-name {
+    padding-left: 0;
+  }
+
+  .wb-stattab--r2 .wb-stattab__lab {
+    display: inline;
+    margin-right: 4px;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  }
+}
+@container wb-statsec (max-width: 539px) {
+  .wb-stattab--r3 thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-stattab--r3,
+  .wb-stattab--r3 tbody {
+    display: block;
+  }
+
+  .wb-stattab--r3 .wb-stattab__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 7px 12px 8px 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-stattab--r3 .wb-stattab__row:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-stattab--r3 .wb-stattab__row:hover {
+    background: var(--wb-panel-hover);
+  }
+
+  .wb-stattab--r3 .wb-stattab__row:hover > td {
+    background: none;
+  }
+
+  .wb-stattab--r3 .wb-stattab__row > td {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: var(--wb-text-2);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .wb-stattab--r3 .wb-stattab__row > .wb-stattab__c-name {
+    flex: 1 0 calc(100% - 140px);
+    min-width: 0;
+    max-width: calc(100% - 140px);
+    color: var(--wb-text);
+    font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  }
+
+  .wb-stattab--r3 .wb-stattab__row > .wb-stattab__c-share {
+    flex: 0 0 126px;
+    color: var(--wb-text);
+  }
+
+  .wb-stattab--r3 .wb-stattab__row--child {
+    padding-left: 46px;
+  }
+
+  .wb-stattab--r3 .wb-stattab__row--child > .wb-stattab__c-name {
+    padding-left: 0;
+  }
+
+  .wb-stattab--r3 .wb-stattab__lab {
+    display: inline;
+    margin-right: 4px;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  }
+}
+@container wb-statsec (max-width: 819px) {
+  .wb-stattab--wide thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-stattab--wide,
+  .wb-stattab--wide tbody {
+    display: block;
+  }
+
+  .wb-stattab--wide .wb-stattab__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 7px 12px 8px 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-stattab--wide .wb-stattab__row:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-stattab--wide .wb-stattab__row:hover {
+    background: var(--wb-panel-hover);
+  }
+
+  .wb-stattab--wide .wb-stattab__row:hover > td {
+    background: none;
+  }
+
+  .wb-stattab--wide .wb-stattab__row > td {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: var(--wb-text-2);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .wb-stattab--wide .wb-stattab__row > .wb-stattab__c-name {
+    flex: 1 0 calc(100% - 140px);
+    min-width: 0;
+    max-width: calc(100% - 140px);
+    color: var(--wb-text);
+    font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  }
+
+  .wb-stattab--wide .wb-stattab__row > .wb-stattab__c-share {
+    flex: 0 0 126px;
+    color: var(--wb-text);
+  }
+
+  .wb-stattab--wide .wb-stattab__row--child {
+    padding-left: 46px;
+  }
+
+  .wb-stattab--wide .wb-stattab__row--child > .wb-stattab__c-name {
+    padding-left: 0;
+  }
+
+  .wb-stattab--wide .wb-stattab__lab {
+    display: inline;
+    margin-right: 4px;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  }
+}
+@container wb-statsec (max-width: 649px) {
+  .wb-stattab--est thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-stattab--est,
+  .wb-stattab--est tbody {
+    display: block;
+  }
+
+  .wb-stattab--est .wb-stattab__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 14px;
+    padding: 7px 12px 8px 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-stattab--est .wb-stattab__row:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-stattab--est .wb-stattab__row:hover {
+    background: var(--wb-panel-hover);
+  }
+
+  .wb-stattab--est .wb-stattab__row:hover > td {
+    background: none;
+  }
+
+  .wb-stattab--est .wb-stattab__row > td {
+    display: block;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: var(--wb-text-2);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .wb-stattab--est .wb-stattab__row > .wb-stattab__c-name {
+    flex: 1 0 calc(100% - 140px);
+    min-width: 0;
+    max-width: calc(100% - 140px);
+    color: var(--wb-text);
+    font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  }
+
+  .wb-stattab--est .wb-stattab__row > .wb-stattab__c-share {
+    flex: 0 0 126px;
+    color: var(--wb-text);
+  }
+
+  .wb-stattab--est .wb-stattab__row--child {
+    padding-left: 46px;
+  }
+
+  .wb-stattab--est .wb-stattab__row--child > .wb-stattab__c-name {
+    padding-left: 0;
+  }
+
+  .wb-stattab--est .wb-stattab__lab {
+    display: inline;
+    margin-right: 4px;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/1 var(--wb-font-small);
+  }
+}
+
+/* ---------- Hinweise (Gestaltungsnachtrag „Statistik-Hinweise“, 1–4, 7, 8; central-stats-hints.js) ---------- */
+
+.wb-stathints {
+  position: relative;
+}
+
+/* Beim Wiedereintritt hält der Abschnitt seine letzte Höhe (Mindesthöhe setzt central-stats-hints.js), die Karte „wird geprüft“ füllt sie. */
+.wb-stathints--hold {
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-stathints--hold > .wb-stathints__wait {
+  flex: 1 0 auto;
+}
+
+.wb-stathints__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: var(--wb-control-height-compact);
+}
+
+.wb-stathints__sum {
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-text);
+}
+
+.wb-stathints__checked {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-stathints__all {
+  margin-left: auto;
+}
+
+.wb-stathints .wb-btn {
+  height: var(--wb-control-height-compact);
+  padding: 0 10px;
+}
+
+.wb-stathints .wb-linkbtn {
+  min-height: 24px;
+}
+
+/* Leiste der gesehenen Liste: im Abschnitt, unter dem Untertitel. */
+.wb-stathints__notice.wb-statarea__notice {
+  margin: 0 0 var(--wb-space-3);
+}
+
+/* Gruppe: h3 mit Symbol 14 px, Name in --wb-text, Zahlen in caption. */
+.wb-stathints__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.wb-stathints__group > .wb-icon {
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.wb-stathints__gname {
+  min-width: 0;
+  color: var(--wb-text);
+  overflow-wrap: anywhere;
+}
+
+.wb-stathints__gsum {
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-stathints__list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  list-style: none;
+}
+
+.wb-stathints__wait {
+  min-height: 84px;
+  box-sizing: border-box;
+}
+
+/* Zeile: Zeilenknopf (klappt auf) und rechts „Gesehen“; keine getönten Zeilen. */
+.wb-stathint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-stathint:first-child {
+  border-top: 0;
+}
+
+.wb-stathint__tog {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px 88px minmax(0, 1fr) 148px;
+  column-gap: 10px;
+  align-items: start;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px;
+  padding: 11px 8px 11px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+}
+
+.wb-stathint__tog:hover {
+  background: var(--wb-panel-hover);
+}
+
+.wb-stathint__tog:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-stathint__tog > .wb-icon {
+  align-self: start;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  color: var(--wb-text-2);
+  font-size: 12px;
+}
+
+.wb-stathint__lvl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wb-stathint__lvl--warn {
+  color: var(--wb-warn);
+}
+
+.wb-stathint__lvl--info {
+  color: var(--wb-info);
+}
+
+.wb-stathint__lvl--off {
+  color: var(--wb-text-3);
+}
+
+.wb-stathint__body {
+  min-width: 0;
+}
+
+/* Der Satz bricht um und kürzt nie; nur der Ordner kürzt, der ganze Pfad steht im Tooltip. */
+.wb-stathint__text {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.wb-stathint__where {
+  display: block;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: 12px/16px var(--wb-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-stathint__note {
+  display: block;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-stathint__when {
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/20px var(--wb-font-small);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wb-stathint__act {
+  align-self: start;
+  margin: 8px 12px 8px 4px;
+}
+
+/* Aufgeklappt: gleiche Karte, bündig mit dem Satz. */
+.wb-stathint__open {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 0 16px 14px 134px;
+}
+
+.wb-stathint__facts {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 6px 12px;
+  align-items: baseline;
+  max-width: 860px;
+  margin: 0;
+}
+
+.wb-stathint__facts > dt {
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-stathint__facts > dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wb-stathint__path {
+  font: 12.5px/20px var(--wb-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.wb-stathint__copy {
+  margin: 4px 0 0;
+}
+
+.wb-stathint__src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 2px;
+  color: var(--wb-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wb-stathint__src > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-stathint__rule {
+  margin: 8px 0 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* „Alle ‹n› zeigen“ als letzte Zeile der Karte; „‹n› Hinweise gelten für alle Projekte.“ darunter. */
+.wb-stathints__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--wb-space-4);
+  padding: 6px 14px 8px 36px;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-stathints__else {
+  margin: 10px 0 0;
+  color: var(--wb-text-2);
+}
+
+/* „Gesehene Hinweise“ und „Was geprüft wird“ (3). */
+.wb-stathints__discs {
+  margin-top: var(--wb-space-3);
+}
+
+.wb-stathints__disc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.wb-stathints__panel {
+  margin: 4px 0 10px;
+}
+
+.wb-stathint--seen {
+  grid-template-columns: 88px minmax(0, 1fr) auto auto;
+  column-gap: 10px;
+  align-items: start;
+  padding-left: 14px;
+}
+
+.wb-stathint--seen > .wb-stathint__lvl,
+.wb-stathint--seen > .wb-stathint__body,
+.wb-stathint--seen > .wb-stathint__state {
+  height: auto;
+  padding: 10px 0;
+}
+
+.wb-stathint--seen > .wb-stathint__act {
+  justify-self: end;
+  margin-left: 0;
+}
+
+.wb-stathint__proj {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/20px var(--wb-font-small);
+}
+
+.wb-stathint__proj > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-stathint__proj > .wb-stathint__path {
+  min-width: 0;
+  color: var(--wb-text-3);
+  font-size: 12px;
+}
+
+.wb-stathint__state {
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/20px var(--wb-font-small);
+  text-align: right;
+}
+
+.wb-stathint__state > span {
+  display: block;
+}
+
+.wb-stathint__state--off {
+  color: var(--wb-text-3);
+}
+
+.wb-stathints__rules {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--wb-card);
+}
+
+.wb-stathints__rules th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font: 600 12px/15px var(--wb-font-head);
+  text-align: left;
+}
+
+.wb-stathints__rules td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--wb-line);
+  vertical-align: top;
+}
+
+.wb-stathints__rules tr:last-child > td {
+  border-bottom: 0;
+}
+
+.wb-stathints__rules th:first-child,
+.wb-stathints__rules td:first-child {
+  width: 104px;
+  padding-left: 14px;
+}
+
+.wb-stathints__rules .wb-stathint__lvl {
+  font-weight: 400;
+}
+
+.wb-stathints__rules .wb-stathint__src {
+  margin: -2px 0;
+}
+
+/* Unter 780 px Abschnittsbreite: Stufe und Datum in Zeile 1, Satz in Zeile 2; die Regeln als Blöcke (Köpfe nur für Bildschirmleser). */
+@container wb-statsec (max-width: 779px) {
+  .wb-stathint__tog {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .wb-stathint__tog > .wb-icon {
+    grid-area: 1 / 1;
+  }
+
+  .wb-stathint__tog > .wb-stathint__lvl {
+    grid-area: 1 / 2;
+  }
+
+  .wb-stathint__tog > .wb-stathint__when {
+    grid-area: 1 / 3;
+  }
+
+  .wb-stathint__tog > .wb-stathint__body {
+    grid-area: 2 / 2 / auto / -1;
+  }
+
+  .wb-stathint__open {
+    padding-left: 36px;
+  }
+
+  .wb-stathint--seen {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .wb-stathint--seen > .wb-stathint__lvl {
+    grid-area: 1 / 1;
+    padding: 10px 0 0;
+  }
+
+  .wb-stathint--seen > .wb-stathint__body {
+    grid-area: 2 / 1 / auto / -1;
+    padding: 2px 12px 0 0;
+  }
+
+  .wb-stathint--seen > .wb-stathint__state {
+    grid-area: 3 / 1 / auto / -1;
+    padding: 0 12px 10px 0;
+    text-align: left;
+  }
+
+  .wb-stathint--seen > .wb-stathint__act {
+    grid-area: 1 / 2;
+    margin-bottom: 0;
+  }
+
+  .wb-stathints__rules thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .wb-stathints__rules,
+  .wb-stathints__rules tbody,
+  .wb-stathints__rules tr,
+  .wb-stathints__rules td {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+  }
+
+  .wb-stathints__rules tr {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-stathints__rules tr:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-stathints__rules td,
+  .wb-stathints__rules td:first-child {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .wb-stathints__rules .wb-stathint__src {
+    margin: 0;
+  }
+}
+
+/* Unter 460 px: Datum unter dem Satz, „Gesehen“ darunter links, Einzelheiten einspaltig. */
+@container wb-statsec (max-width: 459px) {
+  .wb-stathints__all {
+    margin-left: 0;
+  }
+
+  .wb-stathint {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-stathint__tog {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .wb-stathint__tog > .wb-stathint__body {
+    grid-area: 2 / 2;
+  }
+
+  .wb-stathint__tog > .wb-stathint__when {
+    grid-area: 3 / 2;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .wb-stathint__act {
+    justify-self: start;
+    margin: 0 12px 10px 36px;
+  }
+
+  .wb-stathint--seen > .wb-stathint__act {
+    grid-area: auto;
+    justify-self: start;
+    margin: 0 12px 10px 0;
+  }
+
+  .wb-stathint__facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .wb-stathint__facts > dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* ---------- Kontrastmodus (9) ---------- */
+
+@media (forced-colors: active) {
+  /* Balken der Tabellen, gestapelte Segmente und Farbfelder: Rand CanvasText, Füllung Highlight; die Segmente bleiben über Reihenfolge,
+     Lücken und die Tabelle unterscheidbar. */
+  .wb-stattab__bar,
+  .wb-statkinds__stack > i,
+  .wb-statkinds__sw {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .wb-stattab__bar > i,
+  .wb-statkinds__stack > i,
+  .wb-statkinds__sw {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .wb-stattab__mark,
+  .wb-statarea__prov.wb-chip {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .wb-statarea__progress {
+    border: 1px solid CanvasText;
+  }
+
+  .wb-statarea__notice {
+    border-color: CanvasText;
+  }
+
+  .wb-statarea__skel {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  /* Hinweise: Karten, Tabelle und Leisten mit Rand, Quelle als Verweis, gesperrte Knöpfe ohne Durchsicht; die Stufe bleibt an Symbol und Wort. */
+  .wb-stathints__list,
+  .wb-stathints__rules,
+  .wb-stathints__wait,
+  .wb-stathints__notice.wb-statarea__notice {
+    border-color: CanvasText;
+  }
+
+  .wb-stathint__src {
+    color: LinkText;
+  }
+
+  .wb-stathints .wb-btn[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+}

@@ -1,0 +1,41 @@
+<!--
+  cockpit-symbol.xaml – Programmsymbol „Fenster mit Lämpchen“ als WPF-Zeichnung (64 × 64 Einheiten)
+  Zweck: Vorlage für scripts\symbol-erzeugen.ps1 (RenderTargetBitmap → cockpit.ico,
+         cockpit-256.png). Gleiche Zeichnung wie cockpit-symbol.svg; bei Änderungen beide anpassen und das Skript laufen
+         lassen.
+  Stand: 2026-11-09
+-->
+<DrawingGroup xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <DrawingGroup.Children>
+    <GeometryDrawing Brush="#FFE08A5F">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="2,2,60,60" RadiusX="13" RadiusY="13" />
+      </GeometryDrawing.Geometry>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#FF1A1B1F">
+      <GeometryDrawing.Geometry>
+        <RectangleGeometry Rect="11,15,42,34" RadiusX="5" RadiusY="5" />
+      </GeometryDrawing.Geometry>
+    </GeometryDrawing>
+    <GeometryDrawing Geometry="M18,26 L25,32 L18,38">
+      <GeometryDrawing.Pen>
+        <Pen Brush="#FFE08A5F" Thickness="4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+      </GeometryDrawing.Pen>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#FFE8E6E1">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="37,41" RadiusX="3" RadiusY="3" />
+      </GeometryDrawing.Geometry>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#FFE8E6E1">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="44,41" RadiusX="3" RadiusY="3" />
+      </GeometryDrawing.Geometry>
+    </GeometryDrawing>
+    <GeometryDrawing Brush="#FFE08A5F">
+      <GeometryDrawing.Geometry>
+        <EllipseGeometry Center="44,34" RadiusX="3" RadiusY="3" />
+      </GeometryDrawing.Geometry>
+    </GeometryDrawing>
+  </DrawingGroup.Children>
+</DrawingGroup>

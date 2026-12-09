@@ -1,0 +1,48 @@
+<!--
+  ClaudeCockpit.Core.Tests – Unit-Tests für den plattformunabhängigen Kern
+  Stand: 2026-12-07
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ClaudeCockpit.Core\ClaudeCockpit.Core.csproj" />
+    <!-- Nur für die Build-Reihenfolge: ClaudeTaskProbeTests kopiert claude-task-probe.exe aus dem Ausgabeordner des
+         Prüfprogramms (bin\<Konfiguration>\net10.0\win-x64) und startet die Kopie; die Assembly wird nicht referenziert.
+         Private="false": sonst kopierte das SDK exe, deps.json und runtimeconfig.json der Probe ohne ihre DLL hierher
+         (Muster der Pty-Tests mit tests/ConsoleProbe). -->
+    <ProjectReference Include="..\ClaudeTaskProbe\ClaudeTaskProbe.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <!-- Ebenso nur für die Build-Reihenfolge: McpExeTests startet cockpit-mcp.exe am
+         Ort ihrer Build-Ausgabe (src\ClaudeCockpit.Mcp\bin\<Konfiguration>\net10.0\win-x64), weil die exe im Build ihren
+         ganzen Ausgabeordner braucht (Core, Sqlite). -->
+    <ProjectReference Include="..\..\src\ClaudeCockpit.Mcp\ClaudeCockpit.Mcp.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Der Starter bleibt klein und ohne Abhängigkeiten; seine Logik wird deshalb verlinkt statt referenziert. -->
+    <Compile Include="..\..\src\ClaudeCockpit.Starter\StarterCommandLine.cs" Link="Starter\StarterCommandLine.cs" />
+    <!-- Tests, die interne Doku lesen, überspringen sich in der GitHub-Fassung -->
+    <Compile Include="..\Shared\InternalTestAttributes.cs" Link="Shared\InternalTestAttributes.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Daten\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

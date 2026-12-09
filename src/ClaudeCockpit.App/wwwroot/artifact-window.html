@@ -1,0 +1,41 @@
+<!doctype html>
+<!--
+  artifact-window.html – Kopfzeile des Fensters der Anzeige claude.ai
+  Zweck: Abgedockt zeigt ein eigenes Fenster oben diese Seite in einer Zeile von 40 px und darunter, in
+         einer eigenen Zeile des Fensters, das native WebView2 der Anzeige (eigene Umgebung, ohne Bridge). Die Seite ist nur der
+         Kopf: Titel, Zustand (Symbol und Text), „Weiter“, „Neu laden“ (startet verborgen, nur nach einem Fehler), „Im Browser öffnen“, „Andocken“ (die Symbole davor setzt artifact-window.js). Feste Vorlage;
+         Texte setzt artifact-window.js als Text. zwischen Zustand und Knöpfen die Hinweiszeile #banners
+         (Hinweise des Hosts wie „Andocken geht gerade nicht: …“; Zeilen baut banner-bar.js, eine Zeile im Kopf, files.css).
+  Stand: 2026-12-06
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-t="artifacts.window.title">claude.ai – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/files.css">
+  <script type="module" src="js/artifact-window.js"></script>
+</head>
+<body>
+  <div class="aw-app" id="app">
+    <header class="aw-head" id="aw-head" aria-label="Anzeige claude.ai" data-t-aria-label="artifacts.window.viewLabel">
+      <div class="aw-tabs" id="aw-tabs" role="tablist" hidden></div>
+      <span class="aw-head__brand" id="aw-brand">claude.ai</span>
+      <span class="aw-head__title" id="aw-title"></span>
+      <span class="aw-head__state" id="aw-state-box">
+        <span class="aw-head__symbol" id="aw-symbol" aria-hidden="true" hidden></span>
+        <span class="aw-head__text" id="aw-state" aria-live="polite" hidden></span>
+      </span>
+      <div class="banner-stack aw-head__banners" id="banners" aria-live="polite"></div>
+      <button type="button" class="button button--primary aw-head__consent" id="aw-consent" data-t="artifacts.view.consent" hidden>Weiter</button>
+      <button type="button" class="button aw-head__reload" id="aw-reload" data-t="artifacts.view.reload" hidden>Neu laden</button>
+      <button type="button" class="button aw-head__browser" id="aw-browser" data-t="artifacts.view.browser">Im Browser öffnen</button>
+      <button type="button" class="button aw-head__dock" id="aw-dock" data-t="artifacts.view.dock">Andocken</button>
+    </header>
+    <div class="aw-panel" id="aw-panel" role="tabpanel" aria-live="polite" hidden></div>
+  </div>
+</body>
+</html>

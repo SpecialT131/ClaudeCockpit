@@ -1,0 +1,27 @@
+﻿<!--
+  TmuxProbe
+  Stand: 2026-11-16
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>tmux</AssemblyName>
+    <RootNamespace>TmuxProbe</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- LibraryImport (Quellgenerator) und Zeiger für CreateProcessW brauchen unsafe-Code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\ClaudeCockpit.Core\Teammates\TeammateLaunchLine.cs" Link="Linked\TeammateLaunchLine.cs" />
+    <Compile Include="..\..\src\ClaudeCockpit.Core\Launch\WindowsCommandLine.cs" Link="Linked\WindowsCommandLine.cs" />
+    <Compile Include="..\..\src\ClaudeCockpit.Core\Bridge\UrlPolicy.cs" Link="Linked\UrlPolicy.cs" />
+  </ItemGroup>
+
+</Project>

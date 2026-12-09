@@ -1,0 +1,1372 @@
+/*
+  central-artifacts.css – Bereich „Artefakte“ der Zentrale; nur central.html lädt die
+                          Datei, als letzte nach central-tasks.css
+  Stand: 2026-11-24
+*/
+
+/* ---------- Detailseite, Kopf, Quellen- und Lesezeile (4.4, 4.5) ---------- */
+
+/* Detailseite ohne Innenabstand (wie „Dateien“ und „Aufgaben“): nebeneinander rollen nur Liste und Detail, untereinander die Rollfläche. */
+.wb-detail.wb-artarea {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  container: wb-artarea / inline-size;
+}
+
+/* Rollfläche: eine Ebene unter dem Behälter wb-artarea, weil eine Containerabfrage ihren Behälter nicht gestalten kann. */
+.wb-artarea__scroll {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wb-artarea__top {
+  flex: none;
+  min-width: 0;
+}
+
+.wb-artarea__head {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-3);
+  min-width: 0;
+  padding: var(--wb-space-4) var(--wb-space-6) 6px;
+}
+
+.wb-artarea__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+}
+
+.wb-artarea__title {
+  flex: none;
+  margin: 0;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  white-space: nowrap;
+}
+
+/* Chips kürzen statt umzubrechen; der Pfad gibt seinen Platz zuerst ab, dann der Titel der Sitzung (4.2). */
+.wb-artarea__chips.wb-chips {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.wb-artarea__chips .wb-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.wb-artarea__chips .wb-chip--path {
+  flex-shrink: 8;
+}
+
+.wb-artarea__chips .wb-artarea__sesschip {
+  flex-shrink: 4;
+}
+
+/* Quellenzeile (Innenabstand 0 24 4 68; caption, kein Live-Bereich); ohne Lesezeile hält sie den Abstand zur Werkzeugleiste. */
+.wb-artarea__src {
+  margin: 0;
+  padding: 0 var(--wb-space-6) 4px 68px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-artarea__src:has(+ .wb-artarea__read[hidden]) {
+  padding-bottom: 10px;
+}
+
+/* Lesezeile (Innenabstand 0 24 10 68): Text und Balken 160 × 4 (Spur --wb-track, Füllung --wb-accent aus central.css). */
+.wb-artarea__read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 0 var(--wb-space-6) 10px 68px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-artarea__progress {
+  flex: none;
+  width: 160px;
+}
+
+/* ---------- Leiste (4.5): deckend wie die Voraussetzungen-Leiste ---------- */
+
+.wb-artarea__bars:empty {
+  display: none;
+}
+
+.wb-artarea__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-3);
+  margin: 0 var(--wb-space-6) 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-warn-bg);
+}
+
+.wb-artarea__notice > .wb-icon {
+  margin-top: 2px;
+  color: var(--wb-warn);
+}
+
+.wb-artarea__notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wb-artarea__notice-title {
+  font-weight: 600;
+}
+
+.wb-artarea__notice-text {
+  color: var(--wb-text-2);
+}
+
+/* ---------- Werkzeugleiste (4.6) ---------- */
+
+.wb-artarea__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-width: 0;
+  padding: 0 var(--wb-space-6) 12px;
+}
+
+.wb-artarea__bar .wb-artarea__search {
+  flex: 1 1 300px;
+  min-width: 200px;
+  max-width: 420px;
+}
+
+/* Zahl am Schalter „Gelöschte zeigen ‹n›“ (caption, --wb-text-3). */
+.wb-artarea__n {
+  margin-left: 2px;
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-artarea__n:empty {
+  display: none;
+}
+
+/* ---------- Zweiteilung (4.4) ---------- */
+
+.wb-artarea__split {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(380px, min(44%, 620px)) minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-artarea__list {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--wb-space-1) var(--wb-space-2) var(--wb-space-4);
+  overflow: auto;
+  border-right: 1px solid var(--wb-line);
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+  container: wb-artarea-list / inline-size;
+}
+
+/* Das Detail ist ein eigener Behälter: die Tabelle der Bezüge richtet sich nach seiner Breite. */
+.wb-artarea__detail {
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 28px 40px var(--wb-space-6);
+  overflow: auto;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+  container: wb-artdetail / inline-size;
+}
+
+.wb-artarea__detail > * {
+  max-width: 880px;
+}
+
+.wb-artarea__list:focus-visible,
+.wb-artarea__detail:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-artarea__tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Unter 880 px Breite der Detailseite untereinander: Kopf und Werkzeugleiste rollen mit der
+   Rollfläche, die Teilung ist so hoch wie die sichtbare Fläche (nie höher), Liste 45 %, Detail der Rest; ohne Auswahl nimmt die Liste
+   die Höhe und das Detail zeigt nur seinen Satz. */
+@container wb-artarea (max-width: 879px) {
+  .wb-artarea__scroll {
+    overflow-y: auto;
+    scrollbar-color: var(--wb-field-border) transparent;
+    scrollbar-width: thin;
+  }
+
+  .wb-artarea__split {
+    box-sizing: border-box; /* mit dem Rand oben genau so hoch wie die Fläche */
+    flex: none;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+  }
+
+  .wb-artarea__split[data-pick="none"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .wb-artarea__list {
+    border-right: 0;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-artarea__split[data-pick="none"] > .wb-artarea__detail {
+    padding-block: var(--wb-space-3);
+  }
+
+  .wb-artarea__split[data-pick="none"] .wb-artarea__nothing.wb-empty {
+    margin-top: 0;
+  }
+
+  .wb-artarea__split[data-pick="none"] .wb-artarea__nothing > .wb-icon--large,
+  .wb-artarea__split[data-pick="none"] .wb-artarea__nothing > .wb-empty__title {
+    display: none;
+  }
+
+  .wb-artarea__wide {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+/* Unter 640 px (4.4): kein Pfad-Chip (der Pfad steht im Tooltip des Projekt-Chips), „Gelöschte zeigen“ in einer eigenen Zeile, die
+   Quellen- und Lesezeile an der Fluchtlinie. */
+@container wb-artarea (max-width: 639px) {
+  .wb-artarea__chips .wb-chip--path {
+    display: none;
+  }
+
+  .wb-artarea__chips .wb-chip--project {
+    min-width: 5em;
+  }
+
+  .wb-artarea__bar .wb-artarea__deleted {
+    flex-basis: 100%;
+  }
+
+  .wb-artarea__src,
+  .wb-artarea__read {
+    padding-left: var(--wb-space-6);
+  }
+
+  /* Ohne Spalte „Version“ der Bezüge-Tabelle. */
+  .wb-arttable .wb-arttable__ver,
+  .wb-arttable .wb-arttable__c-ver {
+    display: none;
+  }
+}
+
+/* ---------- Zeilen der Liste (4.7) ---------- */
+
+.wb-artrow {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border-radius: var(--wb-radius-control);
+  cursor: default;
+  user-select: none;
+}
+
+.wb-artrow:hover {
+  background: var(--wb-panel-hover);
+}
+
+.wb-artrow[aria-selected="true"] {
+  background: var(--wb-selected);
+}
+
+.wb-artrow[aria-selected="true"]::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+  content: "";
+}
+
+.wb-artrow:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Kontextmenü offen an dieser Zeile. */
+.wb-artrow[data-menu-open="true"] {
+  background: var(--wb-panel-hover);
+}
+
+/* Artefakt: 48 px, zwei Zeilen. */
+.wb-artrow--a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-height: 48px;
+  margin-top: 2px;
+  padding: 4px 8px 4px 2px;
+}
+
+.wb-artrow__l1,
+.wb-artrow__l2 {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-width: 0;
+}
+
+.wb-artrow__l2 {
+  overflow: hidden; /* nie seitlich aus der Zeile (sonst rollte die Liste waagrecht) */
+  gap: 6px;
+  padding-left: 56px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Pfeil 24 × 24, nur mit mehr als einem Bezug im Umfang; sonst derselbe Leerraum. */
+.wb-artrow__twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--wb-text-2);
+}
+
+/* Zeiger als Knopf nur am echten Pfeil; ohne Pfeil ist der Platz Teil der Zeile. */
+.wb-artrow[aria-expanded] .wb-artrow__twisty {
+  cursor: pointer;
+}
+
+.wb-artrow__twisty > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-artrow__kicon,
+.wb-artrow__bicon {
+  flex: none;
+  color: var(--wb-text-2);
+}
+
+/* Titel behält mindestens 6 em und kürzt mit „…“ (4.7). */
+.wb-artrow__name {
+  flex: 0 1 auto;
+  min-width: 6em;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Gelöscht: --wb-text-3, Stärke 400. */
+.wb-artrow--gone .wb-artrow__name {
+  color: var(--wb-text-3);
+  font-weight: 400;
+}
+
+.wb-artrow--gone .wb-artrow__kicon {
+  color: var(--wb-text-3);
+}
+
+/* Auch die Zeit einer gelöschten Zeile in --wb-text-3. */
+.wb-artrow--gone .wb-artrow__time {
+  color: var(--wb-text-3);
+}
+
+.wb-artrow__time {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--wb-space-1);
+  margin-left: auto;
+  padding-left: var(--wb-space-2);
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wb-artrow__pre {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-artrow__kind,
+.wb-artrow__ch,
+.wb-artrow__sep {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Zeile 2 und Bezug: die Sitzung kürzt bis auf 4 em (Bezug 3 em), erst dann das Projekt (4.7). Die Sitzung hat die
+   Grundbreite 0 und nimmt nur den Platz, der nach allen anderen Teilen bleibt (flex: 1 1 0%); das Projekt (0 1 auto) kürzt erst, wenn
+   die Sitzung auf ihrer Mindestbreite steht. Gewichtetes Schrumpfen (6 bzw. 100 gegen 1) ließ das Projekt schon um Bruchteile eines
+   Pixels schrumpfen – genug für „Homepa…“ (gemessen in Edge: 76 statt 78 px bei einer Liste von 390 px). */
+.wb-artrow__proj {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--wb-space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wb-artrow__proj > .wb-icon,
+.wb-artrow__bp > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-artrow__projname,
+.wb-artrow__bpname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artrow__sess {
+  flex: 1 1 0%;
+  min-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artrow__n {
+  flex: none;
+  margin-left: auto;
+  padding-left: var(--wb-space-2);
+  white-space: nowrap;
+}
+
+/* Bezug: 32 px, 40 px eingerückt. */
+.wb-artrow--b {
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: 32px;
+  padding: 0 var(--wb-space-2) 0 40px;
+}
+
+.wb-artrow__when {
+  flex: none;
+  width: 96px;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artrow__bw {
+  flex: none;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-artrow__bs {
+  flex: 1 1 0%;
+  min-width: 3em;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artrow__bp {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--wb-space-1);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-artrow__who,
+.wb-artrow__ver {
+  flex: none;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-artrow__who {
+  margin-left: auto;
+  padding-left: var(--wb-space-2);
+}
+
+/* „Version ‹n›“ erst ab 520 px Listenbreite (4.7). */
+@container wb-artarea-list (max-width: 519px) {
+  .wb-artrow__ver {
+    display: none;
+  }
+}
+
+/* Unter 440 px Listenbreite (schmalste Liste nebeneinander, Zoom 200 %) entfällt „‹n› Bezüge“ in Zeile 2 – die Zahl steht im Namen
+   der Zeile, der Pfeil zeigt, dass es mehrere gibt; sonst reichte die Zeile bei langen Wörtern („Seite (Markdown)“, „von dir
+   verlinkt“) nicht einmal ohne Projekt. */
+@container wb-artarea-list (max-width: 439px) {
+  .wb-artrow__n {
+    display: none;
+  }
+
+  /* auch die Sitzung samt Trenner – auf 4 em gekürzt war sie nicht lesbar und kürzte das Projekt bis
+     auf „C…“; sie steht im Namen der Zeile und im Detail. */
+  .wb-artrow__sess,
+  .wb-artrow__sep--sess {
+    display: none;
+  }
+
+  /* in der Bezugszeile auch das Projekt – es steht in Zeile 2 des Artefakts darüber, im Namen der Zeile
+     und im Detail; die Sitzung bleibt (Eingabe auf dem Bezug heißt „Zur Sitzung“). */
+  .wb-artrow__bp {
+    display: none;
+  }
+}
+
+/* „‹n› weitere Bezüge zeigen“ (40 px eingerückt) und „‹n› weitere Artefakte zeigen“ (32 px): 28 px, caption. */
+.wb-artrow--m {
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--wb-space-2) 0 40px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-artrow--x {
+  padding-left: 32px;
+}
+
+.wb-artrow--m > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+/* Marke „gelöscht“ (4.3): gestrichelt wie „nicht gefunden“ (C 6.5), Wort in --wb-text-3. */
+.wb-artmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px dashed var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+/* ---------- Laden, leer, Ordner-Zeile (4.2, 4.12) ---------- */
+
+/* Sechs stille Platzhalter 48 px (--wb-card), ohne Bewegung. */
+.wb-artarea__skel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--wb-space-2);
+  height: 48px;
+  margin: 2px 0;
+  padding: 0 10px 0 34px;
+}
+
+.wb-artarea__skel::before,
+.wb-artarea__skel::after {
+  display: block;
+  width: var(--wb-skel-w, 60%);
+  height: 10px;
+  border-radius: 4px;
+  background: var(--wb-card);
+  content: "";
+}
+
+.wb-artarea__skel::after {
+  width: calc(var(--wb-skel-w, 60%) - 22%);
+  height: 8px;
+}
+
+.wb-artarea__skel:nth-child(2) { --wb-skel-w: 48%; }
+.wb-artarea__skel:nth-child(3) { --wb-skel-w: 70%; }
+.wb-artarea__skel:nth-child(4) { --wb-skel-w: 40%; }
+.wb-artarea__skel:nth-child(5) { --wb-skel-w: 55%; }
+.wb-artarea__skel:nth-child(6) { --wb-skel-w: 66%; }
+
+/* An derselben Kante wie die Ordner-Zeile. */
+.wb-artarea__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 18px 6px;
+  padding-inline: 8px;
+  color: var(--wb-text-2);
+}
+
+.wb-artarea__empty-title {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+/* Ordner- bzw. Unterordner-Zeile am Ende der Liste (caption --wb-text-3; der Textknopf ist ein eigener Tab-Halt). */
+.wb-artarea__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  margin: 10px 6px 0;
+  padding: 10px 8px 0;
+  border-top: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Der Abstand zum Satz kommt aus column-gap; nach einem Umbruch steht der Textknopf an der Kante des Satzes. */
+.wb-artarea__sub .wb-linkbtn {
+  flex: none;
+}
+
+/* Leerer Zustand über die ganze Breite (4.12; Muster C 6.8) an der Fluchtlinie von Kopf und Leisten. */
+.wb-artarea__wide {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--wb-space-2) var(--wb-space-6) 40px;
+  overflow: auto;
+  border-top: 1px solid var(--wb-line);
+}
+
+/* ---------- Detail ---------- */
+
+.wb-artarea__nothing.wb-empty {
+  margin-top: var(--wb-space-6);
+}
+
+.wb-artarea__nothing .wb-empty__title {
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+/* Feld eines gelöschten Artefakts in --wb-text-3 (4.8, Punkt 1). */
+.wb-artarea__d .wb-artarea__dgone {
+  color: var(--wb-text-3);
+}
+
+/* Chip „Gelöscht“ (4.8, Punkt 2): 600 in --wb-text-2 mit E74D. */
+.wb-artd__chipgone.wb-chip {
+  color: var(--wb-text-2);
+  font-weight: 600;
+}
+
+/* Handlungen: Bezugsrahmen des unsichtbaren Status „Kopiert“. */
+.wb-artd__actions {
+  position: relative;
+}
+
+/* Rückfall für den sichtbaren Ring nach Eingabe und Doppelklick: derselbe Ring wie :focus-visible in central.css,
+   nur solange der Knopf den Fokus hat und der Browser :focus-visible nicht gesetzt hat – falls die Laufzeit focus({ focusVisible: true })
+   nicht kennt (Annahme). Die Klasse fällt mit dem Fokus weg (central-artifacts-view.js). */
+.wb-artd__actions .wb-btn.wb-artd__nudged:focus:not(:focus-visible) {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+/* Fakten (4.8, Punkt 5): Spalten 168 px | Rest; der Link in Cascadia bricht nach „/“ (<wbr>), sonst nur, wo ein Teil nicht passt; „frühester bekannter Bezug“ in caption. */
+.wb-artd__facts.wb-facts {
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+
+.wb-artd__facts > dd {
+  flex-wrap: wrap;
+  column-gap: var(--wb-space-2);
+  row-gap: 2px;
+}
+
+.wb-artd__link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* Ein Teil des Links („https://“, „claude.ai/“, „artifact/“, Kennung) bricht nur, wenn er allein nicht passt: „https://claude.ai/artifact/“
+   steht in Zeile 1, die Kennung ganz in Zeile 2. */
+.wb-artd__lpart {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* Unter 640 px Breite des Details die Beschriftung schmaler. */
+@container wb-artdetail (max-width: 639px) {
+  .wb-artd__facts.wb-facts {
+    grid-template-columns: 136px minmax(0, 1fr);
+  }
+}
+
+.wb-artd__first {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* „In der Auswahl (‹n›)“ / „Außerhalb der Auswahl (‹n›)“ (label, --wb-text-3). */
+.wb-artd__sub {
+  margin: var(--wb-space-4) 0 6px;
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-artd__h3 + .wb-artd__sub {
+  margin-top: 0;
+}
+
+.wb-artd__note {
+  margin-top: var(--wb-space-2);
+}
+
+.wb-artd__tablewrap .wb-arttable {
+  min-width: 0;
+}
+
+.wb-arttable .wb-arttable__c-time { width: 150px; }
+.wb-arttable .wb-arttable__c-bez { width: 150px; }
+.wb-arttable .wb-arttable__c-proj { width: 130px; }
+.wb-arttable .wb-arttable__c-who { width: 80px; }
+.wb-arttable .wb-arttable__c-ver { width: 90px; }
+
+.wb-arttable tbody tr {
+  cursor: default;
+}
+
+.wb-arttable tbody tr:hover {
+  background: transparent;
+}
+
+.wb-arttable .wb-cellst > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-arttable td.wb-arttable__proj,
+.wb-arttable td.wb-arttable__who,
+.wb-arttable td.wb-arttable__ver {
+  color: var(--wb-text-2);
+}
+
+/* Die Zelle der Sitzung beschneidet nicht (sonst fehlte der Fokusring des Textknopfs); kürzen tun Knopf und Text selbst. Sie ist
+   Bezugsrahmen des unsichtbaren Grunds einer unbekannten Sitzung. */
+.wb-arttable td.wb-arttable__sess {
+  position: relative;
+  overflow: visible;
+}
+
+/* Projekt mit dem Ordnersymbol 12 px wie in Liste und Chips. */
+.wb-arttable td.wb-arttable__proj > .wb-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: var(--wb-space-1);
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+.wb-arttable .wb-arttable__nosess {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+/* Gewählter Bezug (4.9): seine Zeile --wb-selected mit Strich 3 px --wb-accent links. */
+.wb-arttable tr[aria-current="true"] > td {
+  background: var(--wb-selected);
+}
+
+.wb-arttable tr[aria-current="true"] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--wb-accent);
+}
+
+/* Schmales Detail: je Bezug zwei Zeilen – Zeit, Bezug, Version | Sitzung, (Projekt,) wer. Ohne Spalte „Projekt“ unter
+   700 px Breite des Details, mit ihr schon unter 860 px. Die Rollen der Tabelle stehen ausdrücklich im Markup.
+   die beiden Schwellen setzen nur --wb-art-stack am Rahmen der Tabelle, die Regeln stehen einmal
+   unter der Stilabfrage (Chromium ab 111; jedes Element ist Behälter für Stilabfragen, die Eigenschaft erbt in die Tabelle). */
+@container wb-artdetail (max-width: 699px) {
+  .wb-artd__tablewrap {
+    --wb-art-stack: 1;
+  }
+}
+
+@container wb-artdetail (max-width: 859px) {
+  .wb-artd__tablewrap:has(> .wb-arttable--proj) {
+    --wb-art-stack: 1;
+  }
+}
+
+@container style(--wb-art-stack: 1) {
+  .wb-arttable colgroup {
+    display: none;
+  }
+
+  .wb-arttable,
+  .wb-arttable tbody {
+    display: block;
+  }
+
+  /* Bezugsrahmen der verborgenen Köpfe. */
+  .wb-arttable {
+    position: relative;
+  }
+
+  /* die Spaltenköpfe nur optisch verborgen (wie .visually-hidden), damit die Zellen ihre Köpfe für Bildschirmleser behalten
+     (Annahme: Chromium ordnet sie über die ausdrücklichen Rollen weiter zu; im WebView2 nicht geprüft). */
+  .wb-arttable thead {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-arttable tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+    padding: var(--wb-space-2) 14px;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  .wb-arttable tr:last-child {
+    border-bottom: 0;
+  }
+
+  .wb-arttable td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .wb-arttable td.wb-arttable__time { grid-area: 1 / 1; }
+  .wb-arttable td.wb-arttable__bez { grid-area: 1 / 2; }
+  .wb-arttable td.wb-arttable__ver { grid-area: 1 / 3; }
+  .wb-arttable td.wb-arttable__sess { grid-area: 2 / 1 / 3 / 3; }
+  .wb-arttable td.wb-arttable__who { grid-area: 2 / 3; }
+
+  .wb-arttable td.wb-arttable__proj,
+  .wb-arttable td.wb-arttable__who,
+  .wb-arttable td.wb-arttable__ver {
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  }
+
+  .wb-arttable td.wb-arttable__who,
+  .wb-arttable td.wb-arttable__ver {
+    text-align: right;
+  }
+
+  /* Ohne Wort bzw. ohne bekannte Version bleibt der Platz leer (der Strich der breiten Tabelle wäre hier nur Rauschen). */
+  .wb-arttable td.wb-arttable__who:empty,
+  .wb-arttable td.wb-arttable__ver > .wb-muted {
+    display: none;
+  }
+
+  /* Mit Spalte „Projekt“: das Projekt hinter der Sitzung in Zeile 2, höchstens 12 em mit „…“ und Tooltip – keine dritte Zeile. */
+  .wb-arttable--proj tr {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto;
+  }
+
+  .wb-arttable--proj td.wb-arttable__bez { grid-area: 1 / 2 / 2 / 4; }
+  .wb-arttable--proj td.wb-arttable__ver { grid-area: 1 / 4; }
+  .wb-arttable--proj td.wb-arttable__sess { grid-area: 2 / 1 / 3 / 3; }
+
+  .wb-arttable--proj td.wb-arttable__proj {
+    grid-area: 2 / 3;
+    max-width: 12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wb-arttable--proj td.wb-arttable__who { grid-area: 2 / 4; }
+
+  .wb-arttable tr[aria-current="true"] {
+    background: var(--wb-selected);
+    box-shadow: inset 3px 0 0 var(--wb-accent);
+  }
+
+  .wb-arttable tr[aria-current="true"] > td,
+  .wb-arttable tr[aria-current="true"] > td:first-child {
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Gruppe „In Gesprächen“ im Band ---------- */
+
+/* Eigener Teil zwischen Liste und Hinweisen, nur mit Suchtext (hidden sonst); höchstens 46 % der Bandhöhe, rollt allein; die Liste behält
+   mindestens 120 px. Ohne min-height: 0 schrumpft die Gruppe nie unter Kopf, Sätze und einen Treffer (Mindesthöhe der Trefferliste) –
+   bei Zoom 200 % oder wenig Höhe rollt dann das Band als Ganzes, statt die Gruppe zu verlieren. Im Band legt
+   .wb-band die Rollen um (central.css): --wb-text…, --wb-hover, --wb-selected, --wb-accent, --wb-focus und --wb-match sind dort die Farben des
+   Bands. */
+.wb-hits {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  max-height: 46%;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-band:has(> .wb-hits:not([hidden])) .wb-list {
+  min-height: 120px;
+}
+
+/* Zeigt die Liste nur ihren leeren Zustand, darf die Gruppe bis 70 % der Bandhöhe wachsen. */
+.wb-band[data-list-empty] > .wb-hits {
+  max-height: 70%;
+}
+
+.wb-hits__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 6px var(--wb-space-3);
+  color: var(--wb-text-2);
+}
+
+.wb-hits__head > .wb-icon {
+  width: 12px;
+  font-size: 12px;
+}
+
+.wb-hits__title {
+  margin: 0;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-hits__n {
+  margin-left: auto;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-hits__list {
+  flex: 0 1 auto;
+  min-height: 64px;
+  margin: 0;
+  padding: 2px 6px var(--wb-space-2);
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+/* Treffer (5.3): drei Zeilen – Symbol, Titel (600, kürzt), Zeit; Projekt · Fundstellen · Agenten; Ausschnitt höchstens zwei Zeilen. */
+.wb-hit {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: var(--wb-space-2);
+  row-gap: 1px;
+  padding: 6px 8px;
+  border-radius: var(--wb-radius-control);
+  cursor: default;
+  user-select: none;
+}
+
+.wb-hit:hover {
+  background: var(--wb-hover);
+}
+
+.wb-hit[aria-selected="true"] {
+  background: var(--wb-selected);
+}
+
+.wb-hit[aria-selected="true"]::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+  content: "";
+}
+
+/* Fokus innen (Ring weiß aus --wb-focus des Bands über .wb-app :focus-visible). */
+.wb-hit:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-hit > .wb-icon {
+  margin-top: 2px;
+  color: var(--wb-text-2);
+}
+
+.wb-hit__t {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-hit__time {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-time)/20px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wb-hit__m {
+  grid-column: 2 / 4;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-hit__s {
+  display: -webkit-box;
+  grid-column: 2 / 4;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Markierung im Ausschnitt (5.3, 8.2): Grund --wb-match (im Band --wb-band-match), volle Textfarbe des Bands, 600. */
+.wb-hit mark.wb-match {
+  color: var(--wb-band-text);
+  font-weight: 600;
+}
+
+/* „20 weitere zeigen“: letzte Zeile der Liste, eingerückt wie der Titel. */
+.wb-hit--more {
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  padding-block: 4px;
+  color: var(--wb-text-2);
+}
+
+.wb-hit--more > .wb-icon {
+  margin-top: 0;
+}
+
+.wb-hit__morel {
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+.wb-hit--more[aria-disabled="true"] {
+  color: var(--wb-text-3);
+}
+
+/* Während „Sucht …“ (5.5): die vorigen Treffer gedimmt auf 60 % – ohne Übergang, ohne Drehen. */
+.wb-hits__list--busy .wb-hit {
+  opacity: 0.6;
+}
+
+/* Sätze der Gruppe (5.5): kurz, ohne Archiv, keine Treffer, Fehler, teilweise, Übernahme aus. */
+.wb-hits__notes {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 var(--wb-space-3) var(--wb-space-2);
+}
+
+.wb-hits__notes:empty {
+  display: none;
+}
+
+/* Trenner über den Sätzen, sobald die Liste steht: sie lesen sich nicht als Teil des letzten Treffers. */
+.wb-hits__list:not([hidden]) + .wb-hits__notes {
+  padding-top: var(--wb-space-2);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-hits__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-hits__note > .wb-icon {
+  flex: none;
+  width: 14px;
+  margin-top: 1px;
+  color: var(--wb-text-2);
+  font-size: 14px;
+}
+
+.wb-hits__note[data-kind="failed"] > .wb-icon,
+.wb-hits__note[data-kind="archiveBusy"] > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-hits__note[data-kind="partial"],
+.wb-hits__note[data-kind="off"] {
+  color: var(--wb-text-3);
+}
+
+.wb-hits__notetitle {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+/* Der Knopf eines Satzes in eigener Zeile wie „Suche leeren“: sein Fokusring streicht die Zeile darüber nicht durch. */
+.wb-hits__note .wb-linkbtn {
+  display: block;
+  width: fit-content;
+  margin-top: var(--wb-space-1);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* ---------- Fundstellen auf der Seite einer Sitzung ---------- */
+
+.wb-hitspots__open {
+  margin: var(--wb-space-3) 0 0;
+}
+
+.wb-hitspots__list {
+  margin: 0;
+  padding: 0 var(--wb-space-4);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  list-style: none;
+}
+
+.wb-hitspots__row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--wb-space-4);
+  padding: 10px 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-hitspots__row:first-child {
+  border-top: 0;
+}
+
+.wb-hitspots__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wb-hitspots__name {
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.wb-hitspots__at {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ausschnitt in reading, höchstens 72 Zeichen breit, Begriffe mit mark --wb-match (5.4). */
+.wb-hitspots__text {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--wb-text);
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+  overflow-wrap: anywhere;
+}
+
+.wb-hitspots mark.wb-match {
+  font-weight: 600;
+}
+
+/* ---------- Kurzform „Artefakte“ der Detailseite ---------- */
+
+.wb-artdigest {
+  margin: 0;
+  padding: var(--wb-space-1) var(--wb-space-4);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  list-style: none;
+}
+
+.wb-artdigest__row {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: 32px;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-artdigest__row:first-child {
+  border-top: 0;
+}
+
+.wb-artdigest__icon {
+  flex: none;
+  width: 16px;
+  color: var(--wb-text-2);
+  font-size: 16px;
+  text-align: center;
+}
+
+.wb-artdigest__title {
+  min-width: 0;
+  overflow: hidden;
+  font: 600 var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artdigest__meta {
+  flex: none;
+  max-width: 50%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-artdigest__foot {
+  margin: var(--wb-space-2) 0 0;
+}
+
+/* ---------- Kontrastmodus (10) ---------- */
+
+@media (forced-colors: active) {
+  .wb-artrow[aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .wb-artrow[aria-selected="true"]::before {
+    display: none;
+  }
+
+  .wb-artrow[aria-selected="true"] * {
+    border-color: currentColor;
+    color: inherit;
+  }
+
+  .wb-artrow[aria-selected="true"] mark.wb-match {
+    background: transparent;
+    color: HighlightText;
+    text-decoration: underline;
+  }
+
+  .wb-artmark {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .wb-artarea__progress {
+    border: 1px solid CanvasText;
+  }
+
+  .wb-artarea__notice {
+    border-color: CanvasText;
+  }
+
+  .wb-artarea__skel::before,
+  .wb-artarea__skel::after {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  /* markierte Zeile der Bezüge-Tabelle Umriss 2 px Highlight (Grund und Strich nimmt der Kontrastmodus weg); Chip
+     „Gelöscht“ mit Rand wie die Marke. */
+  .wb-arttable tr[aria-current="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .wb-artd__chipgone {
+    border-color: CanvasText;
+  }
+
+  /* gewählter Treffer Highlight/HighlightText; Markierung Mark/MarkText (nur dort forced-color-adjust: none); die Karten mit
+     Rand; die gedimmten alten Treffer bleiben über ihre Deckkraft (keine eigene Regel). */
+  .wb-hit[aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .wb-hit[aria-selected="true"] * {
+    color: inherit;
+  }
+
+  .wb-hit[aria-selected="true"]::before {
+    display: none;
+  }
+
+  .wb-hit mark.wb-match,
+  .wb-hitspots mark.wb-match {
+    background: Mark;
+    color: MarkText;
+    forced-color-adjust: none;
+  }
+
+  .wb-hitspots__list,
+  .wb-artdigest {
+    border-color: CanvasText;
+  }
+}

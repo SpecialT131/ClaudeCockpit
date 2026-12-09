@@ -1,0 +1,310 @@
+/*
+  markdown-detail.css
+  Zweck: Gestaltung der Knoten aus markdown-dom.js (div.md und darin) in Schublade und Agentenfenster: im Reiter „Verlauf“
+         Auftrag, aufgeklappte Text-Schritte und Ergebnis in der Schrift der Ansicht, im Reiter „Ausgabe“ Text-Schritte
+         und Ergebnis hinter „⏺ “ (div.term-md) in der Schrift des Terminals. Dazu der nach Höhe eingeklappte Auftrag
+         (detail__briefing--clamped) und der Hinweis „Als Text gezeigt – zu lang zum Aufbereiten.“ (detail__md-note, im
+         Reiter „Ausgabe“ term-line--note).
+  Stand: 2026-12-01
+*/
+
+/* ---------- Grundgerüst ---------- */
+
+.md {
+  min-width: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md table,
+.md hr {
+  margin: 0 0 6px;
+}
+
+/* Überschriften unter den Abschnittsköpfen: so groß und so kräftig wie Auftrag, Arbeit und
+   Ergebnis (.detail__heading: --wb-font-head, --wb-fs-label, 600; im Verlauf kleiner als der Fließtext), wie diese in Normalschreibung; die
+   Ebenen gestuft über Abstand und Textfarbe (4 Text, 5 weicher, 6 gedimmt). */
+.md .md-h {
+  margin: 8px 0 4px;
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+}
+
+.md .md-h[aria-level="4"] {
+  margin-top: 12px;
+}
+
+.md .md-h[aria-level="5"] {
+  color: var(--wb-text-2);
+}
+
+.md .md-h[aria-level="6"] {
+  color: var(--wb-text-3);
+}
+
+.md ul,
+.md ol {
+  padding-left: 20px;
+}
+
+.md li + li {
+  margin-top: 2px;
+}
+
+.md li > ul,
+.md li > ol,
+.md li > p {
+  margin: 2px 0 0;
+}
+
+/* Aufgaben: ☐/☑ stehen im Text (kein input), ohne zweites Aufzählungszeichen. */
+.md li.md-task {
+  list-style: none;
+}
+
+.md blockquote {
+  padding-left: 10px;
+  border-left: 3px solid var(--wb-field-border);
+  color: var(--wb-text-2);
+}
+
+.md hr {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+/* ---------- Code ---------- */
+
+.md code.md-inline {
+  padding: 0 3px;
+  border-radius: var(--wb-radius-control);
+  background: var(--md-code-bg);
+  color: var(--wb-text);
+  font-family: var(--wb-font-mono);
+  font-size: 0.92em;
+}
+
+.md pre.md-code {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--md-code-bg);
+  color: var(--wb-text);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  line-height: 18px;
+  white-space: pre;
+  overflow-wrap: normal;
+  tab-size: 4;
+}
+
+.md pre.md-code > code {
+  font: inherit;
+}
+
+/* diff-Blöcke: Zeilen-Spans aus markdown-dom.js (diffLineView) */
+.md-code .add {
+  background: var(--wb-diff-add-bg);
+  color: var(--wb-diff-add);
+}
+
+.md-code .del {
+  background: var(--wb-diff-del-bg);
+  color: var(--wb-diff-del);
+}
+
+.md-code .hunk {
+  background: var(--wb-diff-hunk-bg);
+  color: var(--wb-diff-hunk);
+}
+
+.md-code .dim {
+  color: var(--wb-text-3);
+}
+
+/* Syntaxfarben (Prism-Typen als tok-*; ein Token trägt dazu seine Aliase – die spätere Regel gewinnt) */
+.md-code .tok-comment,
+.md-code .tok-prolog,
+.md-code .tok-doctype,
+.md-code .tok-cdata {
+  color: var(--tok-comment);
+}
+
+.md-code .tok-punctuation,
+.md-code .tok-operator {
+  color: var(--tok-punct);
+}
+
+.md-code .tok-keyword,
+.md-code .tok-boolean,
+.md-code .tok-atrule,
+.md-code .tok-rule,
+.md-code .tok-important {
+  color: var(--tok-keyword);
+}
+
+.md-code .tok-string,
+.md-code .tok-char,
+.md-code .tok-attr-value,
+.md-code .tok-template-string,
+.md-code .tok-regex,
+.md-code .tok-url {
+  color: var(--tok-string);
+}
+
+.md-code .tok-number,
+.md-code .tok-constant,
+.md-code .tok-symbol,
+.md-code .tok-datetime {
+  color: var(--tok-number);
+}
+
+.md-code .tok-function {
+  color: var(--tok-function);
+}
+
+.md-code .tok-class-name,
+.md-code .tok-builtin,
+.md-code .tok-namespace {
+  color: var(--tok-type);
+}
+
+.md-code .tok-variable,
+.md-code .tok-property,
+.md-code .tok-parameter,
+.md-code .tok-key,
+.md-code .tok-attr-name {
+  color: var(--tok-variable);
+}
+
+.md-code .tok-tag,
+.md-code .tok-selector {
+  color: var(--tok-tag);
+}
+
+/* ---------- Tabellen ---------- */
+
+.md table.md-table {
+  max-width: 100%;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+
+.md table.md-table th,
+.md table.md-table td {
+  padding: 2px 8px;
+  border: 1px solid var(--wb-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.md table.md-table th {
+  font-weight: 600;
+}
+
+.md table.md-table .align-left {
+  text-align: left;
+}
+
+.md table.md-table .align-center {
+  text-align: center;
+}
+
+.md table.md-table .align-right {
+  text-align: right;
+}
+
+/* ---------- Links und Bilder (ohne href: markdown-dom.js ruft onLink) ---------- */
+
+.md .md-link {
+  color: var(--md-link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.md .md-img {
+  color: var(--wb-text-3);
+}
+
+.md .md-link:focus-visible,
+.md pre.md-code:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* Erste und letzte Kinder ohne Außenabstand (nach den Regeln oben, damit sie gewinnen). */
+.md > :first-child,
+.md > .md-h:first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Einbettung in die Detailansicht ---------- */
+
+/* Aufgeklappter Text-Schritt im Verlauf: eingerückt wie die Zeilen anderer Schritte, in der Schrift der Ansicht. */
+.step__lines > .md,
+.step__lines > .detail__md-note {
+  padding: 0 10px 0 26px;
+}
+
+.step__lines > .md {
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* eingeklappter Auftrag nach Höhe; der Knopf darunter nennt die verdeckten Quellzeilen. */
+.detail__briefing--clamped {
+  max-height: calc(8 * var(--wb-lh-reading));
+  overflow: hidden;
+}
+
+/* Hinweis über einem Text, der zu lang zum Aufbereiten ist */
+.detail__md-note {
+  margin: 0 0 4px;
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-text);
+  white-space: normal;
+}
+
+/* Derselbe Hinweis im Reiter „Ausgabe“: gedimmt wie term-line--dim, aber eigener Typ – die Regel für Blöcke mit
+   data-status „pending“ (so schickt der Host Text-Einträge) färbte ihn sonst in der Farbe „läuft“. */
+.term-line--note {
+  color: var(--wb-text-3);
+}
+
+/* Reiter „Ausgabe“: „⏺ “ links, der aufbereitete Text daneben (Folgezeilen eingerückt wie bei Claude). */
+.term-md {
+  display: flex;
+  min-height: 18px;
+}
+
+.term-md__mark {
+  flex: none;
+  white-space: pre;
+}
+
+.term-md > .md {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Kontrastmodus ---------- */
+
+@media (forced-colors: active) {
+  .md .md-link {
+    color: LinkText;
+  }
+}

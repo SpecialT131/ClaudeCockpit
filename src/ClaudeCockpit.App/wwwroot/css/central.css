@@ -1,0 +1,2291 @@
+/*
+  central.css – Seite der Zentrale in der Gestaltungssprache C „Werkbank“; nur central.html lädt die Datei, nach cockpit.css
+  Zweck: Kopfzeile, Voraussetzungen-Leiste, Bereiche, Panel mit Band (Liste, Hinweise, Fuß, Kontingent) und Detailseite, Hinweise,
+         Menüs, Dialog und Ablegen. Die Bausteine aus cockpit.css und markdown-detail.css (Hinweise, Menüs, Markdown) lesen
+         --wb-* selbst; hier steht nur, was die Werkbank anders macht (Glas, Radien, Höhen, Glyphen).
+  Stand: 2026-12-01
+*/
+
+/* ---------- Grundlagen ---------- */
+
+.wb-app {
+  overflow: hidden;
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-app :focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+/* Grundform der Knöpfe ohne Gewicht (:where): jede Klasse der Werkbank (Hauptknopf, Symbolknopf) gewinnt. */
+:where(.wb-app) button {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+
+/* Nur bei aktiver Zentrale: im Hintergrund steht „läuft“ still. Das Drehen kostete dort dauerhaft
+   ≈ 12–14 % eines Kerns für Renderer und GPU; data-window setzt central-page.js bei focus und blur. */
+:root[data-window="inactive"] .wb-st--running .wb-icon--spin {
+  animation: none;
+}
+
+.wb-mono {
+  font-family: var(--wb-font-mono);
+  font-size: 12.5px;
+}
+
+.wb-muted {
+  color: var(--wb-text-3);
+}
+
+.wb-flex {
+  flex: 1 1 auto;
+}
+
+/* Klickfolge gehalten: der zweite Druck eines Doppelklicks landet nicht in einem Rahmen
+   (Markdown-Vorschau in „Dateien“), sondern in der Seite und gilt dem ersten. */
+[data-pin="hold"] iframe {
+  pointer-events: none;
+}
+
+
+/* ---------- Kopfzeile (6.2) ---------- */
+
+/* Nie still abschneiden: reicht die Breite trotz Verdichtung nicht, bricht die Zeile um. */
+.wb-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-2) var(--wb-space-3);
+  box-sizing: border-box;
+  min-height: var(--wb-head-height);
+  padding: 10px 14px 10px var(--wb-space-5);
+}
+
+.wb-brand {
+  margin-right: 6px;
+  font: 600 var(--wb-fs-brand)/var(--wb-lh-brand) var(--wb-font-head);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.wb-search {
+  display: flex;
+  flex: 1 1 340px;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  min-width: 220px;
+  max-width: 440px;
+  height: var(--wb-control-height);
+  padding: 0 var(--wb-space-1) 0 10px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-field);
+  color: var(--wb-text-3);
+}
+
+.wb-search:has(.wb-search__input:focus-visible) {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.wb-search__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+}
+
+.wb-search__input:focus-visible {
+  outline: none;
+}
+
+.wb-search__input::placeholder {
+  color: var(--wb-text-3);
+}
+
+.wb-search__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+
+
+/* Schalter „Nur aktive“ (36 × 20, Radius 6, Knopf 3). */
+.wb-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wb-space-2);
+  height: var(--wb-control-height);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+  white-space: nowrap;
+}
+
+.wb-switch:hover {
+  color: var(--wb-text);
+}
+
+.wb-switch__track {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+}
+
+.wb-switch__track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--wb-text-2);
+  content: "";
+}
+
+.wb-switch[aria-checked="true"] .wb-switch__track {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+}
+
+.wb-switch[aria-checked="true"] .wb-switch__track::after {
+  left: 19px;
+  background: var(--wb-on-accent);
+}
+
+
+.wb-iconbtn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--wb-control-height);
+  height: var(--wb-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+.wb-iconbtn:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text);
+}
+
+.wb-iconbtn:active {
+  background: var(--wb-control-pressed);
+}
+
+.wb-iconbtn--small {
+  width: 24px;
+  height: 24px;
+}
+
+.wb-iconbtn--compact {
+  width: var(--wb-control-height-compact);
+  height: var(--wb-control-height-compact);
+}
+
+/* ---------- Knöpfe (6.16) ---------- */
+
+.wb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  height: var(--wb-control-height);
+  padding: 0 14px 0 var(--wb-space-3);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  white-space: nowrap;
+}
+
+.wb-btn:hover {
+  background: var(--wb-control-hover);
+}
+
+.wb-btn:active {
+  background: var(--wb-control-pressed);
+}
+
+.wb-btn > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+/* Knopf mit wechselndem Wort: Wort und unsichtbarer Platzhalter mit dem längeren Wort liegen in derselben Rasterzelle – die Breite bleibt, die Knöpfe
+   daneben rücken nicht. Der Platzhalter ist aria-hidden. */
+.wb-btn__swap {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.wb-btn__swap > * {
+  grid-area: 1 / 1;
+}
+
+.wb-btn__sizer {
+  visibility: hidden;
+}
+
+.wb-btn--primary {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  font-weight: 600;
+}
+
+.wb-btn--primary > .wb-icon {
+  color: var(--wb-on-accent);
+}
+
+.wb-btn--primary:hover {
+  border-color: var(--wb-accent-hover);
+  background: var(--wb-accent-hover);
+}
+
+.wb-btn--primary:active {
+  background: var(--wb-accent);
+}
+
+.wb-btn--subtle {
+  border-color: transparent;
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+.wb-btn--subtle:hover {
+  background: var(--wb-panel-hover);
+  color: var(--wb-text);
+}
+
+.wb-btn--icon {
+  justify-content: center;
+  width: var(--wb-control-height);
+  padding: 0;
+}
+
+/* Gesperrt: fokussierbar, halb durchsichtig, ohne Wirkung (Grund im title); startet: aria-busy. */
+.wb-btn[aria-disabled="true"],
+.wb-btn[aria-busy="true"],
+.wb-rowbtn[aria-disabled="true"],
+.wb-iconbtn[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.wb-iconbtn[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+.wb-iconbtn--line[aria-disabled="true"]:hover {
+  background: var(--wb-control);
+}
+
+.wb-btn[aria-disabled="true"]:hover {
+  background: var(--wb-control);
+}
+
+.wb-btn--primary[aria-disabled="true"]:hover,
+.wb-btn--primary[aria-busy="true"]:hover {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+}
+
+.wb-linkbtn {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--wb-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Voraussetzungen-Leiste (6.3) ---------- */
+
+.wb-prereq-zone {
+  flex: none;
+  margin: 0 10px;
+}
+
+.wb-prereq-zone:empty {
+  display: none;
+}
+
+.wb-prereq {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-3);
+  min-height: 44px;
+  box-sizing: border-box;
+  margin-bottom: var(--wb-space-2);
+  padding: 6px 10px 6px 14px;
+  border: 1px solid var(--wb-error-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-error-bg);
+}
+
+.wb-prereq > .wb-icon {
+  color: var(--wb-error);
+}
+
+.wb-prereq--warn {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+}
+
+.wb-prereq--warn > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-prereq__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wb-prereq__title {
+  font-weight: 600;
+}
+
+.wb-prereq__sentence,
+.wb-prereq__more {
+  color: var(--wb-text-2);
+}
+
+.wb-prereq__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+}
+
+.wb-prereq__more {
+  white-space: nowrap;
+}
+
+.wb-prereq .wb-iconbtn:hover {
+  background: var(--wb-selected);
+}
+
+/* ---------- Bereiche (6.4) ---------- */
+
+.wb-areas {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: var(--wb-areas-height);
+  padding: 0 10px 0 18px;
+}
+
+.wb-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--wb-radius-menu) var(--wb-radius-menu) 0 0;
+  background: transparent;
+  color: var(--wb-text-2);
+  white-space: nowrap;
+}
+
+.wb-tab:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text);
+}
+
+.wb-tab[aria-selected="true"] {
+  height: 37px;
+  margin-bottom: -1px;
+  border-color: var(--wb-panel-line);
+  background: var(--wb-panel);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.wb-tab[aria-selected="true"] > .wb-icon {
+  color: var(--wb-accent-text);
+}
+
+.wb-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Reiter gesperrt: fokussierbar, halb durchsichtig, ohne Wirkung; der Grund steht im title. */
+.wb-tab[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.wb-tab[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+/* Punkt am Reiter „Aufgaben“: 7 px oben rechts am Symbol. */
+.wb-tab > .wb-dot {
+  position: absolute;
+  top: 7px;
+  left: 25px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+}
+
+/* Kontrastmodus der Reiter: gewählt mit Rahmen, gesperrt in GrayText, Punkt in CanvasText. */
+@media (forced-colors: active) {
+  .wb-tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .wb-tab[aria-disabled="true"] {
+    color: GrayText;
+  }
+
+  .wb-tab > .wb-dot {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+
+/* ---------- Panel (6.1) ---------- */
+
+.wb-panel {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: var(--wb-band-width) minmax(0, 1fr);
+  min-height: 0;
+  margin: 0 10px 10px;
+  overflow: hidden;
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-panel);
+}
+
+.wb-detail-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- Band (6.5): Rollen nur mit var() umgelegt ---------- */
+
+.wb-band {
+  --wb-text: var(--wb-band-text);
+  --wb-text-2: var(--wb-band-text-2);
+  --wb-text-3: var(--wb-band-text-3);
+  --wb-accent: var(--wb-band-accent);
+  --wb-on-accent: var(--wb-band-on-accent);
+  --wb-accent-text: var(--wb-band-accent);
+  --wb-focus: var(--wb-band-focus);
+  --wb-field: var(--wb-band-control);
+  --wb-field-border: var(--wb-band-field-border);
+  --wb-line: var(--wb-band-line);
+  --wb-control: var(--wb-band-control);
+  --wb-control-hover: var(--wb-band-selected);
+  --wb-control-line: var(--wb-band-line);
+  --wb-seg-selected: var(--wb-band-control-hover);
+  --wb-hover: var(--wb-band-hover);
+  --wb-selected: var(--wb-band-selected);
+  --wb-track: var(--wb-band-track);
+  --wb-state-waiting: var(--wb-band-state-waiting);
+  --wb-state-running: var(--wb-band-state-running);
+  --wb-state-done: var(--wb-band-state-done);
+  --wb-state-idle: var(--wb-band-state-idle);
+  --wb-state-ended: var(--wb-band-state-ended);
+  --wb-error: var(--wb-band-error);
+  --wb-warn: var(--wb-band-warn);
+  /* Markierung im Ausschnitt eines Treffers „In Gesprächen“ – im hellen Schema
+     hätte --wb-band-text auf --wb-match nur ≈ 1,3:1. */
+  --wb-match: var(--wb-band-match);
+
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: var(--wb-space-2) 0 var(--wb-space-2) var(--wb-space-2);
+  overflow-y: auto;
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-band);
+  color: var(--wb-text);
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-band__top {
+  flex: none;
+  padding: 10px 10px 6px;
+}
+
+/* Mindestens drei Zeilen: bei Zoom 200 % oder wenig Höhe rollt dann das Band als Ganzes, die Liste verschwindet nie. */
+.wb-list {
+  flex: 1 1 auto;
+  min-height: 112px;
+  overflow: auto;
+  padding: 2px 6px var(--wb-space-2);
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  min-height: var(--wb-row-height);
+  padding: 0 var(--wb-space-2);
+  border-radius: var(--wb-radius-control);
+  cursor: default;
+  user-select: none;
+}
+
+.wb-row:hover {
+  background: var(--wb-hover);
+}
+
+.wb-row[aria-selected="true"] {
+  background: var(--wb-selected);
+}
+
+.wb-row[aria-selected="true"]::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+  content: "";
+}
+
+.wb-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-row[data-menu-open="true"] {
+  background: var(--wb-hover);
+}
+
+.wb-row--all {
+  min-height: 34px;
+  font-weight: 600;
+}
+
+.wb-row--all > .wb-icon,
+.wb-row--project > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-row__count {
+  margin-left: auto;
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-row--project {
+  margin-top: var(--wb-space-1);
+  padding-left: 2px;
+  font-weight: 600;
+}
+
+.wb-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-3);
+}
+
+.wb-chev > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-chev:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+/* Ein Projekt ohne Sitzung ist ein Blatt (central-list.js verbirgt den Pfeil): der Platz bleibt, die Namen stehen bündig. */
+.wb-row--project > .wb-chev[hidden] {
+  display: grid !important;
+  visibility: hidden;
+}
+
+.wb-row--session {
+  padding-left: 36px;
+}
+
+.wb-row__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-row__name {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Der Branch gibt seinen Platz zuerst ab, der Ordnername kürzt erst danach (min-width 3em). */
+.wb-row__branch {
+  display: inline-flex;
+  flex: 0 1000 auto;
+  align-items: center;
+  gap: var(--wb-space-1);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: 400 12px/16px var(--wb-font-mono);
+}
+
+.wb-row__branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-row__branch .branch-icon,
+.wb-chip .branch-icon,
+.wb-facts .branch-icon {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.wb-row__spacer {
+  flex: 1 1 auto;
+}
+
+.wb-row__sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-row__sum > .wb-icon,
+.wb-mark > .wb-icon,
+.wb-lage > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-row__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.wb-row__state {
+  flex: none;
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-row__time {
+  flex: none;
+  min-width: 40px;
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wb-row__miss {
+  flex: none; /* bricht nie um; Name und Branch kürzen */
+  padding: 2px 5px;
+  border: 1px dashed var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-row--missing .wb-row__name {
+  color: var(--wb-text-3);
+  font-weight: 400;
+}
+
+/* Marke der Quelle (6.13) und Lage im Rahmen teilen die Form. */
+.wb-mark,
+.wb-lage {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 18px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-2);
+}
+
+/* Lage im Rahmen: umrandet = da, aber dahinter bzw. gelöst; gefüllt = liegt sichtbar im Rahmen.
+   Im Band legt .wb-band die Rollen um (--wb-accent, --wb-on-accent, --wb-field-border, --wb-text-2). Keine Klickziele. */
+.wb-lage {
+  font: 600 12px/1 var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Umrandete Lage gestrichelt: „da, aber nicht zu sehen“ – auf einen Blick anders als die Marken „Terminal“/„Hintergrund“. */
+.wb-lage:not(.wb-lage--on) {
+  border-style: dashed;
+}
+
+.wb-lage--on {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+}
+
+.wb-row--side > .wb-icon {
+  color: var(--wb-accent-text);
+}
+
+/* Kontextbalken 28 × 4 (Stufen wie „Nutzung und Kontext“: ab 80 % warnend, ab 95 % voll). */
+.wb-ctx {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--wb-track);
+}
+
+.wb-ctx > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--wb-pct, 0%);
+  border-radius: 2px;
+  background: var(--wb-accent);
+}
+
+.wb-ctx.is-warn > i,
+.wb-ctx > i.is-warn {
+  background: var(--wb-state-waiting);
+}
+
+.wb-ctx.is-high > i,
+.wb-ctx > i.is-high {
+  background: var(--wb-error);
+}
+
+.wb-row--flat {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0;
+  min-height: 46px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  padding-left: var(--wb-space-2);
+}
+
+.wb-row--flat .wb-row__l2 {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-width: 0;
+  padding-left: var(--wb-space-6);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-row__proj {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-row--more {
+  min-height: 28px;
+  padding-left: 36px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-row--more:hover {
+  color: var(--wb-text);
+}
+
+.wb-group {
+  position: sticky;
+  top: -2px;
+  z-index: 1;
+  padding: var(--wb-space-1) var(--wb-space-2) 0;
+  background: var(--wb-band);
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-label)/28px var(--wb-font-head);
+}
+
+/* ---------- Gruppe „Aufgaben“ ----------
+   Kopf .wb-row--tgroup (Ebene 2 im Projekt, am Ende der Liste Ebene 1), Lauf .wb-row--run (zweizeilig), „weitere“ der Läufe; keine
+   neue Animation: „läuft“ dreht über .wb-st--running .wb-icon--spin wie jede Zeile (angehalten bei inaktiver Zentrale und bei
+   prefers-reduced-motion). Die Marken des Kopfs heißen .wb-tmark wie die des Bereichs „Aufgaben“ (central-tasks.css, dort ein Kasten);
+   im Kopf ohne Kasten, deshalb mit dem Gewicht .wb-row--tgroup .wb-tmark. */
+
+.wb-row--tgroup {
+  min-height: 30px;
+  padding-left: 10px; /* Ebene 2: wie der Pfeil eines Projekts plus 10 px */
+  color: var(--wb-text-2);
+  font-weight: 600;
+}
+
+.wb-row--tgroup > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-row--tgroup .wb-row__name {
+  flex: 0 1 auto;
+  color: var(--wb-text-2);
+}
+
+/* Zahl mit Band-Werten (4.1): der Standardgrund --wb-card wäre im hellen Schema weiß auf dem dunklen Band. */
+.wb-row--tgroup .wb-count {
+  border-color: var(--wb-band-line);
+  background: var(--wb-band-control);
+  color: var(--wb-band-text-2);
+}
+
+.wb-row__tmarks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wb-space-2);
+  margin-left: auto;
+}
+
+.wb-row--tgroup .wb-tmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+/* Zustandsfarben der Marken im Kopf: .wb-tmark aus central-tasks.css (später geladen, color --wb-text-2) gewänne bei gleichem
+   Gewicht gegen .wb-st--…. */
+.wb-row--tgroup .wb-tmark.wb-st--waiting { color: var(--wb-state-waiting); }
+.wb-row--tgroup .wb-tmark.wb-st--running { color: var(--wb-state-running); }
+.wb-row--tgroup .wb-tmark.wb-st--warn { color: var(--wb-warn); }
+.wb-row--tgroup .wb-tmark.wb-st--error { color: var(--wb-error); }
+
+.wb-row--tgroup .wb-tmark > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+/* Lauf (4.2): Ebene 3, 46 px, zweizeilig; der Name kürzt zuerst, Zeile 2 und Marken brechen um. */
+.wb-row--run {
+  flex-wrap: wrap;
+  row-gap: 0;
+  min-height: 46px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  padding-left: 54px;
+}
+
+/* Der Name hat die Grundgröße 0 (flex: 1 1 0): mit flex-wrap bricht ein Element sonst um, sobald seine Inhaltsbreite nicht mehr in die
+   Zeile passt – ein langer Name stünde allein in einer Zeile, Zeit und Wort darunter. So kürzt er
+   mit „…“ zuerst; nur Zeile 2 (.wb-row__l2, 100 %) bricht um. */
+.wb-row--run .wb-row__title {
+  flex: 1 1 0;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.wb-row--run .wb-row__time {
+  flex: none;
+  min-width: 0;
+}
+
+.wb-row--run .wb-row__l2 {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--wb-space-2);
+  min-width: 0;
+  padding-left: var(--wb-space-6);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Eine gelöschte Aufgabe lässt ihre Läufe stehen, der Name tritt zurück (4.2, 4.11). */
+.wb-row--gone .wb-row__title {
+  color: var(--wb-text-2);
+}
+
+/* Punkt „ungesehen“ (4.2): nur bei ungesehenem Problem; im Band die Akzentfarbe des Bands. */
+.wb-row__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+}
+
+.wb-row--more.wb-row--deep {
+  padding-left: 54px;
+}
+
+/* Am Ende der Liste („Nach Zeit“, Läufe ohne Ordner; 4.6): Ebene 1 wie ein Projekt, Läufe auf Ebene 2. Die Zeilen sind deckend und
+   liegen über der klebenden Tagesgruppe (z-index 1), sonst stünde beim Rollen deren Überschrift über den Läufen. Die Gruppe klebt nicht. */
+.wb-row--end {
+  z-index: 2;
+  background-color: var(--wb-band);
+}
+
+.wb-row--tgroup.wb-row--end {
+  margin-top: var(--wb-space-2);
+  padding-left: 2px;
+}
+
+.wb-row--run.wb-row--end,
+.wb-row--more.wb-row--end {
+  padding-left: 30px;
+}
+
+.wb-list-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  margin: 18px 10px;
+  color: var(--wb-text-2);
+}
+
+.wb-list-empty:empty {
+  margin: 0;
+}
+
+.wb-list-empty > b {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.wb-skel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--wb-row-height);
+  padding: 0 var(--wb-space-2);
+}
+
+.wb-skel > i {
+  display: block;
+  width: var(--wb-skel-w, 50%);
+  height: 10px;
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-band-control);
+}
+
+.wb-skel > i:first-child {
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+}
+
+/* Hinweise unter der Liste (6.5, 6.14) */
+.wb-band__notes {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-note--warn > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-note__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.wb-reading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-progress {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--wb-track);
+}
+
+.wb-progress__fill,
+.wb-quota__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--wb-pct, 0%);
+  border-radius: 2px;
+  background: var(--wb-accent);
+}
+
+.wb-progress__fill.is-warn {
+  background: var(--wb-state-waiting);
+}
+
+.wb-progress__fill.is-high {
+  background: var(--wb-error);
+}
+
+/* Fuß: „Ordner öffnen …“, Kontingent (6.11) */
+.wb-band__foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 6px var(--wb-space-2);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-rowbtn {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: 0 var(--wb-space-2);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+  text-align: left;
+}
+
+.wb-rowbtn:hover {
+  background: var(--wb-hover);
+  color: var(--wb-text);
+}
+
+.wb-rowbtn:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-quota__sum {
+  margin-left: auto;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-quota__head[aria-expanded="true"] .wb-quota__sum {
+  display: none;
+}
+
+.wb-quota__body {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--wb-space-1) var(--wb-space-2);
+  padding: 2px 10px 6px 32px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-quota__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-progress--quota {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.wb-quota__fill.is-ok {
+  background: var(--wb-state-done);
+}
+
+.wb-quota__fill.is-warn {
+  background: var(--wb-warn);
+}
+
+.wb-quota__fill.is-high {
+  background: var(--wb-error);
+}
+
+.wb-quota__val {
+  color: var(--wb-text);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.wb-quota__note {
+  grid-column: 2 / 4;
+  color: var(--wb-text-3);
+}
+
+.wb-quota__stamp,
+.wb-quota__empty {
+  grid-column: 1 / 4;
+  margin: 0;
+  color: var(--wb-text-3);
+}
+
+/* Programmversion: Fußnote unter dem Kontingent in „Klein“ (caption, 4.3) und --wb-text-2
+   (im Band der Wert des Bands), an der Kante der Symbole des Fußes (wie der Innenabstand von .wb-rowbtn) und mit Luft nach
+   oben, damit sie nicht als Zeile des Kontingents liest; bricht um statt abzuschneiden. */
+.wb-band__version {
+  margin: 0;
+  padding: var(--wb-space-2) var(--wb-space-2) 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Detailseite (6.6–6.8) ---------- */
+
+.wb-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  padding: var(--wb-space-6) var(--wb-space-8) 48px 28px;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-detail:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-d {
+  max-width: 880px;
+}
+
+.wb-d__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-4);
+}
+
+.wb-d__heading {
+  min-width: 0;
+}
+
+/* Zustandsfeld 40 × 40: Grund 14 % und Rand 38 % der Zustandsfarbe (currentColor). */
+.wb-d__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: var(--wb-radius-card);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.wb-d__badge > .wb-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.wb-d__badge--neutral {
+  color: var(--wb-text-2);
+}
+
+.wb-d__title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: 600 var(--wb-fs-title)/var(--wb-lh-title) var(--wb-font-head);
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.wb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--wb-space-2);
+}
+
+
+/* Lage-Chip: Symbol in der Akzentschrift, Wort in der Grundschrift. */
+.wb-chip--lage {
+  color: var(--wb-text);
+}
+
+.wb-chip--lage > .wb-icon {
+  color: var(--wb-accent-text);
+}
+
+/* Zustände: immer Symbol + Wort + Farbe (4.8); nach den Chips, damit der Chip „Zustand“ die Zustandsfarbe trägt. */
+.wb-st--waiting { color: var(--wb-state-waiting); }
+.wb-st--running { color: var(--wb-state-running); }
+.wb-st--done { color: var(--wb-state-done); }
+.wb-st--idle { color: var(--wb-state-idle); }
+.wb-st--ended,
+.wb-st--past { color: var(--wb-state-ended); }
+.wb-st--unknown { color: var(--wb-text-2); }
+/* Zustände der Läufe im Band: Warnung und Fehler über die Rollen des Bands (im Bereich
+   „Aufgaben“ stehen dieselben Farben in central-tasks.css). */
+.wb-band .wb-st--warn { color: var(--wb-warn); }
+.wb-band .wb-st--error { color: var(--wb-error); }
+/* Dieselben Farben auf der Seite eines Laufs (#central-detail liegt nicht im Band): Zustandsfeld, Chip und Symbol. */
+#central-detail .wb-st--warn { color: var(--wb-warn); }
+#central-detail .wb-st--error { color: var(--wb-error); }
+
+.wb-chip__text.wb-mono {
+  font-size: 12px;
+}
+
+.wb-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-3);
+  margin-top: var(--wb-space-4);
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--wb-info-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-info-bg);
+}
+
+.wb-callout > .wb-icon {
+  margin-top: 2px;
+  color: var(--wb-info);
+}
+
+.wb-callout--warn {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+}
+
+.wb-callout--warn > .wb-icon {
+  color: var(--wb-warn);
+}
+
+/* Kasten im Ton Fehler (Seite eines Laufs, 4.8; im Bereich „Aufgaben“ dieselbe Regel unter .wb-tarea in central-tasks.css). */
+.wb-callout--error {
+  border-color: var(--wb-error-line);
+  background: var(--wb-error-bg);
+}
+
+.wb-callout--error > .wb-icon {
+  color: var(--wb-error);
+}
+
+.wb-callout__title {
+  display: block;
+  font-weight: 600;
+}
+
+.wb-callout__text {
+  margin: 2px 0 0;
+  color: var(--wb-text-2);
+}
+
+.wb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2);
+  margin-top: var(--wb-space-5);
+}
+
+.wb-hint {
+  margin: var(--wb-space-2) 0 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Knopf mit Menü („Nebeneinander“ ▾, 4.3): Pfeil 12 px rechts in der zweiten Textfarbe. */
+.wb-btn > .wb-btn__chev {
+  color: var(--wb-text-2);
+}
+
+/* ---------- Detailseite: Kennzahlen, Fakten, Letzte Nachrichten, Tabellen, Leer und Laden (6.6–6.8) ---------- */
+
+.wb-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: var(--wb-space-6);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-fig {
+  min-width: 0;
+  padding: var(--wb-space-3) var(--wb-space-4);
+}
+
+.wb-fig + .wb-fig {
+  border-left: 1px solid var(--wb-line);
+}
+
+.wb-fig__k {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-fig__v {
+  margin: var(--wb-space-1) 0 2px;
+  overflow: hidden;
+  font: 400 var(--wb-fs-figure)/var(--wb-lh-figure) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-fig__s {
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-progress--figure {
+  margin-top: var(--wb-space-2);
+}
+
+/* Kennzahlen der Statistik: laufend eine zweite Reihe in derselben Karte (Trenner --wb-line oben, die Reihe
+   beginnt ohne linken Trenner), ruhend vier Felder in einer Reihe, bei weniger Platz 2 × 2. Die Trenner der zweiten Reihe gelten nur
+   für das Raster der laufenden Sitzung (wb-figures--rows aus central-detail.js), nicht für andere Kennzahlen mit vier oder mehr
+   Feldern wie den Überblick der Statistik. */
+.wb-figures--rows > .wb-fig:nth-child(n + 4) {
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-figures--rows > .wb-fig:nth-child(3n + 1) {
+  border-left: 0;
+}
+
+.wb-figures--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .wb-figures--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wb-figures--four > .wb-fig:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .wb-figures--four > .wb-fig:nth-child(n + 3) {
+    border-top: 1px solid var(--wb-line);
+  }
+}
+
+.wb-figmore {
+  margin: var(--wb-space-2) 0 0;
+}
+
+.wb-facts {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  margin: var(--wb-space-4) 0 0;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-facts > dt,
+.wb-facts > dd {
+  min-width: 0;
+  min-height: 20px;
+  margin: 0;
+  padding: var(--wb-space-2) var(--wb-space-4);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-facts > dt:first-of-type,
+.wb-facts > dd:first-of-type {
+  border-top: 0;
+}
+
+.wb-facts > dt {
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-facts > dd {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  overflow-wrap: anywhere;
+}
+
+.wb-h2 {
+  margin: 28px 0 10px;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+.wb-h2__text + .wb-count {
+  margin-left: var(--wb-space-2);
+}
+
+.wb-h2--disc {
+  margin: var(--wb-space-6) 0 var(--wb-space-2);
+}
+
+.wb-disc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  height: var(--wb-control-height);
+  margin-left: -6px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  font: inherit;
+}
+
+.wb-disc:hover {
+  background: var(--wb-panel-hover);
+}
+
+.wb-disc > .wb-icon {
+  width: 12px;
+  height: 12px;
+  color: var(--wb-text-3);
+  font-size: 12px;
+}
+
+.wb-disc__sub {
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+/* „Letzte Nachrichten“: ein Protokoll wie eine Tabelle, keine Sprechblasen (6.6). */
+.wb-log {
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-log__state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px var(--wb-space-4);
+  color: var(--wb-text-2);
+}
+
+.wb-log__item {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--wb-space-4);
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-log__item:first-child {
+  border-top: 0;
+}
+
+.wb-log__item--user {
+  background: var(--wb-selected);
+}
+
+.wb-log__who {
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-log__item--user .wb-log__who {
+  color: var(--wb-accent-text);
+}
+
+.wb-log__name {
+  display: block;
+}
+
+.wb-log__at {
+  display: block;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-log__main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  min-width: 0;
+}
+
+.wb-log__text {
+  max-width: 72ch;
+  min-width: 0;
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-log__text--clamped {
+  max-height: calc(12 * var(--wb-lh-reading));
+  overflow: hidden;
+}
+
+.wb-log__plain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-log__text .md {
+  font: inherit;
+}
+
+.wb-log__text .md p,
+.wb-log__text .md ul,
+.wb-log__text .md ol {
+  margin: 0 0 var(--wb-space-2);
+}
+
+.wb-log__text .md code.md-inline {
+  padding: 0 var(--wb-space-1);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-code-bg);
+  font: 12.5px var(--wb-font-mono);
+}
+
+.wb-log__text .md pre.md-code {
+  margin: 0 0 var(--wb-space-2);
+  padding: 10px var(--wb-space-3);
+  border-color: var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-code-bg);
+  font: 12.5px/18px var(--wb-font-mono);
+}
+
+.wb-log__text .md .md-link {
+  color: var(--wb-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Tabellen (6.7) */
+.wb-tablewrap {
+  overflow-x: auto;
+}
+
+.wb-table {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--wb-card);
+  table-layout: fixed;
+}
+
+.wb-table th {
+  overflow: hidden;
+  padding: var(--wb-space-2) 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+  text-align: left;
+}
+
+.wb-th--state { width: 128px; }
+.wb-th--project { width: 170px; }
+.wb-th--time { width: 130px; }
+.wb-th--ctx { width: 110px; }
+
+.wb-table td {
+  height: 36px;
+  padding: 0 14px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--wb-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-table tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Schmale Detailseite: Spalten enger, der Titel behält Platz; reicht es nicht, rollt die
+   Tabelle in .wb-tablewrap waagrecht, statt dass sich Spalten überlagern. */
+.wb-table {
+  min-width: 460px;
+}
+
+@container (max-width: 680px) {
+  .wb-th--state { width: 80px; }
+  .wb-th--project { width: 96px; }
+  .wb-th--time { width: 64px; }
+  .wb-th--ctx { width: 48px; }
+
+  .wb-table th,
+  .wb-table td {
+    padding-inline: 8px;
+  }
+
+  .wb-ctxcell > .wb-ctx {
+    display: none;
+  }
+}
+
+/* Die ganze Zeile ist Ziel der Maus, sichtbar überfahren auf der Karte. */
+.wb-table tbody tr {
+  cursor: pointer;
+}
+
+.wb-table tbody tr:hover {
+  background: var(--wb-control-hover);
+}
+
+.wb-td--title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wb-cellst {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  font-weight: 600;
+}
+
+.wb-cellst > .wb-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.wb-link {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--wb-text);
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wb-time {
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-ctxcell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+}
+
+.wb-ctxcell > .wb-ctx {
+  width: 40px;
+}
+
+.wb-tmore {
+  margin-top: var(--wb-space-2);
+}
+
+/* Leere Tabelle bzw. Übersicht: Satz in reading, darunter der Textknopf wie in der Liste. */
+.wb-empty-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-empty-text > b {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+/* Feste Behälter der Blöcke der Detailseite: ohne eigene Box. */
+.wb-slot {
+  display: contents;
+}
+
+/* Leer, Willkommen (6.8) und Laden */
+.wb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wb-space-2);
+  max-width: 540px;
+  margin-top: var(--wb-space-10);
+}
+
+.wb-empty > .wb-icon {
+  margin-bottom: var(--wb-space-1);
+  color: var(--wb-text-3);
+}
+
+.wb-empty__title {
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.wb-empty__text {
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-empty > .wb-actions {
+  margin-top: var(--wb-space-3);
+}
+
+.wb-skelcard {
+  height: 84px;
+  margin-top: var(--wb-space-4);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-skelcard--tall {
+  height: 160px;
+}
+
+/* ---------- Glas: nur Menüs, Dialog, Hinweise, Ablegen (4.10) ---------- */
+
+
+/* Hinweise (6.9): Stapel unten rechts im Panel, höchstens drei, der neueste unten. Der Stapel ist eine Glasfläche, die Hinweise darin sind deckend. */
+.wb-toasts {
+  position: absolute;
+  right: var(--wb-space-4);
+  bottom: var(--wb-space-4);
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(432px, calc(100% - 32px));
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--wb-radius-card);
+}
+
+.wb-toasts .banner.wb-toast[data-level] {
+  position: relative;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 6px 10px var(--wb-space-3);
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-raised);
+  box-shadow: none;
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+.wb-toast .banner__symbol {
+  margin-top: 2px;
+}
+
+.wb-toast .banner__text {
+  color: var(--wb-text);
+}
+
+.wb-toast .banner__close {
+  width: var(--wb-control-height-compact);
+  height: var(--wb-control-height-compact);
+  border-radius: var(--wb-radius-control);
+  color: var(--wb-text-2);
+  font-size: 16px;
+}
+
+.wb-toast .banner__close:hover {
+  background: var(--wb-selected);
+}
+
+/* Knopf an einem Hinweis: kompakter Knopf
+   der Werkbank vor ✕, ohne Zeichen. */
+.wb-toast .banner__action {
+  flex: none;
+  align-self: center;
+  height: var(--wb-control-height-compact);
+  padding: 0 10px;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-body)/1 var(--wb-font-text);
+}
+
+.wb-toast .banner__action:hover {
+  background: var(--wb-control-hover);
+}
+
+.wb-toast .banner__action:active {
+  background: var(--wb-control-pressed);
+}
+
+/* Menüs (6.10): Glas über .wb-glass, Radius 8, Einträge 32 px, Haken als Glyphe, gesperrte halb durchsichtig. */
+.context-menu.wb-menu {
+  min-width: 268px;
+  max-width: 380px;
+  padding: var(--wb-space-1);
+  border-radius: var(--wb-radius-menu);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  transition: opacity 0.12s ease-out, translate 0.12s ease-out;
+}
+
+@starting-style {
+  .context-menu.wb-menu {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+.wb-menu .context-menu__heading {
+  padding: var(--wb-space-2) var(--wb-space-3) var(--wb-space-1) 36px;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Ohne Haken- und Symbolspalte stehen Kopf und Hinweis bündig mit den Einträgen. */
+.wb-menu[data-checks="false"][data-symbols="false"] .context-menu__note,
+.wb-menu[data-checks="false"][data-symbols="false"] .context-menu__heading {
+  padding-left: 10px;
+}
+
+/* Hinweis unter den Einträgen: kein Abschnitt, sondern ein Satz in caption. */
+.wb-menu .context-menu__note {
+  padding: var(--wb-space-1) var(--wb-space-3) var(--wb-space-2) 36px;
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Zustandssymbol je Eintrag: Farbe über wb-st--‹cls›. */
+.wb-menu .context-menu__symbol {
+  width: 16px;
+}
+
+.wb-menu .context-menu__separator {
+  margin: var(--wb-space-1) 6px;
+  border-top-color: var(--wb-line);
+}
+
+.wb-menu .context-menu__item {
+  gap: 10px;
+  min-height: var(--wb-control-height);
+  padding: 0 var(--wb-space-3) 0 10px;
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text);
+  white-space: normal;
+}
+
+.wb-menu .context-menu__item:hover {
+  background: var(--wb-selected);
+}
+
+.wb-menu .context-menu__item:focus-visible {
+  background: var(--wb-selected);
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.wb-menu .context-menu__item[aria-checked="true"] {
+  font-weight: 400;
+}
+
+.wb-menu .context-menu__item[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.wb-menu[data-checks="true"] .context-menu__check {
+  width: 16px;
+  color: var(--wb-accent-text);
+  font-family: var(--wb-font-icon);
+  font-size: 12px;
+}
+
+.wb-menu .context-menu__key {
+  margin-left: auto;
+  padding-left: var(--wb-space-4);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+/* Dialog „Voraussetzungen“ (6.10) */
+.wb-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--wb-scrim);
+}
+
+.wb-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 48px));
+  padding: var(--wb-space-5) var(--wb-space-6);
+  border-radius: var(--wb-radius-panel);
+  box-shadow: var(--wb-glass-edge), var(--wb-shadow-3);
+  transition: opacity 0.12s ease-out, scale 0.12s ease-out;
+}
+
+@starting-style {
+  .wb-dialog {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+.wb-dialog.wb-glass {
+  box-shadow: var(--wb-glass-edge), var(--wb-shadow-3);
+}
+
+.wb-dialog__title {
+  margin: 0 0 var(--wb-space-1);
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.wb-dialog__text,
+.wb-dialog__checking {
+  margin: 0 0 14px;
+  color: var(--wb-text-2);
+}
+
+.wb-req {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--wb-line);
+  list-style: none;
+}
+
+.wb-req__item {
+  display: grid;
+  grid-template-columns: 20px 108px minmax(0, 1fr);
+  gap: var(--wb-space-1) 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.wb-req__icon {
+  margin-top: 2px;
+}
+
+.wb-req--ok { color: var(--wb-state-done); }
+.wb-req--warn { color: var(--wb-warn); }
+.wb-req--miss { color: var(--wb-error); }
+
+.wb-req__name {
+  font-weight: 600;
+}
+
+.wb-req__detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wb-req__hint,
+.wb-req__link {
+  grid-column: 3;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-req__link {
+  justify-self: start;
+  color: var(--wb-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.wb-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+  margin-top: var(--wb-space-4);
+}
+
+/* Ablegen (6.8) */
+.wb-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: var(--wb-scrim);
+  pointer-events: none;
+}
+
+.wb-drop__card {
+  padding: 10px;
+  border-radius: var(--wb-radius-panel);
+}
+
+.wb-drop__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 48px;
+  border: 2px dashed var(--wb-accent);
+  border-radius: var(--wb-radius-card);
+  text-align: center;
+}
+
+.wb-drop[data-blocked="true"] .wb-drop__inner {
+  border-color: var(--wb-error);
+}
+
+.wb-drop[data-blocked="true"] .wb-drop__inner > .wb-icon {
+  color: var(--wb-error);
+}
+
+.wb-drop__inner > .wb-icon {
+  color: var(--wb-accent-text);
+}
+
+.wb-drop__title {
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.wb-drop__text {
+  color: var(--wb-text-2);
+}
+
+/* ---------- Bewegung aus, Kontrastmodus ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .context-menu.wb-menu,
+  .wb-dialog {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .wb-toasts .banner.wb-toast[data-level],
+  .context-menu.wb-menu,
+  .wb-dialog,
+  .wb-drop__card {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .wb-row[aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .wb-row[aria-selected="true"]::before {
+    display: none;
+  }
+
+  .wb-ctx,
+  .wb-progress {
+    border: 1px solid CanvasText;
+  }
+
+  /* Füllungen mit Stufe: [class] hebt die Spezifität über die Stufenregeln; sonst würde die Tokenfarbe zu Canvas. */
+  :is(.wb-ctx > i, .wb-progress__fill, .wb-quota__fill)[class],
+  .wb-ctx[class][aria-hidden] > i {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  /* Gewählte Zeile: die Kinder übernehmen HighlightText, ihr Balken ebenso. */
+  .wb-row[aria-selected="true"] * {
+    border-color: currentColor;
+    color: inherit;
+  }
+
+  .wb-row[aria-selected="true"] .wb-ctx {
+    background: transparent;
+  }
+
+  .wb-row[aria-selected="true"] .wb-ctx > i[class],
+  .wb-row[aria-selected="true"] .wb-ctx > i {
+    background: HighlightText;
+  }
+
+  /* Schalter „Nur aktive“: an und aus sichtbar verschieden. */
+  .wb-switch__track::after {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .wb-switch[aria-checked="true"] .wb-switch__track {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .wb-switch[aria-checked="true"] .wb-switch__track::after {
+    background: HighlightText;
+  }
+
+  .wb-btn--primary {
+    border: 1px solid ButtonText;
+  }
+
+  /* Gruppe „Aufgaben“: Zeilen wie die der Sitzungen; der Punkt „ungesehen“ bleibt sichtbar, gewählt in HighlightText. */
+  .wb-row__dot {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .wb-row[aria-selected="true"] .wb-row__dot {
+    background: HighlightText;
+  }
+
+  /* Lage-Marken: gefüllt Highlight, umrandet mit CanvasText. */
+  .wb-lage {
+    border-color: CanvasText;
+  }
+
+  .wb-lage--on {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
+/* ---------- Enge Fenster und Zoom ---------- */
+
+/* Unter ≈ 1180 px: Abzeichen als Glocke mit Zahl; das Suchfeld wird bis
+   180 px schmal. */
+@media (max-width: 1180px) {
+  .wb-search {
+    flex: 1 1 180px;
+    min-width: 180px;
+  }
+
+  /* Der Tastenhinweis „Strg+F“ weicht dem Platzhalter; die Taste nennt aria-keyshortcuts weiter. */
+  .wb-search .wb-kbd {
+    display: none;
+  }
+}
+
+/* Sehr schmal (≈ Zoom 200 %): Band 300 px, Detailseite mit weniger Rand, Kennzahlen untereinander. */
+@media (max-width: 760px) {
+  .wb-app {
+    --wb-band-width: 300px;
+  }
+
+  .wb-detail {
+    padding: var(--wb-space-4);
+  }
+
+  .wb-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-fig + .wb-fig {
+    border-top: 1px solid var(--wb-line);
+    border-left: 0;
+  }
+
+  .wb-facts {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+
+  /* Gruppe „Aufgaben“: im Kopf fällt das Wort weg, Symbol, Zahl und Marken bleiben (Name im Tooltip und
+     für Bildschirmleser im Namen der Zeile). */
+  .wb-row--tgroup .wb-row__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Der leere Satz der Übersicht („Alle Projekte“) steht unter der Handlungszeile wie die Blöcke der Seite, nicht darunter geklebt. */
+.wb-empty-text--below {
+  margin-top: var(--wb-space-8);
+}

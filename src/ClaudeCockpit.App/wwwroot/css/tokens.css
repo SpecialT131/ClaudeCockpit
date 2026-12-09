@@ -1,0 +1,511 @@
+/*
+  tokens.css – Farben, Abstände und Schriften der Oberfläche, die einzige Datei mit Farbwerten
+  Stand: 2026-12-01
+*/
+
+:root {
+  --space-half: 4px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+
+  --status-bar-height: 28px;
+  --term-padding: 8px;
+  --overlay-width: 560px;
+  --focus-ring-width: 2px;
+
+  /* Seitenleiste: Trefferfläche des Ziehgriffs (ohne eigene Layoutbreite, liegt über dem linken
+     Rand der Leiste) und Höhe des Kopfs mit den Reitern. Die Breite selbst setzt sidebar.js als --sidebar-width. */
+  --sidebar-handle-width: 8px;
+  --sidebar-head-height: 40px;
+
+  /* Agenten-Kacheln: Höhe einer Kachel = --tile-chrome + Zeilen · --tile-line-height. agents.css
+     leitet den Innenabstand aus --tile-chrome und --tile-gap ab, damit die Rechnung von agent-tiles.js stimmt. */
+  --tile-line-height: 18px;
+  --tile-chrome: 16px;
+  --tile-gap: 4px;
+
+  /* Reiterleiste über dem Terminal und Text-Vorschau: Höhe der Leiste (das Terminal beginnt
+     darunter, cockpit.css) und Zeilenhöhe der Vorschau (Zeilennummern und Lesestelle rechnen damit). Seit Fix 7: Höhe
+     der Kopfzeile eines Vorschau-Reiters und der Suchleiste im Reiter – darunter beginnen bei aktivem Vorschau-Reiter
+     die Hinweise. */
+  --view-tabs-height: 32px;
+  --preview-line-height: 18px;
+  --preview-head-height: 32px;
+  --search-bar-height: 34px;
+
+  /* Markdown-Vorschau: Schriftgröße des gerenderten Texts im Rahmen (css/preview.css). */
+  --md-font-size: 14px;
+
+  /* Fenster der Anzeige claude.ai: Höhe der Kopfzeile artifact-window.html. */
+  --artifact-window-head-height: 40px;
+
+  /* Maße des Cockpits in der Werkbank: Höhe der Knöpfe in Leisten, Höhe des
+     Fensterkopfs, Radius einer Kachel und Abstand der Karten; noch von keiner Seite gelesen. */
+  --wb-control-height-bar: 24px;
+  --wb-winhead-height: 48px;
+  --wb-radius-tile: 8px;
+  --wb-card-gap: 8px;
+
+  /* Werkbank: Schriften, Größenstufen, Raster, Maße und Radien; alle Stylesheets lesen sie. */
+  --wb-font-text: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --wb-font-small: 'Segoe UI Variable Small', 'Segoe UI', system-ui, sans-serif;
+  --wb-font-head: 'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  --wb-font-mono: 'Cascadia Mono', Consolas, monospace;
+  --wb-font-icon: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
+  --wb-fs-caption: 12px;
+  --wb-lh-caption: 16px;
+  --wb-fs-body: 13px;
+  --wb-lh-body: 20px;
+  --wb-fs-reading: 14px;
+  --wb-lh-reading: 22px;
+  --wb-fs-label: 13px;
+  --wb-lh-label: 20px;
+  --wb-fs-time: 13px;
+  --wb-lh-time: 16px;
+  --wb-fs-subtitle: 16px;
+  --wb-lh-subtitle: 22px;
+  --wb-fs-brand: 18px;
+  --wb-lh-brand: 24px;
+  --wb-fs-dialog: 20px;
+  --wb-lh-dialog: 26px;
+  --wb-fs-figure: 22px;
+  --wb-lh-figure: 28px;
+  --wb-fs-title: 24px;
+  --wb-lh-title: 30px;
+  --wb-space-1: 4px;
+  --wb-space-2: 8px;
+  --wb-space-3: 12px;
+  --wb-space-4: 16px;
+  --wb-space-5: 20px;
+  --wb-space-6: 24px;
+  --wb-space-8: 32px;
+  --wb-space-10: 40px;
+  --wb-radius-panel: 12px;
+  --wb-radius-card: 10px;
+  --wb-radius-menu: 8px;
+  --wb-radius-control: 6px;
+  --wb-radius-chip: 4px;
+  --wb-control-height: 32px;
+  --wb-control-height-compact: 28px;
+  --wb-row-height: 32px;
+  --wb-head-height: 52px;
+  --wb-areas-height: 40px;
+  --wb-band-width: 380px;
+  --wb-blur: 28px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Teammates: Farbstreifen und Namen in Claudes Farbe, unbekannte Namen neutral */
+  --teammate-red: #f08a8a;
+  --teammate-blue: #7fb2f0;
+  --teammate-green: #7fcf8a;
+  --teammate-yellow: #e3c25c;
+  --teammate-purple: #c39af0;
+  --teammate-orange: #eda05e;
+  --teammate-pink: #f08ac4;
+  --teammate-cyan: #6cc9d6;
+  --teammate-neutral: #a9a8a2;
+
+  /* Text-Vorschau: Einfärbung von .json/.xml und Zeilennummern auf --term-background */
+  --code-key: #9cdcfe;
+  --code-string: #ce9178;
+  --code-number: #b5cea8;
+  --code-literal: #569cd6;
+  --code-punct: #b0aea8;
+  --code-tag: #569cd6;
+  --code-attr: #9cdcfe;
+  --code-comment: #6a9955;
+
+  /* Markdown-Vorschau: Links und Grund von Code */
+  --md-link: #58a6ff;
+  --md-code-bg: #1f2024;
+
+  /* Agententexte der Detailansicht: Syntaxfarben der Codeblöcke auf --md-code-bg (VS Code „Dark+“) */
+  --tok-comment: #6a9955;
+  --tok-keyword: #569cd6;
+  --tok-string: #ce9178;
+  --tok-number: #b5cea8;
+  --tok-function: #dcdcaa;
+  --tok-type: #4ec9b0;
+  --tok-variable: #9cdcfe;
+  --tok-tag: #569cd6;
+  --tok-punct: #b0aea8;
+
+  /* Terminal: Campbell (Windows Terminal) */
+  --term-background: #0c0c0c;
+  --term-foreground: #cccccc;
+  --term-cursor: #ffffff;
+  --term-cursor-accent: #0c0c0c;
+  --term-selection-background: #ffffff4d;
+  --term-selection-inactive-background: #ffffff26;
+  --term-scrollbar: #79797966;
+  --term-scrollbar-hover: #646464b3;
+  --term-scrollbar-active: #bfbfbf66;
+  --term-black: #0c0c0c;
+  --term-red: #c50f1f;
+  --term-green: #13a10e;
+  --term-yellow: #c19c00;
+  --term-blue: #0037da;
+  --term-magenta: #881798;
+  --term-cyan: #3a96dd;
+  --term-white: #cccccc;
+  --term-bright-black: #767676;
+  --term-bright-red: #e74856;
+  --term-bright-green: #16c60c;
+  --term-bright-yellow: #f9f1a5;
+  --term-bright-blue: #3b78ff;
+  --term-bright-magenta: #b4009e;
+  --term-bright-cyan: #61d6d6;
+  --term-bright-white: #f2f2f2;
+
+  --search-match-background: #3a4b63;
+  --search-match-border: #6f8fb8;
+  --search-match-ruler: #6f8fb8;
+  --search-active-background: #e8c26a;
+  --search-active-foreground: #0c0c0c;
+  --search-active-border: #e8c26a;
+  --search-active-ruler: #e8c26a;
+
+  /* Werkbank: Flächen und Linien, Text, Akzent, Fokus, Rahmen,
+     Stufen, Zustände, Abzeichen, Glas und Schatten. */
+  --wb-bg: #0a1013;
+  --wb-bg-hover: #141f25;
+  --wb-panel: #15212a;
+  --wb-panel-hover: #1c2a34;
+  --wb-panel-line: #22343d;
+  --wb-line: #24363f;
+  --wb-card: #1b2a34;
+  --wb-card-line: #2a3f4b;
+  --wb-raised: #1a2a33;
+  --wb-selected: #173e47;
+  --wb-control: #20323d;
+  --wb-control-hover: #294152;
+  --wb-control-pressed: #1a2a33;
+  --wb-control-line: #35515f;
+  --wb-seg-selected: #2a4350;
+  --wb-field: #0c171c;
+  --wb-code-bg: #0c171c;
+  --wb-track: #2e4652;
+  /* Werkbank, Bereich „Statistik“: Segmente der Balken „Token“ und „Verbrauch“ und Farbfelder im
+     Überblick – nur Grafik, je mindestens 3:1 gegen --wb-card und --wb-panel. */
+  --wb-tokens-new: #c3a6ff;
+  --wb-tokens-write: #6fa8ff;
+  --wb-tokens-read: #93aeb5;
+  --wb-tokens-out: #ee9ac6;
+  /* Werkbank, Bereich „Dateien“: Treffer, Zeilennummern, Diffzeichen und -gründe, Kopf eines Abschnitts. */
+  --wb-match: #5a4810;
+  --wb-gutter: #93adb4;
+  --wb-diff-add: #8fdc9c;
+  --wb-diff-del: #ffa3ad;
+  --wb-diff-add-bg: #123222;
+  --wb-diff-del-bg: #3a1d24;
+  --wb-diff-hunk: #9cc8f0;
+  --wb-diff-hunk-bg: #16304a;
+  --wb-glass: #16252e;
+  --wb-glass-line: #2e4752;
+  --wb-glass-mix: 86%;
+  --wb-error-bg: #3a1d22;
+  --wb-warn-bg: #2f2a16;
+  --wb-info-bg: #10333a;
+  --wb-error-line: #8a3a42;
+  --wb-warn-line: #7a6326;
+  --wb-info-line: #2b6e73;
+  --wb-badge: #f4c34f;
+  --wb-badge-line: #f4c34f;
+  --wb-text: #eaf3f4;
+  --wb-text-2: #c0d3d7;
+  --wb-text-3: #9ab4ba;
+  --wb-accent: #3fd2c7;
+  --wb-accent-hover: #6addd5;
+  --wb-on-accent: #04201e;
+  --wb-accent-text: #5fdcd2;
+  --wb-link: #7fe3db;
+  --wb-focus: #ffffff;
+  --wb-field-border: #5f808d;
+  --wb-on-badge: #241a00;
+  --wb-error: #ff9e9e;
+  --wb-warn: #f4c34f;
+  --wb-info: #7fe3db;
+  --wb-state-waiting: #f4c34f;
+  --wb-state-running: #3fd2c7;
+  --wb-state-done: #a6db74;
+  --wb-state-idle: #a3bfc6;
+  --wb-state-ended: #9ab0b6;
+  --wb-shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(0, 0, 0, 0.25);
+  --wb-shadow-3: 0 28px 64px -16px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.3);
+  --wb-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --wb-scrim: rgba(3, 8, 10, 0.55);
+  --wb-shadow-color: rgba(0, 0, 0, 0.55);
+  /* Werkbank, Band: in beiden Farbsätzen gleich – das Band bleibt auch im hellen Schema dunkel (10.2). */
+  --wb-band: #0f3039;
+  --wb-band-hover: #133a44;
+  --wb-band-selected: #18474f;
+  --wb-band-line: #1e4650;
+  --wb-band-control: #164049;
+  --wb-band-control-hover: #1c4c56;
+  --wb-band-text: #eaf3f4;
+  --wb-band-text-2: #c6d9dd;
+  --wb-band-text-3: #a6c0c6;
+  --wb-band-accent: #55ded3;
+  --wb-band-on-accent: #04201e;
+  --wb-band-focus: #ffffff;
+  --wb-band-field-border: #6f98a2;
+  --wb-band-track: #2a5862;
+  --wb-band-state-waiting: #f4c34f;
+  --wb-band-state-running: #55ded3;
+  --wb-band-state-done: #b0e07c;
+  --wb-band-state-idle: #aec8ce;
+  --wb-band-state-ended: #a0b9bf;
+  --wb-band-error: #ffa8a8;
+  --wb-band-warn: #f4c34f;
+  --wb-band-match: #6b5414;}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Teammates: Farbstreifen und Namen in Claudes Farbe, unbekannte Namen neutral */
+  --teammate-red: #b3261e;
+  --teammate-blue: #1f5fb0;
+  --teammate-green: #2b7531;
+  --teammate-yellow: #7d5200;
+  --teammate-purple: #7442b8;
+  --teammate-orange: #a34a18;
+  --teammate-pink: #a8306f;
+  --teammate-cyan: #0e6b78;
+  --teammate-neutral: #66655f;
+
+  /* Text-Vorschau: Einfärbung von .json/.xml und Zeilennummern auf --term-background */
+  --code-key: #0451a5;
+  --code-string: #a31515;
+  --code-number: #116644;
+  --code-literal: #0000ff;
+  --code-punct: #55544f;
+  --code-tag: #800000;
+  --code-attr: #c50f1f;
+  --code-comment: #008000;
+
+  /* Markdown-Vorschau: Links und Grund von Code */
+  --md-link: #0969da;
+  --md-code-bg: #f2f2ef;
+
+  /* Agententexte der Detailansicht: Syntaxfarben der Codeblöcke auf --md-code-bg (VS Code „Light+“;
+     Typen und Zahlen dunkler, Light+ hat dort auf diesem Grund nur ≈ 4,1:1) */
+  --tok-comment: #008000;
+  --tok-keyword: #0000ff;
+  --tok-string: #a31515;
+  --tok-number: #116644;
+  --tok-function: #795e26;
+  --tok-type: #1f6f86;
+  --tok-variable: #001080;
+  --tok-tag: #800000;
+  --tok-punct: #55544f;
+
+  /* Terminal: One Half Light (Windows Terminal), Hintergrund weiß wie der Host */
+  --term-background: #ffffff;
+  --term-foreground: #383a42;
+  --term-cursor: #4f525d;
+  --term-cursor-accent: #ffffff;
+  --term-selection-background: #2f6fdb33;
+  --term-selection-inactive-background: #2f6fdb1f;
+  --term-scrollbar: #64646466;
+  --term-scrollbar-hover: #646464b3;
+  --term-scrollbar-active: #00000099;
+  --term-black: #383a42;
+  --term-red: #e45649;
+  --term-green: #50a14f;
+  --term-yellow: #c18301;
+  --term-blue: #0184bc;
+  --term-magenta: #a626a4;
+  --term-cyan: #0997b3;
+  --term-white: #fafafa;
+  --term-bright-black: #4f525d;
+  --term-bright-red: #df6c75;
+  --term-bright-green: #98c379;
+  --term-bright-yellow: #e4c07a;
+  --term-bright-blue: #61afef;
+  --term-bright-magenta: #c577dd;
+  --term-bright-cyan: #56b5c1;
+  --term-bright-white: #ffffff;
+
+  --search-match-background: #fff0b3;
+  --search-match-border: #9c7a00;
+  --search-match-ruler: #9c7a00;
+  --search-active-background: #b45309;
+  --search-active-foreground: #ffffff;
+  --search-active-border: #b45309;
+  --search-active-ruler: #b45309;
+
+  /* Werkbank: wie oben, heller Farbsatz. */
+  --wb-bg: #d3dfe2;
+  --wb-bg-hover: #cbd9dd;
+  --wb-panel: #ffffff;
+  --wb-panel-hover: #eef4f5;
+  --wb-panel-line: #bfd0d5;
+  --wb-line: #d3e0e3;
+  --wb-card: #f1f6f7;
+  --wb-card-line: #d3e0e3;
+  --wb-raised: #f7fafa;
+  --wb-selected: #ddf0f0;
+  --wb-control: #ffffff;
+  --wb-control-hover: #e6f0f2;
+  --wb-control-pressed: #dce8ea;
+  --wb-control-line: #a9bec4;
+  --wb-seg-selected: #ffffff;
+  --wb-field: #ffffff;
+  --wb-code-bg: #f1f6f7;
+  --wb-track: #d7e3e6;
+  /* Werkbank, Bereich „Statistik“: wie oben, heller Farbsatz. */
+  --wb-tokens-new: #6a45c2;
+  --wb-tokens-write: #2463c9;
+  --wb-tokens-read: #5c7880;
+  --wb-tokens-out: #a2346f;
+  /* Werkbank, Bereich „Dateien“: wie oben, heller Farbsatz. */
+  --wb-match: #ffe08a;
+  --wb-gutter: #51696f;
+  --wb-diff-add: #1e6a2c;
+  --wb-diff-del: #9a1f2c;
+  --wb-diff-add-bg: #e2f4e6;
+  --wb-diff-del-bg: #fbe6e8;
+  --wb-diff-hunk: #1f4f93;
+  --wb-diff-hunk-bg: #e4edfa;
+  --wb-glass: #f9fbfb;
+  --wb-glass-line: #ffffff;
+  --wb-glass-mix: 90%;
+  --wb-error-bg: #fbe9ea;
+  --wb-warn-bg: #fdf3d6;
+  --wb-info-bg: #e3f3f3;
+  --wb-error-line: #d98a90;
+  --wb-warn-line: #d9b65c;
+  --wb-info-line: #8cc4c4;
+  --wb-badge: #f4c34f;
+  --wb-badge-line: #b08300;
+  --wb-text: #0f262c;
+  --wb-text-2: #2f4c55;
+  --wb-text-3: #47616a;
+  --wb-accent: #00747a;
+  --wb-accent-hover: #005f64;
+  --wb-on-accent: #ffffff;
+  --wb-accent-text: #00686d;
+  --wb-link: #00686d;
+  --wb-focus: #0f262c;
+  --wb-field-border: #5f7a82;
+  --wb-on-badge: #2a1d00;
+  --wb-error: #a1222b;
+  --wb-warn: #7f5300;
+  --wb-info: #00666b;
+  --wb-state-waiting: #7f5300;
+  --wb-state-running: #00666b;
+  --wb-state-done: #346b0f;
+  --wb-state-idle: #47616a;
+  --wb-state-ended: #4f6267;
+  --wb-shadow-2: 0 10px 28px -10px rgba(15, 38, 44, 0.35), 0 0 0 1px rgba(15, 38, 44, 0.1);
+  --wb-shadow-3: 0 28px 64px -18px rgba(15, 38, 44, 0.45), 0 0 0 1px rgba(15, 38, 44, 0.12);
+  --wb-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --wb-scrim: rgba(15, 38, 44, 0.32);
+  --wb-shadow-color: rgba(15, 38, 44, 0.25);
+  /* Werkbank, Band: in beiden Farbsätzen gleich – das Band bleibt auch im hellen Schema dunkel (10.2). */
+  --wb-band: #0f3039;
+  --wb-band-hover: #133a44;
+  --wb-band-selected: #18474f;
+  --wb-band-line: #1e4650;
+  --wb-band-control: #164049;
+  --wb-band-control-hover: #1c4c56;
+  --wb-band-text: #eaf3f4;
+  --wb-band-text-2: #c6d9dd;
+  --wb-band-text-3: #a6c0c6;
+  --wb-band-accent: #55ded3;
+  --wb-band-on-accent: #04201e;
+  --wb-band-focus: #ffffff;
+  --wb-band-field-border: #6f98a2;
+  --wb-band-track: #2a5862;
+  --wb-band-state-waiting: #f4c34f;
+  --wb-band-state-running: #55ded3;
+  --wb-band-state-done: #b0e07c;
+  --wb-band-state-idle: #aec8ce;
+  --wb-band-state-ended: #a0b9bf;
+  --wb-band-error: #ffa8a8;
+  --wb-band-warn: #f4c34f;
+  --wb-band-match: #6b5414;}
+
+:root[data-theme="dark"][data-term-scheme="werkbank"] {
+  --term-background: #0f1a20;
+  --term-foreground: #e3eef0;
+  --term-cursor: #3fd2c7;
+  --term-cursor-accent: #0f1a20;
+  --term-selection-background: #5fdcd24d;
+  --term-selection-inactive-background: #5fdcd22e;
+  --term-scrollbar: #5f808d66;
+  --term-scrollbar-hover: #5f808db3;
+  --term-scrollbar-active: #a3bfc666;
+  --term-black: #1b2a34;
+  --term-red: #f0868e;
+  --term-green: #7fd08a;
+  --term-yellow: #e8c46a;
+  --term-blue: #7aaef2;
+  --term-magenta: #d29bf0;
+  --term-cyan: #4db8d6;
+  --term-white: #c0d3d7;
+  --term-bright-black: #86a0a7;
+  --term-bright-red: #ffa8ae;
+  --term-bright-green: #a8e6a0;
+  --term-bright-yellow: #f6dc8e;
+  --term-bright-blue: #5fdcd2;
+  --term-bright-magenta: #e9bdfa;
+  --term-bright-cyan: #92e4f2;
+  --term-bright-white: #f5fafb;
+  --md-link: #5fdcd2;
+  --md-code-bg: #172630;
+}
+
+/* Hell: white und brightWhite sind hell und von der Regel „4,5:1 auf dem Grund“ ausgenommen;
+   dafür black ≥ 4,5:1 auf dem Grund und auf white. */
+:root[data-theme="light"][data-term-scheme="werkbank"] {
+  --term-background: #ffffff;
+  --term-foreground: #0f262c;
+  --term-cursor: #00747a;
+  --term-cursor-accent: #ffffff;
+  --term-selection-background: #00747a42;
+  --term-selection-inactive-background: #00747a26;
+  --term-scrollbar: #5f7a8266;
+  --term-scrollbar-hover: #5f7a82b3;
+  --term-scrollbar-active: #0f262c99;
+  --term-black: #0f262c;
+  --term-red: #a1222b;
+  --term-green: #2b7531;
+  --term-yellow: #7f5300;
+  --term-blue: #1f5fb0;
+  --term-magenta: #7a3fb5;
+  --term-cyan: #0369a1;
+  --term-white: #c5d3d6;
+  --term-bright-black: #5b767e;
+  --term-bright-red: #b8323c;
+  --term-bright-green: #2f7f37;
+  --term-bright-yellow: #8a5d00;
+  --term-bright-blue: #00686d;
+  --term-bright-magenta: #93379f;
+  --term-bright-cyan: #0e7490;
+  --term-bright-white: #e3eef0;
+  --md-link: #00686d;
+}
+
+/* Zusatz der Zentrale: nur unter data-surface="central" (central.html) die Terminalgruppe –
+   Grund und Schrift der Vorschau, Suchtreffer, Link und Codegrund des Markdowns. Das Cockpit behält hier die Werte des
+   Terminal-Schemas. Nur var(--wb-…); steht nach den Themenblöcken und den Schema-Blöcken der Werkbank. */
+:root[data-surface="central"][data-theme] {
+  --md-link: var(--wb-link);
+  --md-code-bg: var(--wb-code-bg);
+  --term-background: var(--wb-code-bg);
+  --term-foreground: var(--wb-text);
+  --search-match-background: var(--wb-match);
+  --search-active-background: var(--wb-accent);
+  --search-active-foreground: var(--wb-on-accent);
+}
+
+/* Markdown im Rahmen der Vorschau der Zentrale: Das Dokument des Rahmens trägt
+   data-surface="central" (frameDocument) und body.md; nur dort liegt der Grund auf der Fläche statt auf dem Codegrund. */
+:root[data-surface="central"][data-theme]:has(> body.md) {
+  --term-background: var(--wb-panel);
+}

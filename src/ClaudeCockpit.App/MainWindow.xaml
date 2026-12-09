@@ -1,0 +1,23 @@
+﻿<!--
+  MainWindow.xaml – Hauptfenster: Behälter für das WebView2 mit der Oberfläche; Ersatztext, wenn die WebView2-Runtime
+  Stand: 2026-12-05
+-->
+<Window x:Class="ClaudeCockpit.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Claude Cockpit" Icon="Assets/cockpit.ico" Width="1100" Height="720" MinWidth="400" MinHeight="300">
+    <Grid x:Name="WebViewContainer">
+        <StackPanel x:Name="RuntimeMissingPanel" Visibility="Collapsed" MaxWidth="560" Margin="24"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="RuntimeMissingLabel" TextWrapping="Wrap" FontSize="15" />
+            <Button x:Name="RuntimeDownloadButton" Margin="0,16,0,0" Padding="12,6" HorizontalAlignment="Left"
+                    Click="OnRuntimeDownloadClick" />
+        </StackPanel>
+        <StackPanel x:Name="RecoveryFailedPanel" Visibility="Collapsed" MaxWidth="560" Margin="24"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="RecoveryFailedLabel" TextWrapping="Wrap" FontSize="15" />
+            <Button x:Name="RecoveryRetryButton" Margin="0,16,0,0" Padding="12,6" HorizontalAlignment="Left"
+                    Click="OnRecoveryRetryClick" />
+        </StackPanel>
+    </Grid>
+</Window>

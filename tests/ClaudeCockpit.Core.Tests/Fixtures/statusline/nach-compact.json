@@ -1,0 +1,1 @@
+{"session_id":"sess-1","cwd":"C:/Projekt","model":{"id":"claude-haiku-5-5","display_name":"Haiku 5.5"},"rate_limits":{"seven_day":{"used_percentage":58,"resets_at":1794582000}},"context_window":{"context_window_size":1000000,"total_input_tokens":0,"used_percentage":0,"current_usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0}}}

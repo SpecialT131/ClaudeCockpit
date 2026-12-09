@@ -1,0 +1,21 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ClaudeCockpit.App/ClaudeCockpit.App.csproj" />
+    <Project Path="src/ClaudeCockpit.Core/ClaudeCockpit.Core.csproj" />
+    <Project Path="src/ClaudeCockpit.Mcp/ClaudeCockpit.Mcp.csproj" />
+    <Project Path="src/ClaudeCockpit.Pty/ClaudeCockpit.Pty.csproj" />
+    <Project Path="src/ClaudeCockpit.Starter/ClaudeCockpit.Starter.csproj" />
+    <Project Path="src/ClaudeCockpit.StatusLine/ClaudeCockpit.StatusLine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ClaudeCockpit.App.JsTests/ClaudeCockpit.App.JsTests.csproj" />
+    <Project Path="tests/ClaudeCockpit.Core.Tests/ClaudeCockpit.Core.Tests.csproj" />
+    <Project Path="tests/ClaudeCockpit.Pty.Tests/ClaudeCockpit.Pty.Tests.csproj" />
+    <Project Path="tests/ClaudeTaskProbe/ClaudeTaskProbe.csproj" />
+    <Project Path="tests/ConsoleProbe/ConsoleProbe.csproj" />
+    <Project Path="tests/ForegroundProbe/ForegroundProbe.csproj" />
+    <Project Path="tests/TerminalLoadProbe/TerminalLoadProbe.csproj" />
+    <Project Path="tests/TmuxProbe/TmuxProbe.csproj" />
+    <Project Path="tests/WebViewTabsProbe/WebViewTabsProbe.csproj" />
+  </Folder>
+</Solution>

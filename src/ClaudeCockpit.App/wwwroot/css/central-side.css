@@ -1,0 +1,192 @@
+/*
+  central-side.css – Seite „Nebeneinander“ der Zentrale; nur central.html lädt die Datei, nach central.css und vor
+                     central-files.css
+  Zweck: volle Breite der Seite (.wb-d--wide), Spaltenkarten .wb-cols/.wb-col (gleich breit je data-count; je Spalte Ziffer,
+         Zustand, Titel, Projekt, Branch, Kontext, Knöpfe) und Symbolknopf .wb-iconbtn--line (32 × 32, „Aus dem Nebeneinander
+         nehmen“). Die Bausteine der Detailseite (Chips, Fortschritt, Knöpfe), Lage-Marken und Lage-Chip stehen in central.css.
+  Stand: 2026-11-22
+*/
+
+/* ---------- Seite „Nebeneinander“: je Spalte eine Karte, gleich breit, volle Breite ---------- */
+
+.wb-d--wide {
+  max-width: none;
+}
+
+.wb-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: var(--wb-space-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-cols[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wb-cols[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.wb-col {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size; /* der Knopf der Karte richtet sich nach ihrer Breite */
+  gap: var(--wb-space-2);
+  min-width: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-col__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Schmale Karten: der Zustands-Chip kürzt mit „…“ statt über den Kartenrand zu laufen. */
+.wb-col__top > .wb-chip {
+  min-width: 0;
+}
+
+.wb-col__n {
+  min-width: 14px;
+  color: var(--wb-accent-text);
+  font: 400 var(--wb-fs-figure)/var(--wb-lh-figure) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-col__title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.wb-col__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-col__meta > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-col__project,
+.wb-col__branch > .wb-mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-col__branch {
+  display: inline-flex;
+  flex: 0 1000 auto;
+  align-items: center;
+  gap: var(--wb-space-1);
+  min-width: 0;
+}
+
+.wb-col__branch .branch-icon {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+
+.wb-col__branch > .wb-mono {
+  font-size: 12px;
+}
+
+.wb-col__ctx {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  color: var(--wb-text-2);
+  font: 400 13px/16px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-col__ctx > .wb-progress {
+  flex: 1 1 auto;
+}
+
+.wb-col__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2);
+  margin-top: auto;
+  padding-top: var(--wb-space-2);
+}
+
+/* Ist die Karte schmaler als „Cockpit nach vorn“ (Zoom 200 %, drei Spalten), bricht die Beschriftung im Knopf um, statt
+   abgeschnitten über den Rand zu laufen. */
+.wb-col__acts > .wb-btn {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--wb-control-height);
+  padding-block: 4px;
+  white-space: normal;
+  text-align: start;
+}
+
+/* Sehr schmale Karte: Symbol oben, das
+   Wort zentriert darunter; der Knopf nimmt die ganze Breite, „−“ rückt in die nächste Zeile – statt Symbol links auf der
+   zweiten von drei Zeilen. */
+@container (max-width: 240px) {
+  .wb-col__acts > .wb-btn {
+    flex: 1 1 100%;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    text-align: center;
+  }
+
+  /* Der Zustands-Chip rückt unter die Ziffer, statt auf „Läu…“ zu kürzen. */
+  .wb-col__top {
+    flex-wrap: wrap;
+    row-gap: var(--wb-space-1);
+  }
+
+  /* Reicht auch die eigene Zeile nicht (drei Spalten bei Zoom 200 %), steht der Chip als Block mit dem Symbol im Textfluss:
+     Der Text hat die ganze Breite und bricht nur, wo ein Wort allein die Zeile sprengt. */
+  .wb-col__top > .wb-chip {
+    display: block;
+    height: auto;
+    min-height: 24px;
+    padding-block: 2px;
+    white-space: normal;
+  }
+
+  .wb-col__top > .wb-chip > .wb-icon {
+    display: inline-block;
+    margin-inline-end: 4px;
+    vertical-align: -2px;
+  }
+
+  .wb-col__top > .wb-chip > .wb-chip__text {
+    overflow-wrap: break-word;
+  }
+}
+
+/* Symbolknopf „Aus dem Nebeneinander nehmen“ 32 × 32 mit Rand (8, Klickziele). */
+.wb-iconbtn--line {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--wb-control-line);
+  background: var(--wb-control);
+}

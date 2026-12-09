@@ -1,0 +1,26 @@
+﻿<!--
+  ClaudeCockpit.Pty – Ansteuerung der Windows-Pseudokonsole (ConPTY)
+  Zweck: lädt die ConPTY (gebündelt aus NuGet oder die des Systems), startet Prozesse darin, liest,
+         schreibt, ändert die Größe und schließt.
+  Stand: 2026-10-20
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>ClaudeCockpit.Pty</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- LibraryImport (Quellgenerator) und Funktionszeiger der ConPTY-Exporte brauchen unsafe-Code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClaudeCockpit.Pty.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ChildEnvironment.ToBlock für den Umgebungsblock von CreateProcessW. -->
+    <ProjectReference Include="..\ClaudeCockpit.Core\ClaudeCockpit.Core.csproj" />
+  </ItemGroup>
+
+</Project>

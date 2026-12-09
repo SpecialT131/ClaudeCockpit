@@ -1,0 +1,1539 @@
+/*
+  agents.css
+  Zweck: Zustandsklassen state-* (Farbe aus --wb-state-*; agent-states.js gibt sie über stateView(...).className heraus),
+         Gruppen mit Überschrift, Kacheln (div.tile mit dem Inhaltsknopf .tile__main und kleinen Knöpfen daneben),
+         Zeile „‹n› fertig“, die Agenten einer Workflow-Kachel. Das DOM baut agent-tiles.js.
+  Stand: 2026-12-01
+*/
+
+/* ---------- Zustandsfarben ---------- */
+
+.state-running {
+  color: var(--wb-state-running);
+}
+
+.state-waiting {
+  color: var(--wb-state-waiting);
+}
+
+.state-idle {
+  color: var(--wb-state-idle);
+}
+
+.state-done {
+  color: var(--wb-state-done);
+}
+
+.state-error {
+  color: var(--wb-error);
+}
+
+.state-stopped,
+.state-ended {
+  color: var(--wb-state-ended);
+}
+
+.state-unknown {
+  color: var(--wb-text-3);
+}
+
+/* Ereignis ohne Zustand. */
+.state-event {
+  color: var(--wb-text-2);
+}
+
+/* ---------- Gruppen ---------- */
+
+.tile-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tile-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+/* Gruppenkopf 28 px: Symbol 16 in der Zustandsfarbe (dreht nie), Wort in der Kopfschrift 600, Zahl als wb-count,
+   dahinter caption-Zusatz („davon 1 Fehler“, Wartetext). */
+.tile-group__heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin: 0;
+  color: var(--wb-text);
+}
+
+.tile-group__symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.tile-group[data-group="waiting"] .tile-group__symbol {
+  color: var(--wb-state-waiting);
+}
+
+.tile-group[data-group="running"] .tile-group__symbol {
+  color: var(--wb-state-running);
+}
+
+.tile-group[data-group="idle"] .tile-group__symbol {
+  color: var(--wb-state-idle);
+}
+
+.tile-group[data-group="done"] .tile-group__symbol {
+  color: var(--wb-state-done);
+}
+
+.tile-group__label {
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-label);
+  font-weight: 600;
+  line-height: var(--wb-lh-label);
+}
+
+.tile-group__extra {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* „Frühere Sitzung“ behält ihren Umschalter; der Pfeil steht an der Stelle des Zustandssymbols. */
+.tile-group__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--space-half) 0 0;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tile-group__toggle:hover {
+  background: var(--wb-panel-hover);
+}
+
+.tile-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tile-gap);
+}
+
+.tile-list:empty {
+  display: none;
+}
+
+/* Zeile „‹n› fertig“: Knopf 28 px mit Pfeil, Symbol done und Wort; der Pfeil zeigt das Aufklappen. Das Agentenfenster nutzt die
+   Grundgestalt mit. */
+.tile-more {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-state-done);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tile-more:hover {
+  text-decoration: underline;
+}
+
+.tile-more__arrow,
+.tile-more__symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.tile-more__arrow {
+  color: var(--wb-text-3);
+}
+
+.tile-more__symbol.state-done {
+  color: var(--wb-state-done);
+}
+
+/* „‹n› untätig“ im Team-Rahmen: Symbol und Wort in der Farbe „untätig“, die Namen dahinter
+   caption in --wb-text-3 und einzeilig mit „…“ gekürzt. */
+.tile-more--idle {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--wb-state-idle);
+}
+
+.tile-more--idle .tile-more__symbol {
+  color: var(--wb-state-idle);
+}
+
+.tile-more--idle .tile-more__text {
+  flex: none;
+  color: var(--wb-state-idle);
+  white-space: nowrap;
+}
+
+.tile-more__names {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Kachel ---------- */
+
+/* Grund --wb-card, Rand --wb-card-line, Radius 8; oben und unten
+   bleibt der Innenabstand, der mit Rahmen und --tile-gap --tile-chrome ergibt, seitlich 10 px. */
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-half);
+  padding: calc((var(--tile-chrome) - var(--tile-gap)) / 2 - 1px) 10px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-tile);
+  background: var(--wb-card);
+  color: var(--wb-text);
+}
+
+.tile:hover {
+  background: var(--wb-panel-hover);
+}
+
+.tile[data-state="waiting"] {
+  border-color: var(--wb-state-waiting);
+}
+
+.tile[data-selected="true"] {
+  background: var(--wb-selected);
+  border-color: var(--wb-accent);
+}
+
+/* Inhalt als ein großer Knopf (Klick öffnet bzw. klappt einen Workflow auf); Zeilen als Blöcke fester Höhe. */
+.tile__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Kopf als Raster 16 px (Zustandssymbol) | Name (kürzt) | Zustand und Zeit; mit Zähler (Workflow) eine Spalte mehr. */
+.tile__head {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  min-width: 0;
+  height: var(--tile-line-height);
+  line-height: var(--tile-line-height);
+  font-size: var(--wb-fs-reading);
+}
+
+.tile__head:has(> .tile__counter) {
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+}
+
+.state-symbol {
+  flex: none;
+  width: 1em;
+  text-align: center;
+}
+
+/* Zustandssymbol der Kachel und der Kinderzeilen: ein Platz von 16 px, das Symbol (.wb-icon) in der Zustandsfarbe. */
+.tile__head > .state-symbol,
+.tile-child > .state-symbol {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.tile__name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tile__counter {
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Zustandswort caption 600 in der Zustandsfarbe (Klasse state-* am Wrapper), Zeit in der Kopfschrift 12 px mit gleich breiten Ziffern. */
+.tile__status {
+  font-size: var(--wb-fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Der Abstand zum Zustandswort kommt aus dem Rand, nicht aus einem Zeichen im Text. */
+.tile__time {
+  margin-left: 6px;
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-head);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.tile__meta,
+.tile__branch,
+.tile__line,
+.tile__attention,
+.tile__hint {
+  display: block;
+  height: var(--tile-line-height);
+  overflow: hidden;
+  line-height: var(--tile-line-height);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Kennzeile und Hinweis caption in --wb-text-3; die Marken „n Dateien“ und „n Nachrichten“ mit kleinem Symbol davor. */
+.tile__meta,
+.tile__hint {
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+}
+
+.tile__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  vertical-align: middle;
+}
+
+/* Branch eines Agenten im eigenen Worktree: Name in Cascadia Mono, gedimmt wie die Kennzahlen. */
+.tile__branch {
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-mono);
+}
+
+/* Arbeitszeilen bleiben ein Text: Segoe UI 13 in --wb-text-2, davor die Marke. */
+.tile__line {
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-text);
+  font-size: 13px;
+}
+
+.tile__mark {
+  display: inline-grid;
+  place-items: center;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.tile__line .tile__mark {
+  color: var(--wb-text-3);
+}
+
+.tile__attention {
+  color: var(--wb-state-waiting);
+}
+
+.tile[data-state="idle"] .tile__name,
+.tile[data-state="idle"] .tile__line {
+  color: var(--wb-text-3);
+  font-weight: 400;
+}
+
+/* Kleine Knöpfe rechts neben dem Inhalt, auf Höhe der Kopfzeile. */
+.tile__actions {
+  display: flex;
+  align-self: start;
+  gap: 2px;
+  margin-top: calc((var(--tile-line-height) - 24px) / 2);
+}
+
+.tile__actions .icon-button {
+  color: var(--wb-text-3);
+}
+
+.tile__actions .icon-button:hover {
+  color: var(--wb-text);
+}
+
+.tile__pin[aria-pressed="true"] {
+  color: var(--wb-accent);
+}
+
+.tile__pin[aria-pressed="true"] path {
+  fill: currentColor;
+}
+
+/* Agenten einer aufgeklappten Workflow-Kachel */
+.tile__children {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-half);
+  padding-left: var(--space-1);
+  border-left: 1px solid var(--wb-card-line);
+}
+
+.tile-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--tile-line-height);
+  padding: 0 var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  line-height: var(--tile-line-height);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile-child__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tile-child:hover .tile-child__name {
+  text-decoration: underline;
+}
+
+.tile-child[aria-current="true"] .tile-child__name {
+  font-weight: 600;
+}
+
+/* Zähler je Zustand (drawCounts): das kleine Symbol sitzt auf der Mitte der Textzeile. */
+.aw-count .wb-icon {
+  margin-right: 2px;
+  vertical-align: -1px;
+}
+
+.tile-child__status {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Team-Rahmen und Aufgaben ---------- */
+
+/* Rahmen um die Kacheln eines Teams (team-frame.js): 1 px Linie, Innenabstand im 8-px-Raster, Mitglieder im Abstand
+   der Kacheln. Der Rahmen selbst ist keine .tile (kein Gitter, kein eigener Zustand). */
+.team-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: 4px 6px 6px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+}
+
+.team-frame__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  height: 28px;
+}
+
+/* Kopf als Knopf: Pfeil, Symbol team, „Team · ‹n› Mitglieder“, rechts die Zählung in Wörtern („2/5 erledigt“, caption --wb-text-3). */
+.team-frame__toggle {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-label);
+  line-height: 28px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-frame__arrow,
+.task-block__arrow,
+.team-frame__symbol,
+.task-block__done-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.team-frame__arrow,
+.task-block__arrow {
+  color: var(--wb-text-3);
+}
+
+.team-frame__symbol {
+  color: var(--wb-text-2);
+}
+
+.team-frame__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team-frame__toggle:hover .team-frame__name {
+  text-decoration: underline;
+}
+
+.team-frame__counter {
+  flex: none;
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-small);
+  font-size: var(--wb-fs-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.team-frame__actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.team-frame__actions .icon-button {
+  color: var(--wb-text-3);
+}
+
+.team-frame__actions .icon-button:hover {
+  color: var(--wb-text);
+}
+
+.team-frame__members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tile-gap);
+}
+
+.team-frame__members:empty {
+  display: none;
+}
+
+/* Mitglieds-Kacheln haben keine Knopfspalte: 📌 steht am Rahmen. */
+.team-frame__members .tile {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Farbstreifen eines Teammates: innerer Schatten links in --tile-stripe (agent-tiles.js setzt
+   var(--teammate-‹name›)), ohne Farbe neutral. .tile hat sonst keinen Schatten; im Kontrastmodus entfällt er (der
+   Zustand steht ohnehin als Symbol und Text da). */
+.tile--teammate {
+  padding-left: 14px;
+  box-shadow: inset 3px 0 0 var(--tile-stripe, var(--teammate-neutral));
+}
+
+/* Name des Teammates in derselben Farbe wie der Streifen; im Kontrastmodus Systemfarbe (unten). */
+.tile--teammate .tile__name {
+  color: var(--tile-stripe, var(--teammate-neutral));
+}
+
+/* Fortschritt (Rahmen und Block ohne Team): 4 px hoch auf der Spur --wb-line, erledigt in --wb-state-done, in Arbeit
+   in --wb-state-running (je ≥ 3:1 auf der Spur, TokenContrastTests); die Breiten setzt team-frame.js. */
+.task-progress {
+  display: flex;
+  flex: none;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--wb-line);
+}
+
+.team-frame > .task-progress {
+  margin: 0 var(--space-half);
+}
+
+.task-progress__done,
+.task-progress__active {
+  flex: none;
+  height: 100%;
+}
+
+.task-progress__done {
+  background: var(--wb-state-done);
+}
+
+.task-progress__active {
+  background: var(--wb-state-running);
+}
+
+@media (forced-colors: active) {
+  .task-progress {
+    forced-color-adjust: none;
+    background: Canvas;
+    outline: 1px solid CanvasText;
+  }
+
+  .task-progress__done {
+    background: Highlight;
+  }
+
+  .task-progress__active {
+    background: GrayText;
+  }
+}
+
+/* Aufgabenblock: Zeile „▸ Aufgaben · …“ als Knopf, darunter die Liste. Im Rahmen trennt ihn eine gestrichelte Linie
+   von den Mitgliedern (Mockup); ohne Team steht er als eigener Kasten oben im Reiter. */
+.task-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.team-frame .task-block {
+  padding-top: var(--space-half);
+  border-top: 1px dashed var(--wb-card-line);
+}
+
+.task-block--session {
+  gap: var(--space-half);
+  margin-bottom: var(--space-1);
+  padding: var(--space-half) var(--space-1) var(--space-1);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+}
+
+.task-block__toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-3);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+  line-height: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-block__toggle:hover {
+  color: var(--wb-text);
+}
+
+.task-block__label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* „alle ‹n› erledigt“ mit Symbol check (gehaltene Liste) */
+.task-block__done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 var(--space-half);
+  color: var(--wb-state-done);
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Zeile: Zeichen, „#‹n› ‹Betreff›“, rechts der Besitzer in seiner Farbe (ohne Besitzer „–“ gedimmt); darunter, unter
+   dem Betreff eingerückt und gedimmt, „⛓ blockiert durch …“. Der Zustand als Text ist visually-hidden. */
+.task-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 6px;
+  align-items: center;
+  padding: 1px var(--space-half);
+  font-size: var(--wb-fs-body);
+  line-height: var(--tile-line-height);
+}
+
+.task-block[data-owners="false"] .task-row {
+  grid-template-columns: 16px minmax(0, 1fr);
+}
+
+/* Symbole der Aufgaben: laufend, offen, erledigt; sie drehen sich nie (Bewegung nur bei „läuft“ in Kacheln und Gruppen der Agenten). */
+.task-row__icon {
+  display: grid;
+  place-items: center;
+  color: var(--wb-text-3);
+}
+
+.task-row__text,
+.task-row__owner,
+.task-row__blocked {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.task-row__owner {
+  max-width: 12em;
+  color: var(--owner-color, var(--wb-text-3));
+}
+
+.task-row__blocked {
+  grid-column: 2 / -1;
+  color: var(--wb-text-3);
+}
+
+.task-row[data-status="in_progress"] .task-row__icon {
+  color: var(--wb-state-running);
+}
+
+.task-row[data-status="completed"] {
+  color: var(--wb-text-3);
+}
+
+.task-row[data-status="completed"] .task-row__icon {
+  color: var(--wb-state-done);
+}
+
+/* ---------- Fokus (nur sichtbar mit der Tastatur) ---------- */
+
+/* Der Ring liegt genau auf dem Rand und ersetzt ihn: ist die Kachel gewählt oder wartend, wird ihr Rand durchsichtig – nie zwei
+   Rahmen. */
+.tile:has(.tile__main:focus-visible) {
+  border-color: transparent;
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -1px;
+}
+
+.tile__main:focus-visible {
+  outline: none;
+}
+
+.tile-group__toggle:focus-visible,
+.tile-more:focus-visible,
+.tile-child:focus-visible,
+.team-frame__toggle:focus-visible,
+.task-block__toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- „läuft“: das Symbol dreht sich (nur bei aktivem Fenster) ---------- */
+
+:root[data-window="active"] .tile[data-state="running"] .wb-icon--spin,
+:root[data-window="active"] .tile-child[data-state="running"] .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+/* Gleiche Selektoren wie oben, damit die Regel ohne !important gewinnt. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-window="active"] .tile[data-state="running"] .wb-icon--spin,
+  :root[data-window="active"] .tile-child[data-state="running"] .wb-icon--spin {
+    animation: none;
+  }
+}
+
+/* Kontrastmodus: Kachel Canvas mit 1 px CanvasText, kein Schatten; die gewählte Kachel mit Umriss 2 px Highlight. */
+@media (forced-colors: active) {
+  .tile {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    color: CanvasText;
+  }
+
+  .tile--teammate .tile__name {
+    color: CanvasText;
+  }
+
+  .tile[data-selected="true"] {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .tile:has(.tile__main:focus-visible) {
+    border-color: CanvasText;
+    outline-color: Highlight;
+  }
+}
+
+/* Kontrastmodus: Team-Rahmen und Aufgabenkasten Canvas mit 1 px CanvasText, kein Schatten. */
+@media (forced-colors: active) {
+  .team-frame {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .task-block--session {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Detailansicht: Kopf, Reiter, Verlauf, Terminal ---------- */
+
+.agent-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--wb-text);
+  font-size: var(--wb-fs-reading);
+}
+
+.detail__head {
+  flex: none;
+  padding: 12px var(--space-2) 0;
+  border-bottom: 1px solid var(--wb-line);
+}
+
+/* Erste Kopfzeile: „Liste“ links (nur in der Schublade), der Zustands-Chip rechts. */
+.detail__top {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: 28px;
+}
+
+/* Chip: Symbol 12 px und Zustandswort mit Zeit in der Zustandsfarbe (Klasse state-* am Chip), caption 600. */
+.detail__chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.detail__symbol {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+.detail__state {
+  white-space: nowrap;
+}
+
+/* Titel: subtitle 16/22 in der Kopfschrift, 600, höchstens drei Zeilen; Umbruchstellen setzt agent-detail.js als <wbr>. */
+.detail__name {
+  display: -webkit-box;
+  min-width: 0;
+  margin: var(--wb-space-1) 0 0;
+  overflow: hidden;
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* „Liste“: Textknopf mit Symbol back links in der Titelzeile der Schublade; ersetzt das ✕. */
+.detail__list {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-1);
+  height: 24px;
+  padding: 0 var(--wb-space-2) 0 var(--wb-space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-text);
+  cursor: pointer;
+}
+
+.detail__list:hover {
+  background: var(--wb-panel-hover);
+  color: var(--wb-text);
+}
+
+.detail__list:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Unterzeile (Art · Modell · Laufzeit · Dateien): caption in --wb-text-3. */
+.detail__meta {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+  line-height: var(--wb-lh-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* „gestartet von ‹…›“: eigene Zeile unter dem Titel, so klein wie die
+   Kennzahlen. Der Name (Text oder Knopf in Textform) kürzt mit „…“; white-space: pre hält das Leerzeichen nach
+   „gestartet von“, das als Text vor dem Namen steht. */
+.detail__origin {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  margin-top: 2px;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  line-height: 18px;
+  white-space: pre;
+}
+
+.detail__origin-name,
+.detail-link.detail__origin-link {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.detail__origin-name {
+  color: var(--wb-text-2);
+}
+
+.detail-link.detail__origin-link {
+  display: block;
+  align-self: auto;
+  height: auto;
+  padding: 0;
+  line-height: inherit;
+}
+
+/* Reiter wie in der Schublade: 36 px, Symbol und Wort, der gewählte 600 mit 2-px-Strich unten in --wb-accent über der
+   Linie des Kopfs. Die Leiste ist ein Container (Schublade und Agentenfenster): unter der Schwelle zeigen nicht
+   gewählte Reiter nur ihr Symbol; Wort und Zahl bleiben sichtbar versteckt (nicht display: none), der Name steht auch im aria-label und im title
+   (agent-detail.js). Kein Auslassen mit „…“ an nicht gewählten Reitern; nur das Wort des gewählten darf kürzen. */
+.detail__tabs {
+  container: detail-tabs / inline-size;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin-top: var(--wb-space-2);
+}
+
+.detail__tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 36px;
+  margin-bottom: -1px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.detail__tab:hover {
+  background: var(--wb-panel-hover);
+  color: var(--wb-text);
+}
+
+.detail__tab[aria-selected="true"] {
+  flex: 0 1 auto;
+  color: var(--wb-text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+}
+
+.detail__tab-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.detail__tab[aria-selected="true"] .detail__tab-icon {
+  color: var(--wb-accent-text);
+}
+
+.detail__tab[aria-selected="true"] .detail__tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container detail-tabs (max-width: 459px) {
+  .detail__tab[aria-selected="false"] .detail__tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .detail__tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.detail__message {
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--wb-text-3);
+}
+
+.detail__panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow: auto;
+  padding: 12px var(--space-2) var(--space-2);
+}
+
+.detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail__section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+}
+
+/* Abschnittskopf als „label“ in Normalschreibung: 13/20 in der Kopfschrift, 600, ohne Sperrung. */
+.detail__heading {
+  margin: 0;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.detail__section-head .detail-link {
+  height: 28px;
+  margin-left: auto;
+}
+
+.detail__text {
+  font-size: var(--wb-fs-reading);
+  line-height: var(--wb-lh-reading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.detail__empty,
+.detail__hint {
+  margin: 0;
+  color: var(--wb-text-3);
+  line-height: 19px;
+}
+
+/* Knöpfe in Textform („Kopieren“, „Alle aufklappen“ …) */
+.detail-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-1);
+  height: 24px;
+  padding: 0 var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-info);
+  font: inherit;
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.detail-link:hover {
+  text-decoration: underline;
+}
+
+.detail__notice {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) 12px;
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-warn-bg);
+  color: var(--wb-warn);
+  line-height: 19px;
+}
+
+/* Ein langer Pfad bricht um, statt Schublade oder Agentenfenster waagrecht rollen zu lassen. */
+.detail__notice > :not(.detail__notice-symbol) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail__notice-symbol {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  height: var(--wb-lh-label);
+}
+
+.detail__footer {
+  display: flex;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--wb-line);
+}
+
+/* Arbeitsschritte: Kopf als Knopf, aufgeklappt Pfad, Zeilen und „Kopieren“. Die Liste ist ein einfacher Block (bis
+   zu 2000 Schritte; Flex-Layout über alle Einträge kostete beim Anhängen spürbar Zeit). Schritte außerhalb des
+   Bildlaufs zeichnet der Browser nicht (content-visibility, Rauchtest: Zeichnen von 2000 Einträgen 155–203 ms →
+   45–52 ms); ein zugeklappter Schritt ist genau 30 px hoch (6 + 18 + 6), danach gilt die zuletzt gemessene Höhe –
+   so bleibt „ganz unten“ beim Live-Folgen genau. */
+.step + .step {
+  margin-top: 3px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-card);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
+}
+
+.step__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step__head:hover {
+  background: var(--wb-panel-hover);
+}
+
+.step__arrow,
+.step__kind {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  color: var(--wb-text-3);
+}
+
+.step__tool {
+  flex: none;
+  font-weight: 600;
+}
+
+.step__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.step[data-kind="text"] .step__text {
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+}
+
+/* Befehle und Pfade als Inline-Code: 12 px Mono auf --md-code-bg, so breit wie der Text; ohne Text kein leerer Kasten. */
+.step[data-kind="tool"] .step__text {
+  flex: 0 1 auto;
+  padding: 0 4px;
+  border-radius: var(--wb-radius-chip);
+  background: var(--md-code-bg);
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.step[data-kind="tool"] .step__text:empty {
+  display: none;
+}
+
+/* Status als Symbol (12 px) rechts im Kopf; Farbe aus state-* (Symbol, Wort bleibt visually-hidden daneben). */
+.step__status {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+}
+
+/* Agent-Schritt im Agentenfenster: der Zustand des gestarteten Agenten steht im Kopf vor
+   dem Status des Werkzeugs (Symbol aria-hidden + Text, Farbe aus state-*); „Zum Agenten“ ist ein eigener Knopf rechts
+   neben dem Kopf, der aufgeklappte Körper liegt darunter über die ganze Breite. */
+.step:has(> .step__agent-open) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.step:has(> .step__agent-open) > .step__body {
+  grid-column: 1 / -1;
+}
+
+.step__agent {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-half);
+  margin-left: auto;
+  font-family: var(--wb-font-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Der Zustand des gestarteten Agenten schiebt nach rechts; der Status des Werkzeugs folgt dicht dahinter. */
+.step__agent + .step__status {
+  margin-left: 0;
+}
+
+.step__agent-symbol {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+.detail-link.step__agent-open {
+  align-self: center;
+  margin-right: var(--space-half);
+}
+
+.step[data-status="error"] .step__tool,
+.step[data-status="error"] .step__text {
+  color: var(--wb-error);
+}
+
+.step__body {
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--wb-line);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  line-height: 18px;
+}
+
+.step__path {
+  padding: 0 10px 4px 26px;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* der Pfad als Link (button.detail-link.step__path) – Cascadia Mono, Auslassung
+   am Ende, eingerückt wie die Zeilen darunter; Farbe und Unterstreichen beim Überfahren aus .detail-link. */
+.detail-link.step__path {
+  display: block;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  height: auto;
+  margin: 0 10px 4px 22px;
+  padding: 0 var(--space-half);
+  border-radius: var(--wb-radius-chip);
+  background: var(--md-code-bg);
+  color: var(--wb-info);
+  font-family: var(--wb-font-mono);
+  line-height: 20px;
+  text-align: left;
+}
+
+.step__line {
+  padding: 0 10px 0 26px;
+  color: var(--wb-text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.step__line--cmd,
+.step__line--text {
+  color: var(--wb-text);
+}
+
+.step__line--text {
+  font-family: var(--wb-font-text);
+}
+
+.step__line--err {
+  color: var(--wb-error);
+}
+
+.step__line--dim {
+  color: var(--wb-text-3);
+}
+
+.step__line--add {
+  background: var(--wb-diff-add-bg);
+  color: var(--wb-diff-add);
+}
+
+.step__line--del {
+  background: var(--wb-diff-del-bg);
+  color: var(--wb-diff-del);
+}
+
+.step__line--hunk {
+  background: var(--wb-diff-hunk-bg);
+  color: var(--wb-diff-hunk);
+}
+
+.step__actions {
+  display: flex;
+  gap: 14px;
+  padding: 4px 10px 0 22px;
+}
+
+/* Reiter „Terminal“: Protokoll in der Darstellung von Claude, nur lesen */
+.detail__badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--wb-fs-body);
+}
+
+.detail__badge {
+  padding: 2px var(--space-1);
+  border-radius: 999px;
+  background: var(--wb-control);
+  color: var(--wb-text-2);
+}
+
+.detail__badge-hint {
+  color: var(--wb-text-3);
+}
+
+.term-view {
+  padding: 10px 12px;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--term-background);
+  color: var(--term-foreground);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  line-height: 18px;
+  user-select: text;
+}
+
+.term-view:empty {
+  display: none;
+}
+
+/* Blöcke außerhalb des Bilds nicht auslegen und nicht zeichnen; die Höhe
+   bleibt nach dem ersten Zeichnen gemerkt (auto), geschätzt zwei Zeilen. overflow-clip-margin: Die Eindämmung schneidet
+   sonst am Rand des Blocks ab, was darüber hinausragt – den Fokusrahmen (2 px, 1 px Abstand) von Codeblock und Link. */
+.term-block {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 36px;
+  overflow-clip-margin: 4px;
+}
+
+/* Die Einrückung steht als Leerzeichen im Text; lange Zeilen brechen um wie im Terminal. */
+.term-line {
+  min-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.term-line--head,
+.term-line--tool {
+  font-weight: 600;
+}
+
+.term-view[data-state="running"] .term-line--head {
+  color: var(--wb-state-running);
+}
+
+.term-view[data-state="error"] .term-line--head,
+.term-line--err {
+  color: var(--wb-error);
+}
+
+.term-line--dim {
+  color: var(--wb-text-3);
+}
+
+.term-block[data-status="pending"] .term-line--dim {
+  color: var(--wb-state-running);
+}
+
+.term-line--add {
+  background: var(--wb-diff-add-bg);
+  color: var(--wb-diff-add);
+}
+
+.term-line--del {
+  background: var(--wb-diff-del-bg);
+  color: var(--wb-diff-del);
+}
+
+.term-line--hunk {
+  background: var(--wb-diff-hunk-bg);
+  color: var(--wb-diff-hunk);
+}
+
+/* Fokus der Detailansicht (nur sichtbar mit der Tastatur) */
+.detail__tab:focus-visible,
+.step__head:focus-visible,
+.detail__panel:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.detail-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Reiter „Agenten“ bei offenem Agentenfenster ---------- */
+
+/* Nur der Kasten bleibt; Aufgabenblock (setzt hidden selbst), Leersatz und Stapel verbirgt das Attribut am Panel. */
+.sidebar__panel[data-agent-window="open"] > :not(.agent-window-box) {
+  display: none;
+}
+
+.agent-window-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.agent-window-box__summary {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-reading);
+}
+
+.agent-window-box__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sidebar__agent-window {
+  align-self: flex-start;
+}
+
+/* ---------- Zeile „‹n› im Hintergrund“ ---------- */
+
+/* Erstes Kind des Reiters (bei offenem Agentenfenster im Kasten über dem Knopf); ein Klick holt das Agentenfenster mit
+   dem Rahmen „Hintergrund“. Farben wie die Kacheln (Text auf Seitenleiste bzw. überfahren, Rand der Kacheln); der Teil
+   „◆ ‹w› warten“ trägt state-waiting (aw-count) wie die Zähler. */
+.sidebar-background {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  box-sizing: border-box;
+  margin: 0 0 var(--space-1);
+  padding: 2px var(--space-1);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-reading);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-background:hover {
+  background: var(--wb-panel-hover);
+}
+
+.agent-window-box .sidebar-background {
+  margin: 0;
+}
+
+.sidebar-background__waiting .aw-count {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sidebar-background:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}

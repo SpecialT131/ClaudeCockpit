@@ -1,0 +1,63 @@
+<!--
+  ClaudeCockpit.App.JsTests – Tests der reinen JS-Module aus src/ClaudeCockpit.App/wwwroot/js mit Jint (ohne Node, ohne Fenster)
+  Stand: 2026-12-07
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Jint" Version="4.17.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- Gegenprobe der Zahlen: StatsQuery/StatsMath aus Core gegen
+       die Seite; der Datensatz StatsTestData kommt als Link aus Core.Tests (nur öffentliche Core-Typen) -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ClaudeCockpit.Core\ClaudeCockpit.Core.csproj" />
+    <Compile Include="..\ClaudeCockpit.Core.Tests\StatsTestData.cs" Link="Stats\StatsTestData.cs" />
+    <!-- Tests, die interne Doku lesen, überspringen sich in der GitHub-Fassung -->
+    <Compile Include="..\Shared\InternalTestAttributes.cs" Link="Shared\InternalTestAttributes.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\js\**\*.js" LinkBase="wwwroot\js" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seiten und Stile für TokenContrastTests und PageMarkupTests -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\css\*.css" LinkBase="wwwroot\css" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\index.html" Link="wwwroot\index.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seite des Agentenfensters -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\agents.html" Link="wwwroot\agents.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seite des Archivfensters -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\archive.html" Link="wwwroot\archive.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seite des Vorschaufensters -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\preview.html" Link="wwwroot\preview.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seite des Nutzungsfensters -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\usage.html" Link="wwwroot\usage.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Kopfseite des Fensters der Anzeige claude.ai -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\artifact-window.html" Link="wwwroot\artifact-window.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seite des Fensters „Aufgaben“ -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\tasks.html" Link="wwwroot\tasks.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Seite der Zentrale -->
+    <None Include="..\..\src\ClaudeCockpit.App\wwwroot\central.html" Link="wwwroot\central.html" CopyToOutputDirectory="PreserveNewest" />
+    <!-- xterm.js für die Kanarienvögel in MouseReportFilterTests, DecorationListFixTests (F14) und
+         SearchLineCacheTests (F14 (h)); DecorationListFixTests lädt daraus die Klasse SortedList und prüft im Search-Addon
+         die Freigabe der Marker, SearchLineCacheTests lädt addon-search.js ganz und prüft dessen Zeilen-Cache -->
+    <None Include="..\..\vendor\xterm-6.0.0\xterm.js" Link="vendor\xterm\xterm.js" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\vendor\xterm-6.0.0\addon-search.js" Link="vendor\xterm\addon-search.js" CopyToOutputDirectory="PreserveNewest" />
+    <!-- markdown-it 15.0.3 für MarkdownRenderTests -->
+    <None Include="..\..\vendor\markdown-it-15.0.3\markdown-it.umd.min.js" Link="vendor\markdown-it\markdown-it.umd.min.js" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Prism 1.30.0 für CodeColorsTests -->
+    <None Include="..\..\vendor\prism-1.30.0\*" Link="vendor\prism\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

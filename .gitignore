@@ -1,0 +1,14 @@
+# .gitignore – Build-Ausgaben und IDE-Dateien
+# Zweck: Dateien, die beim Bauen oder in der Entwicklungsumgebung entstehen und nicht ins Repository gehören.
+# Stand: 2026-12-08
+bin/
+obj/
+/artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+.vs/
+.idea/
+*.log
+node_modules/

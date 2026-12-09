@@ -1,0 +1,1444 @@
+/*
+  tasks.css
+  Zweck: oben der Kopf (wb-winhead aus cockpit.css: Symbol, „Aufgaben“, Ausführer als Unterzeile, rechts „Neue Aufgabe“ gefüllt),
+         darunter der Hinweis ohne Ausführer und die Hinweiszeile, dann das Panel (wb-winpanel) mit zwei Spalten: links (≈ 42 %) die
+         Aufgaben mit ihren Läufen als Baum, rechts (.tk-right) das Detail (Kopf, Ablehnungen, Ergebnis als Markdown, MCP-Server) und
+         darunter die Knöpfe der Aufgabe; unter dem Panel der Fuß mit den Tasten (wb-winfoot). Dazu die eigene Rückfrage (#tk-confirm) als
+         deckende Ebene und das Formular in #tk-form: deckende Ebene mit Kopf (Titel, Tasten),
+         Hinweiszeile, rollendem Inhalt (vier Gruppen, höchstens 744 px breit, schmal einspaltig; Takt als Gruppe mit
+         Vorschau; Freigabemodus als Auswahl mit Erklärung) und Fuß mit „Abbrechen“ vor „Speichern“; „Erlauben und erneut starten“ im
+         selben Rahmen mit der Liste der Regeln; die Rückfrage „Änderungen verwerfen?“ wie #tk-confirm. Das DOM baut tasks-page.js
+         bzw. task-form.js. tasks.html lädt tokens, cockpit, markdown-detail und diese Datei.
+  Stand: 2026-12-02
+*/
+
+html:not([data-theme]) .tk-app {
+  visibility: hidden;
+}
+
+.tk-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+}
+
+/* ---------- Kopf, Hinweis ohne Ausführer, Hinweiszeile ---------- */
+
+.tk-runner[data-runner="none"],
+.tk-runner[data-runner="off"] {
+  color: var(--wb-warn);
+  font-weight: 600;
+}
+
+.tk-head .wb-winhead__actions > .button {
+  height: var(--wb-control-height);
+}
+
+.tk-hint,
+.tk-warnings {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  margin: 0 10px 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-warn-bg);
+  color: var(--wb-warn);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  overflow-wrap: anywhere;
+}
+
+.tk-warnings {
+  margin: 8px 8px 0;
+}
+
+.tk-line__words {
+  min-width: 0;
+}
+
+/* ---------- Zwei Spalten im Panel ---------- */
+
+.tk-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 42%) minmax(0, 1fr);
+}
+
+.tk-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--wb-line);
+}
+
+.tk-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tk-empty {
+  flex: none;
+  margin: 0;
+  padding: var(--wb-space-4);
+  color: var(--wb-text-2);
+}
+
+.tk-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  padding: var(--wb-space-2);
+}
+
+.tk-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Zeilen der Liste ---------- */
+
+.tk-item {
+  position: relative; /* Bezugsrahmen des Strichs und der verborgenen Sprechtexte (.visually-hidden) */
+  margin: 0 0 2px;
+  border-radius: var(--wb-radius-control);
+  cursor: pointer;
+}
+
+.tk-item--task {
+  margin-top: var(--wb-space-2);
+}
+
+.tk-item--task:first-child {
+  margin-top: 0;
+}
+
+.tk-item:hover {
+  background: var(--wb-panel-hover);
+}
+
+/* Gewählt bleibt auch unter der Maus gewählt: die Regel kommt nach :hover und nennt es mit. */
+.tk-item[aria-selected="true"],
+.tk-item[aria-selected="true"]:hover {
+  background: var(--wb-selected);
+}
+
+.tk-item[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+}
+
+.tk-item:focus {
+  outline: none;
+}
+
+.tk-item:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.tk-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--wb-row-height);
+  padding: 2px var(--wb-space-2);
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+/* Läufe und „weitere“ eingerückt bis unter den Namen der Aufgabe (Innenabstand, Pfeil 24 px und Abstand). */
+.tk-item[aria-level="2"] > .tk-row,
+.tk-item[aria-level="2"] > .tk-note {
+  padding-left: calc(var(--wb-space-2) + 24px + var(--wb-space-2));
+}
+
+.tk-twisty {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--wb-text-2);
+}
+
+.tk-task__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-task__describe {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tk-task__next {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-1);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tk-item[data-paused="true"] .tk-task__next {
+  color: var(--wb-state-ended);
+  font-family: var(--wb-font-small);
+}
+
+/* Abzeichen mit Symbol, Wort und Rand in der Farbe des Textes (Symbol, Text und Farbe). */
+.tk-task__flag {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-1);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-chip);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.tk-flag__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-task__flag[data-tone="info"] {
+  border-color: var(--wb-info-line);
+  background: var(--wb-info-bg);
+  color: var(--wb-info);
+}
+
+.tk-task__flag[data-tone="warn"] {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+  color: var(--wb-warn);
+  font-weight: 600;
+}
+
+/* Fester Platz eines Symbols (icons.js setIcon): ein Knoten, der Inhalt wechselt; ohne Symbol belegt er nichts. */
+.tk-sym {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 12px;
+}
+
+.tk-sym:empty {
+  display: none;
+}
+
+.tk-when {
+  flex: none;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tk-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Punkt „neu“: ein leerer Knoten, das Wort steht daneben versteckt (.visually-hidden). */
+.tk-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+}
+
+/* Hinweis des Cockpits zum Lauf (detail aus run.json, z. B. „3 ältere Termine verpasst“): kleine Zeile unter dem Lauf. */
+.tk-note {
+  display: block;
+  padding: 0 var(--wb-space-2) var(--wb-space-1);
+  margin-top: -2px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.tk-more {
+  color: var(--wb-info);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Zustände: Symbol in der Farbe des Zustands (Text steht daneben) ---------- */
+
+[data-tone="done"] > .tk-sym,
+.tk-sym[data-tone="done"] {
+  color: var(--wb-state-done);
+}
+
+[data-tone="running"] > .tk-sym,
+.tk-sym[data-tone="running"] {
+  color: var(--wb-state-running);
+}
+
+[data-tone="waiting"] > .tk-sym,
+.tk-sym[data-tone="waiting"] {
+  color: var(--wb-state-waiting);
+}
+
+[data-tone="warn"] > .tk-sym,
+.tk-sym[data-tone="warn"] {
+  color: var(--wb-warn);
+}
+
+[data-tone="error"] > .tk-sym,
+.tk-sym[data-tone="error"] {
+  color: var(--wb-error);
+}
+
+[data-tone="stopped"] > .tk-sym,
+.tk-sym[data-tone="stopped"] {
+  color: var(--wb-state-ended);
+}
+
+[data-tone="idle"] > .tk-sym,
+.tk-sym[data-tone="idle"] {
+  color: var(--wb-state-idle);
+}
+
+/* Zustand im Kopf des Details: Symbol und Wort in derselben Farbe; die Angaben dahinter behalten ihre eigene. */
+.tk-dstate[data-tone="done"] {
+  color: var(--wb-state-done);
+}
+
+.tk-dstate[data-tone="running"] {
+  color: var(--wb-state-running);
+}
+
+.tk-dstate[data-tone="waiting"] {
+  color: var(--wb-state-waiting);
+}
+
+.tk-dstate[data-tone="warn"] {
+  color: var(--wb-warn);
+}
+
+.tk-dstate[data-tone="error"] {
+  color: var(--wb-error);
+}
+
+.tk-dstate[data-tone="stopped"] {
+  color: var(--wb-state-ended);
+}
+
+/* „läuft“ dreht: nur im aktiven Fenster, aus bei reduzierter Bewegung. */
+:root[data-window="active"] .tk-row--run[data-tone="running"] .wb-icon--spin,
+:root[data-window="active"] .tk-dstate[data-tone="running"] .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-window="active"] .tk-row--run[data-tone="running"] .wb-icon--spin,
+  :root[data-window="active"] .tk-dstate[data-tone="running"] .wb-icon--spin {
+    animation: none;
+  }
+}
+
+/* ---------- Detail ---------- */
+
+.tk-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  padding: var(--wb-space-4) var(--wb-space-4) 0;
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+.tk-detail:focus {
+  outline: none;
+}
+
+.tk-detail:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.tk-dhead {
+  margin-bottom: var(--wb-space-2);
+}
+
+.tk-dtitle {
+  margin: 0 0 var(--wb-space-1);
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.tk-dstate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-1) var(--wb-space-2);
+  margin: 0 0 var(--wb-space-1);
+}
+
+.tk-dstate > .tk-sym + span {
+  font-weight: 600;
+}
+
+/* Die Angaben hinter dem Zustand (Dauer, Kosten, Modell) bilden Teile der Zeile selbst; der Rahmen dazwischen entfällt. */
+.tk-dfacts {
+  display: contents;
+}
+
+.tk-sep {
+  color: var(--wb-text-3);
+}
+
+.tk-fact {
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-caption);
+}
+
+.tk-fact-note {
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+}
+
+.tk-dnote {
+  margin: 0 0 var(--wb-space-1);
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Kopf der Aufgabe: „von Claude · ‹Zeit›“ unter dem Namen, „bitte prüfen“ als Warnkasten. */
+.tk-dflag {
+  margin: 0 0 var(--wb-space-1);
+}
+
+.tk-dflag[data-tone="info"] {
+  color: var(--wb-info);
+}
+
+.tk-dreview {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  margin: var(--wb-space-1) 0 var(--wb-space-2);
+  padding: 6px 12px;
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-warn-bg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.tk-dreview[data-tone="warn"] {
+  color: var(--wb-warn);
+}
+
+.tk-meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px var(--wb-space-4);
+  margin: var(--wb-space-2) 0 0;
+}
+
+.tk-meta dt {
+  color: var(--wb-text-2);
+}
+
+.tk-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-dsec {
+  margin-top: var(--wb-space-4);
+  padding-top: var(--wb-space-2);
+  border-top: 1px solid var(--wb-line);
+}
+
+/* Abschnittsköpfe wie „Auftrag“/„Ergebnis“ der Detailansicht in Normalschreibung;
+   Überschriften im Ergebnis bleiben darunter (markdown-detail.css). */
+.tk-dsec__title {
+  margin: 0 0 var(--wb-space-2);
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.tk-result {
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+  overflow-wrap: anywhere;
+}
+
+.tk-raw,
+.tk-prompt {
+  margin: 0;
+  font: var(--wb-fs-caption)/var(--wb-lh-body) var(--wb-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tk-prompt {
+  padding: var(--wb-space-2);
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-code-bg);
+}
+
+.tk-muted {
+  margin: var(--wb-space-2) 0;
+  color: var(--wb-text-2);
+}
+
+.tk-code {
+  font-family: var(--wb-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.tk-denials {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-denial {
+  padding: var(--wb-space-1) 0;
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.tk-denial__head {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+}
+
+.tk-denial__detail,
+.tk-denial__rule {
+  padding-left: calc(16px + var(--wb-space-2));
+  overflow-wrap: anywhere;
+}
+
+.tk-denial__detail {
+  color: var(--wb-text-2);
+}
+
+.tk-inline {
+  margin: var(--wb-space-2) 0 0;
+}
+
+.tk-mcp__summary {
+  cursor: pointer;
+}
+
+.tk-mcp__summary:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.tk-mcp__list {
+  margin: var(--wb-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 220px;
+}
+
+.tk-mcp__item {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  break-inside: avoid;
+}
+
+.tk-mcp__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-mcp__status {
+  flex: none;
+  color: var(--wb-text-2);
+}
+
+/* Knöpfe im Detail („Im Gespräch fortsetzen“, „Ordner“): angeheftet am unteren Rand des Details, damit sie bei langen Ergebnissen erreichbar bleiben. */
+.tk-dactions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2);
+  margin-top: var(--wb-space-4);
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+}
+
+/* ---------- Knöpfe der Aufgabe und Fuß ---------- */
+
+.tk-app .button {
+  height: var(--wb-control-height);
+}
+
+.tk-app .button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tk-app .button[aria-disabled="true"]:hover,
+.tk-app .button[aria-disabled="true"]:active {
+  background: var(--wb-control);
+}
+
+/* Die Knöpfe am Fuß der rechten Spalte: Stoppen vor Löschen, „Löschen …“ abgesetzt am Ende als Textknopf in --wb-error. */
+.tk-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-2) var(--wb-space-4);
+  border-top: 1px solid var(--wb-line);
+}
+
+.tk-actions .button--danger {
+  margin-left: auto;
+  border-color: transparent;
+  background: transparent;
+}
+
+.tk-actions .button--danger:hover {
+  background: var(--wb-control-hover);
+}
+
+/* Gesperrt bleibt der Textknopf ohne Fläche (die Sammelregel gesperrter Knöpfe oben füllt sonst auch ihn). */
+.tk-app .tk-actions .button--danger[aria-disabled="true"]:hover,
+.tk-app .tk-actions .button--danger[aria-disabled="true"]:active {
+  background: transparent;
+}
+
+/* Das Symbol vor dem Wort eines Knopfs (tasks-page.js, buttonSlot): ein fester Platz, der Knopf bleibt derselbe Knoten. */
+.tk-bicon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.tk-bicon:empty {
+  display: none;
+}
+
+.tk-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wb-space-4);
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tk-key .wb-kbd {
+  margin-right: var(--wb-space-1);
+}
+
+/* ---------- Formular ---------- */
+
+.tk-form {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: clip;
+  background: var(--wb-bg);
+}
+
+.tk-fpanel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-top: 1px solid var(--wb-panel-line);
+  background: var(--wb-panel);
+}
+
+.tk-fpanel:focus {
+  outline: none;
+}
+
+.tk-fhead {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wb-space-1) var(--wb-space-3);
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 14px var(--wb-space-6) 10px;
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.tk-fhead__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.tk-fhead__keys {
+  margin: 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+/* Sätze ohne Feld oben (Fehler), Hinweise und Sperre von „Erlauben …“ (Warnung, info): Kasten mit Rand und Fläche der Art. */
+.tk-fnotice {
+  display: flex;
+  flex: none;
+  gap: var(--wb-space-2);
+  margin: var(--wb-space-3) var(--wb-space-6) 0;
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--wb-error-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-error-bg);
+  color: var(--wb-text);
+  overflow-wrap: anywhere;
+}
+
+.tk-fnotice[data-tone="warn"] {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+}
+
+.tk-fnotice[data-tone="info"] {
+  border-color: var(--wb-info-line);
+  background: var(--wb-info-bg);
+}
+
+.tk-fnotice > .wb-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--wb-error);
+}
+
+.tk-fnotice[data-tone="warn"] > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.tk-fnotice[data-tone="info"] > .wb-icon {
+  color: var(--wb-info);
+}
+
+.tk-fbody {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--wb-space-1) var(--wb-space-6) var(--wb-space-6);
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+  container: tk-form / inline-size;
+}
+
+.tk-fintro,
+.tk-fsub {
+  max-width: 72ch;
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.tk-fsub {
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Vier Gruppen: Titel in subtitle, Trenner darüber. */
+.tk-fgroup {
+  margin-top: var(--wb-space-4);
+  padding-top: var(--wb-space-3);
+  border-top: 1px solid var(--wb-line);
+}
+
+.tk-fbody > .tk-fgroup:first-of-type {
+  margin-top: var(--wb-space-2);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.tk-fgroup__title {
+  margin: 0 0 var(--wb-space-2);
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+.tk-fgrid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Felder ab 640 px Breite zweispaltig: Beschriftung 168 px | Feld bis 560 px, Hinweis darunter. */
+.tk-ffield {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 560px);
+  align-items: start;
+  gap: 6px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 0;
+  border: 0;
+}
+
+.tk-ffield > * {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.tk-ffield > .tk-ffield__label {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.tk-ffield__label {
+  padding: 0;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-control-height) var(--wb-font-head);
+}
+
+/* Fieldsets (Takt, Wochentage, Freigabemodus): die Beschriftung steht in der ersten Spalte, der Inhalt daneben. */
+fieldset.tk-ffield,
+.tk-fdays {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 5px 0 5px 184px;
+  border: 0;
+}
+
+fieldset.tk-ffield > legend,
+.tk-fdays > legend {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 168px;
+  padding: 0;
+}
+
+/* In der Gruppe „Takt“ trägt die Gruppe den Namen; die Teile des Takts stehen selbst zweispaltig. */
+.tk-fgroup .tk-fsched {
+  padding-left: 0;
+}
+
+.tk-fgroup .tk-fsched > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tk-fsched__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tk-fgroup .tk-fpreview {
+  padding-left: 184px;
+}
+
+.tk-fchoices > :not(legend),
+.tk-fgroup .tk-fpreview > p {
+  max-width: 560px;
+}
+
+.tk-ffield__hint {
+  margin: 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.tk-ffield__hint[data-tone="warn"] {
+  color: var(--wb-text-2);
+}
+
+.tk-ffield__hint > .wb-icon,
+.tk-ffield__error > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+.tk-ffield__hint > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.tk-ffield__error {
+  margin: 0;
+  color: var(--wb-error);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+/* Eingaben (32 px, --wb-field, Rand --wb-field-border, Radius 6). */
+.tk-finput,
+.tk-fselect,
+.tk-ftext {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--wb-control-height);
+  padding: 0 10px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-field);
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+.tk-ftext {
+  height: auto;
+  padding: 7px 10px;
+  resize: vertical;
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.tk-finput--mono,
+.tk-ftext--mono {
+  font: 12.5px/20px var(--wb-font-mono);
+}
+
+.tk-finput--short {
+  width: 112px;
+}
+
+.tk-finput[aria-invalid="true"],
+.tk-fselect[aria-invalid="true"],
+.tk-ftext[aria-invalid="true"] {
+  border-color: var(--wb-error);
+  box-shadow: inset 0 0 0 1px var(--wb-error);
+}
+
+/* Auswahlfelder: ohne die Gestalt des Browsers; der Pfeil (icon('chevronDown')) steht als eigenes Element dahinter. */
+.tk-fselect {
+  width: auto;
+  min-width: 220px;
+  padding-right: 30px;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* So breit wie das Feld: als Kind eines Rasters würde der Rahmen sonst gestreckt, und der Pfeil stünde neben dem Feld. */
+.tk-fselect-wrap {
+  position: relative;
+  display: grid;
+  justify-self: start;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tk-fselect-wrap > .wb-icon {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  color: var(--wb-text-2);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.tk-finput:focus-visible,
+.tk-fselect:focus-visible,
+.tk-ftext:focus-visible,
+.tk-fpanel input[type="checkbox"]:focus-visible,
+.tk-fpanel input[type="radio"]:focus-visible,
+.tk-fday:has(> input:focus-visible) {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* Vorschläge (Modell, Effort, Ordner): Chips; der Chip, dessen Wert im Feld steht (aria-pressed), mit Akzentrand, Strich unten,
+   fetter Schrift und Fläche der Wahl (nie nur Farbe). */
+.tk-fchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.tk-fchip {
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 var(--wb-space-2);
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tk-fchip:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.tk-fchip[aria-pressed="true"] {
+  border-color: var(--wb-accent);
+  background: var(--wb-selected);
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+/* Vorschläge und Textknöpfe im Formular sind niedriger als die Knöpfe des Fensters (.tk-app .button). */
+.tk-app .tk-fchip {
+  height: 24px;
+}
+
+.tk-app .tk-fsmall {
+  height: var(--wb-control-height-compact);
+}
+
+.tk-fchip:focus-visible,
+.tk-fsmall:focus-visible,
+.tk-fconfirm .button:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.tk-fsmall {
+  margin-left: var(--wb-space-2);
+}
+
+/* Vorschau der Termine. */
+.tk-fpreview {
+  margin-top: var(--wb-space-1);
+}
+
+.tk-fpreview > p {
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.tk-fpreview__describe {
+  font-weight: 600;
+}
+
+/* Wochentage: sieben Umschalter 28 × 28 (das Kontrollkästchen liegt unsichtbar darüber und trägt Fokus und Name). */
+.tk-fdays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-1);
+}
+
+.tk-fday {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-field);
+  color: var(--wb-text-2);
+  font: 600 12px/1 var(--wb-font-small);
+  cursor: pointer;
+}
+
+.tk-fday > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tk-fday:has(> input:checked) {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+}
+
+/* Freigabemodus: vier Zeilen (Wort 600 + Hinweis caption; bei „Wie deine Sitzungen“ der geerbte Modus). */
+.tk-fchoice {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 var(--wb-space-2);
+  padding: 6px var(--wb-space-2);
+  border-radius: var(--wb-radius-control);
+  cursor: pointer;
+}
+
+.tk-fchoice:hover {
+  background: var(--wb-panel-hover);
+}
+
+.tk-fchoice > input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--wb-accent);
+}
+
+.tk-fchoice__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tk-fchoice__label {
+  font-weight: 600;
+}
+
+.tk-fchoice__hint {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.tk-fchoice__mode {
+  color: var(--wb-text-2);
+}
+
+/* Kontrollkästchen 16 × 16: Rand --wb-field-border, an mit --wb-accent; das Wort ist Ziel (der Haken kommt vom Browser). */
+.tk-fcheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: var(--wb-control-height);
+  cursor: pointer;
+}
+
+.tk-fcheck > input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--wb-accent);
+  cursor: pointer;
+}
+
+.tk-ffield--check {
+  row-gap: 2px;
+}
+
+.tk-ffield--check > .tk-fcheck {
+  min-height: 24px;
+}
+
+.tk-ffield--check > .tk-ffield__hint,
+.tk-ffield--check > .tk-ffield__error {
+  padding-left: 24px;
+}
+
+/* „Erlauben und erneut starten“: je Regel Haken „übernehmen“ + Feld, darunter „aus: ‹Werkzeug›“. */
+.tk-fgrid--single {
+  gap: var(--wb-space-2);
+  max-width: 744px;
+}
+
+.tk-arules {
+  display: flex;
+  flex-direction: column;
+  margin: var(--wb-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-arule {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--wb-space-1) var(--wb-space-3);
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.tk-arule > .tk-arule__from,
+.tk-arule > .tk-ffield__error {
+  grid-column: 2;
+  margin: 0;
+}
+
+.tk-arule__from {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.tk-inline {
+  margin: var(--wb-space-2) 0 0;
+}
+
+/* Fuß: rechts „Abbrechen“ und die Hauptaktion. */
+.tk-ffoot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-3) var(--wb-space-6);
+  border-top: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+}
+
+/* Rückfrage „Änderungen verwerfen?“ über dem Formular (Glaskarte wie #tk-confirm, look.confirmClass). */
+.tk-fconfirm {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--wb-space-4);
+  background: var(--wb-scrim);
+}
+
+/* Unter 640 px Formularbreite eine Spalte: Beschriftung über dem Feld (Zoom 200 %). */
+@container tk-form (max-width: 639px) {
+  .tk-ffield {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tk-ffield > *,
+  .tk-ffield > .tk-ffield__label {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .tk-ffield__label {
+    line-height: var(--wb-lh-label);
+  }
+
+  fieldset.tk-ffield,
+  .tk-fdays {
+    padding-left: 0;
+  }
+
+  fieldset.tk-ffield > legend,
+  .tk-fdays > legend {
+    position: static;
+    width: auto;
+    margin-bottom: var(--wb-space-1);
+  }
+
+  .tk-fdays > legend {
+    flex-basis: 100%;
+  }
+
+  .tk-fgroup .tk-fpreview {
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .tk-fhead__keys {
+    display: none;
+  }
+}
+
+/* ---------- Eigene Rückfrage vor dem Löschen ---------- */
+
+.tk-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--wb-space-4);
+  background: var(--wb-scrim);
+}
+
+.tk-confirm__box {
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  padding: var(--wb-space-5) var(--wb-space-6);
+  border-radius: var(--wb-radius-panel);
+  box-shadow: var(--wb-glass-edge), var(--wb-shadow-3);
+}
+
+.tk-confirm__title {
+  margin: 0 0 var(--wb-space-1);
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.tk-confirm__text {
+  margin: 0 0 14px;
+  color: var(--wb-text-2);
+}
+
+.tk-confirm__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+}
+
+/* Windows-Kontrastmodus: Flächen entfallen; die gewählte Zeile bekommt einen Umriss (2 px Highlight) und ihren Strich in Highlight,
+   der Punkt füllt sich in Highlight (die Systemfarben ersetzen sonst jede Fläche). */
+@media (forced-colors: active) {
+  .tk-item[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Fokus auf der gewählten Zeile: dicker als die Auswahl, sonst sähen beide gleich aus. */
+  .tk-item[aria-selected="true"]:focus-visible {
+    outline-width: 4px;
+    outline-offset: -4px;
+  }
+
+  .tk-item[aria-selected="true"]::before {
+    background: Highlight;
+  }
+
+  .tk-dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  /* Rückfragen und Formular: Canvas mit 1 px CanvasText; der gewählte Vorschlag bekommt den Umriss der Wahl (2 px Highlight). */
+  .tk-confirm__box,
+  .tk-fnotice,
+  .tk-fpanel {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .tk-fchip[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* Gewählte Wochentage in Systemfarben (die eigene Füllung fiele sonst weg), ungültige Felder mit dickerem Rand (Schatten entfallen). */
+  .tk-fday:has(> input:checked) {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .tk-fday:has(> input:focus-visible) {
+    outline-color: CanvasText;
+  }
+
+  .tk-finput[aria-invalid="true"],
+  .tk-fselect[aria-invalid="true"],
+  .tk-ftext[aria-invalid="true"] {
+    border-color: CanvasText;
+    border-width: 2px;
+  }
+
+  /* ohne Farbe bleiben Symbol, Text und Rahmen. */
+  .tk-task__flag,
+  .tk-dreview,
+  .tk-hint,
+  .tk-warnings {
+    border-color: CanvasText;
+  }
+
+  .tk-actions {
+    border-top-color: CanvasText;
+  }
+}
+
+/* cd-Hinweis: ganzer Befehl einer Ablehnung und der Kasten „Auftrag anpassen statt erlauben“ */
+.tk-denial__cmd {
+  margin: var(--wb-space-1) 0;
+  padding: var(--wb-space-1) var(--wb-space-2);
+  margin-left: calc(16px + var(--wb-space-2));
+  max-height: calc(8 * var(--wb-lh-body));
+  overflow: auto;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  font: var(--wb-fs-caption)/var(--wb-lh-body) var(--wb-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tk-denial__rule--none {
+  color: var(--wb-text-2);
+}
+
+.tk-hint--order {
+  display: block;
+  margin: var(--wb-space-2) 0 0;
+}
+
+.tk-hint--order .tk-hint__title {
+  display: block;
+  margin-bottom: var(--wb-space-1);
+}
+
+.tk-hint--order .tk-hint__text {
+  margin: 0 0 var(--wb-space-2);
+}
+
+.tk-hint__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-2) var(--wb-space-3);
+}
+
+.tk-hint__more .tk-raw {
+  margin-top: var(--wb-space-1);
+  max-height: calc(8 * var(--wb-lh-body));
+  overflow: auto;
+}

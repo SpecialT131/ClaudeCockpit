@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  usage.html – Seite des Nutzungsfensters
+  Zweck: ein Fenster je Cockpit für den abgedockten Reiter „Nutzung“. Es zeigt dieselbe Ansicht wie der Reiter in der
+         Hauptseite. Darunter die Hinweiszeile #banners, dann die
+         Ebene der Nutzung #usage-layer, die das übrige Fenster füllt; der Dialog „Öffnen mit …“ startet verborgen. Feste
+         Vorlage; alle Inhalte setzen usage-view.js, banner-bar.js und editor-choice.js als Text ein (usage-main.js legt das
+         Einstiegsmodul an, usage-window-page.js verdrahtet).
+  Stand: 2026-12-06
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-t="usage.page.title">Nutzung – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/files.css">
+  <link rel="stylesheet" href="css/usage-window.css">
+  <script type="module" src="js/usage-main.js"></script>
+</head>
+<body>
+  <div class="us-app" id="app">
+    <header class="us-head wb-winhead" id="usage-head">
+      <span class="wb-winhead__icon" id="usage-head-icon"></span>
+      <h1 class="wb-winhead__title" data-t="usage.page.heading">Nutzung</h1>
+      <div class="wb-winhead__actions" id="usage-head-actions"></div>
+    </header>
+    <div class="banner-stack wb-winnotes" id="banners" aria-live="polite"></div>
+    <section class="usage-layer us-layer wb-winpanel" id="usage-layer" aria-label="Nutzung" data-t-aria-label="usage.page.layerLabel"></section>
+    <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" hidden></div>
+  </div>
+</body>
+</html>

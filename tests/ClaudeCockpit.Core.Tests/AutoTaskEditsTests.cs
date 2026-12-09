@@ -1,0 +1,319 @@
+// AutoTaskEditsTests.cs – Änderungen an der Aufgabenliste aus dem Fenster „Aufgaben“ (AutoTaskEdits)
+// Zweck: Speichern
+//        mit der frisch gelesenen Liste (die Funktionen laufen im change von AutoTaskStore.Update), neue Aufgabe immer mit
+//        neuer Kennung, eine Kennung der Seite nur für eine vorhandene Aufgabe, eindeutiger Name ohne Groß-/Kleinschreibung
+//        und ohne Leerraum am Rand, Fehler von AutoTask.Validate zuerst; Pausieren und Fortsetzen über WithActive;
+//        Entfernen. Rein, ohne Dateien.
+//        Speichern im Formular entfernt beide Vermerke, Pausieren „von Claude“ nur ohne
+//        „bitte prüfen“, Fortsetzen beide – bei „bitte prüfen“ nur mit dem gezeigten Stand, sonst abgelehnt (stale) und
+//        dieselbe Liste. Pausieren und Fortsetzen entfernen „von Claude“ nur
+//        mit dem gezeigten Stand; aus einem veralteten Fenster bleibt der Vermerk, und „Erlauben“ am früheren Lauf bleibt
+//        gesperrt.
+// Stand: 2026-11-18
+using ClaudeCockpit.Core.AutoTasks;
+using ClaudeCockpit.Core.Bridge;
+
+namespace ClaudeCockpit.Core.Tests;
+
+public sealed class AutoTaskEditsTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 17, 10, 0, 0, TimeSpan.FromHours(1));
+
+    /// <summary>Zeitpunkt am 17.11.2026 (Winterzeit, +01:00).</summary>
+    private static DateTimeOffset At(int hour, int minute = 0) => new(2026, 11, 17, hour, minute, 0, TimeSpan.FromHours(1));
+
+    /// <summary>Entwurf wie aus task-save (AutoTaskStore.TryReadDraft): Kennung der Seite oder "", Zeiten default.</summary>
+    private static AutoTask Draft(string id = "", string name = "Bericht") =>
+        AutoTaskStoreTests.Sample() with { Id = id, Name = name, CreatedAt = default, ActiveSince = default, LastScheduledRun = null };
+
+    private static readonly AutoTask A = AutoTaskStoreTests.Sample("0000000a", "Nachrichten");
+    private static readonly AutoTask B = AutoTaskStoreTests.Sample("0000000b", "Wochenbericht");
+
+    /// <summary>A, von Claude angelegt oder geändert (ohne „bitte prüfen“).</summary>
+    private static readonly AutoTask ByClaude = A with { ClaudeChangedAt = At(9) };
+
+    /// <summary>A, deren Auftrag Claude um 09:05 geändert hat, mit Rechten: pausiert mit „bitte prüfen“.</summary>
+    private static readonly AutoTask ToReview = A with { Active = false, ClaudeChangedAt = At(9, 5), NeedsReview = true };
+
+    [Fact]
+    public void Neue_Aufgabe_bekommt_neue_Kennung_und_kommt_ans_Ende()
+    {
+        var list = AutoTaskEdits.Save([A, B], null, Draft(), Now, out var saved, out var errors);
+        Assert.Empty(errors);
+        Assert.NotNull(saved);
+        Assert.True(AutoTask.IsValidId(saved.Id));
+        Assert.NotEqual(A.Id, saved.Id);
+        Assert.NotEqual(B.Id, saved.Id);
+        Assert.Equal(Now, saved.CreatedAt);
+        Assert.Equal(Now, saved.ActiveSince);
+        Assert.Equal([A, B, saved], list);
+    }
+
+    [Fact]
+    public void Geaenderte_Aufgabe_behaelt_Kennung_Platz_und_Daten_der_frischen_Liste()
+    {
+        // Hinweis (d): previous kommt aus der frisch gelesenen Liste – hier hat der Ausführer inzwischen einen Termin
+        // eingetragen; der Entwurf der Seite kennt ihn nicht, er bleibt trotzdem.
+        var fresh = A with { LastScheduledRun = Now.AddHours(-1) };
+        var edited = Draft(A.Id, A.Name) with { Prompt = "Fasse die Nachrichten von gestern zusammen." };
+        var list = AutoTaskEdits.Save([fresh, B], A.Id, edited, Now, out var saved, out var errors);
+        Assert.Empty(errors);
+        Assert.NotNull(saved);
+        Assert.Equal(A.Id, saved.Id);
+        Assert.Equal(A.CreatedAt, saved.CreatedAt);
+        Assert.Equal(fresh.LastScheduledRun, saved.LastScheduledRun);
+        Assert.Equal(A.ActiveSince, saved.ActiveSince);   // Takt gleich: ActiveSince bleibt
+        Assert.Equal("Fasse die Nachrichten von gestern zusammen.", saved.Prompt);
+        Assert.Equal([saved, B], list);
+
+        // Geänderter Takt: nach dem Speichern zählt erst der nächste Termin (ActiveSince = jetzt).
+        var hourly = Draft(A.Id, A.Name) with { Schedule = new AutoTaskSchedule(ScheduleKind.EveryHours, 2, StartTime: new TimeOnly(8, 0), StartDate: new DateOnly(2026, 11, 17)) };
+        AutoTaskEdits.Save([fresh, B], A.Id, hourly, Now, out var rescheduled, out _);
+        Assert.Equal(Now, rescheduled!.ActiveSince);
+    }
+
+    [Fact]
+    public void Unbekannte_Kennung_legt_nichts_an()   // nie mit der fremden Kennung neu anlegen
+    {
+        IReadOnlyList<AutoTask> before = [A, B];
+        var list = AutoTaskEdits.Save(before, "0000000f", Draft("0000000f"), Now, out var saved, out var errors);
+        Assert.Null(saved);
+        Assert.Same(before, list);
+        Assert.Equal(HostTexts.TaskGone, errors["_"]);
+        Assert.Single(errors);
+    }
+
+    [Theory]
+    [InlineData("nachrichten")]
+    [InlineData("NACHRICHTEN")]
+    [InlineData("  Nachrichten ")]
+    public void Name_eindeutig_ohne_Gross_Klein_und_Rand(string name)
+    {
+        IReadOnlyList<AutoTask> before = [A, B];
+        var list = AutoTaskEdits.Save(before, null, Draft(name: name), Now, out var saved, out var errors);
+        Assert.Null(saved);
+        Assert.Same(before, list);
+        Assert.Equal(HostTexts.TaskNameTaken, errors["name"]);
+
+        // Die Aufgabe selbst darf ihren Namen behalten oder anders schreiben.
+        AutoTaskEdits.Save(before, A.Id, Draft(A.Id, name), Now, out var renamed, out var none);
+        Assert.Empty(none);
+        Assert.Equal(name, renamed!.Name);
+    }
+
+    [Fact]
+    public void Formular_speichert_Steuerzeichen_der_Schreibrichtung()
+    {
+        var rlo = char.ConvertFromUtf32(0x202A);
+        var draft = Draft(name: "Bericht " + rlo + "x") with { Prompt = "Lies " + rlo + "den Pfad und fasse zusammen" };
+        var list = AutoTaskEdits.Save([A], null, draft, Now, out var saved, out var errors);
+
+        Assert.Empty(errors);
+        Assert.NotNull(saved);
+        Assert.Equal(2, list.Count);
+    }
+
+    [Fact]
+    public void Fehler_aus_Validate_gehen_vor()
+    {
+        var bad = Draft(name: "") with { Prompt = "" };
+        var list = AutoTaskEdits.Save([A], null, bad, Now, out var saved, out var errors);
+        Assert.Null(saved);
+        Assert.Equal([A], list);
+        Assert.Equal(bad.Validate()["name"], errors["name"]);   // nicht von „Name vergeben“ überschrieben
+        Assert.True(errors.ContainsKey("prompt"));
+    }
+
+    [Fact]
+    public void Pausieren_und_Fortsetzen_ueber_WithActive()
+    {
+        var paused = AutoTaskEdits.SetActive([A, B], A.Id, false, Now, null, out var found, out var stale);
+        Assert.True(found);
+        Assert.False(stale);
+        Assert.False(paused[0].Active);
+        Assert.Equal(A.ActiveSince, paused[0].ActiveSince);
+        Assert.Same(B, paused[1]);
+
+        var resumed = AutoTaskEdits.SetActive(paused, A.Id, true, Now, null, out found, out stale);
+        Assert.True(found);
+        Assert.False(stale);
+        Assert.True(resumed[0].Active);
+        Assert.Equal(Now, resumed[0].ActiveSince);   // nach dem Fortsetzen zählt erst der nächste Termin
+
+        IReadOnlyList<AutoTask> before = [A];
+        Assert.Same(before, AutoTaskEdits.SetActive(before, "0000000f", false, Now, null, out found, out stale));
+        Assert.False(found);
+        Assert.False(stale);
+        Assert.Throws<ArgumentNullException>(() => AutoTaskEdits.SetActive(null!, A.Id, true, Now, null, out _, out _));
+        Assert.Throws<ArgumentNullException>(() => AutoTaskEdits.SetActive([A], null!, true, Now, null, out _, out _));
+    }
+
+    [Fact]
+    public void Entfernen()
+    {
+        var list = AutoTaskEdits.Remove([A, B], A.Id, out var found);
+        Assert.True(found);
+        Assert.Equal([B], list);
+
+        IReadOnlyList<AutoTask> before = [B];
+        Assert.Same(before, AutoTaskEdits.Remove(before, A.Id, out found));
+        Assert.False(found);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Vermerke „von Claude“ und „bitte prüfen“
+
+    [Fact]
+    public void Speichern_im_Formular_entfernt_beide_Vermerke()
+    {
+        // Der Entwurf aus dem Formular trägt nie Vermerke (AutoTaskStore.TryReadDraft); Speichern mit „aktiv“ setzt fort.
+        var list = AutoTaskEdits.Save([ToReview, B], A.Id, Draft(A.Id, A.Name) with { Active = true }, Now, out var saved, out var errors);
+        Assert.Empty(errors);
+        Assert.NotNull(saved);
+        Assert.Null(saved.ClaudeChangedAt);
+        Assert.False(saved.NeedsReview);
+        Assert.True(saved.Active);
+        Assert.Equal(Now, saved.ActiveSince);
+        Assert.Equal([saved, B], list);
+
+        AutoTaskEdits.Save([ByClaude], A.Id, Draft(A.Id, A.Name), Now, out var plain, out _);
+        Assert.Null(plain!.ClaudeChangedAt);
+        Assert.False(plain.NeedsReview);
+
+        // ForSave übernimmt die Vermerke des Entwurfs.
+        AutoTaskEdits.Save([A], null, Draft() with { ClaudeChangedAt = At(9, 30) }, Now, out var created, out _);
+        Assert.Equal(At(9, 30), created!.ClaudeChangedAt);
+        Assert.False(created.NeedsReview);
+    }
+
+    [Fact]
+    public void Pausieren_entfernt_von_Claude_nur_mit_gezeigtem_Stand()
+    {
+        var list = AutoTaskEdits.SetActive([ByClaude, B], A.Id, false, Now, At(9), out var found, out var stale);
+        Assert.True(found);
+        Assert.False(stale);
+        Assert.Equal(A with { Active = false }, list[0]);   // pausiert, ActiveSince bleibt, ohne Vermerk
+        Assert.Same(B, list[1]);
+
+        // Derselbe Stand in einem anderen Offset und mit Bruchteilen in der Datei.
+        var fractional = ByClaude with { ClaudeChangedAt = At(9).AddTicks(3_456_789) };
+        Assert.Equal(A with { Active = false },
+            AutoTaskEdits.SetActive([fractional], A.Id, false, Now, At(9).ToUniversalTime(), out _, out stale)[0]);
+        Assert.False(stale);
+
+        var again = AutoTaskEdits.SetActive([ByClaude with { Active = false }], A.Id, false, Now, At(9), out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(A with { Active = false }, again[0]);
+
+        // Ohne Stand oder mit einem anderen (veraltetes Fenster): pausiert, der Vermerk bleibt stehen.
+        var unseen = AutoTaskEdits.SetActive([ByClaude], A.Id, false, Now, null, out found, out stale);
+        Assert.True(found);
+        Assert.False(stale);
+        Assert.Equal(ByClaude with { Active = false }, unseen[0]);
+        var older = AutoTaskEdits.SetActive([ByClaude], A.Id, false, Now, At(8), out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(ByClaude with { Active = false }, older[0]);
+    }
+
+    [Fact]
+    public void Pausieren_aus_veraltetem_Fenster_laesst_Erlauben_am_frueheren_Lauf_gesperrt()
+    {
+        // Aufgabe ohne Rechte, Lauf um 09:00 abgelehnt; um 09:10 ändert Claude den
+        // Auftrag (ohne Rechte kein „bitte prüfen“). Ein Fenster, das „von Claude“ nie zeigte, pausiert bzw. setzt fort –
+        // danach darf „Erlauben …“ am Lauf von 09:00 keine Rechte für den nie gezeigten Auftrag vergeben.
+        var runStarted = At(9);
+        var changed = A with { Approval = ApprovalMode.Default, Prompt = "Neuer Auftrag von Claude.", ClaudeChangedAt = At(9, 10) };
+        Assert.False(changed.HasRights);
+
+        var paused = AutoTaskEdits.SetActive([changed], A.Id, false, Now, null, out _, out var stale)[0];
+        Assert.False(stale);
+        Assert.Equal(At(9, 10), paused.ClaudeChangedAt);
+        Assert.Same(paused, AutoTaskRunPolicy.AllowRules(paused, ["WebFetch"], runStarted, out var error));
+        Assert.Equal(HostTexts.TaskAllowStale, error);
+
+        // Ebenso mit dem Stand einer früheren Änderung und beim Fortsetzen aus dem veralteten Fenster.
+        var pausedOld = AutoTaskEdits.SetActive([changed], A.Id, false, Now, At(9, 5), out _, out _)[0];
+        Assert.Same(pausedOld, AutoTaskRunPolicy.AllowRules(pausedOld, ["WebFetch"], runStarted, out error));
+        Assert.Equal(HostTexts.TaskAllowStale, error);
+        var resumed = AutoTaskEdits.SetActive([changed with { Active = false }], A.Id, true, Now, null, out _, out stale)[0];
+        Assert.False(stale);
+        Assert.True(resumed.Active);
+        Assert.Same(resumed, AutoTaskRunPolicy.AllowRules(resumed, ["WebFetch"], runStarted, out error));
+        Assert.Equal(HostTexts.TaskAllowStale, error);
+
+        var seen = AutoTaskEdits.SetActive([changed], A.Id, false, Now, At(9, 10), out _, out _)[0];
+        Assert.Null(seen.ClaudeChangedAt);
+        Assert.Equal(["WebFetch"], AutoTaskRunPolicy.AllowRules(seen, ["WebFetch"], runStarted, out error).AllowedTools);
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Pausieren_bei_bitte_pruefen_behaelt_beide()
+    {
+        // „bitte prüfen“ ⇒ „von Claude“ bleibt – sonst könnte das Fenster keinen Stand zurückschicken.
+        var list = AutoTaskEdits.SetActive([ToReview], A.Id, false, Now, null, out var found, out var stale);
+        Assert.True(found);
+        Assert.False(stale);
+        Assert.Equal(ToReview, list[0]);
+
+        // Auch eine (von Hand) aktive Aufgabe mit „bitte prüfen“: pausiert, beide Vermerke bleiben.
+        var paused = AutoTaskEdits.SetActive([ToReview with { Active = true }], A.Id, false, Now, At(9, 5), out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(ToReview, paused[0]);
+    }
+
+    [Fact]
+    public void Fortsetzen_mit_gezeigtem_Stand_entfernt_beide()
+    {
+        var list = AutoTaskEdits.SetActive([ToReview, B], A.Id, true, Now, At(9, 5), out var found, out var stale);
+        Assert.True(found);
+        Assert.False(stale);
+        var resumed = list[0];
+        Assert.True(resumed.Active);
+        Assert.Equal(Now, resumed.ActiveSince);
+        Assert.Null(resumed.ClaudeChangedAt);
+        Assert.False(resumed.NeedsReview);
+        Assert.Equal(A with { ActiveSince = Now }, resumed);   // sonst nichts geändert
+        Assert.Same(B, list[1]);
+
+        // Derselbe Zeitpunkt in einem anderen Offset ist derselbe Stand.
+        AutoTaskEdits.SetActive([ToReview], A.Id, true, Now, At(9, 5).ToUniversalTime(), out _, out stale);
+        Assert.False(stale);
+
+        // Ohne „bitte prüfen“ entfernt Fortsetzen „von Claude“ nur mit dem gezeigten Stand; ohne oder mit einem anderen Stand setzt es nur fort, der Vermerk bleibt – abgelehnt wird nichts.
+        var plain = AutoTaskEdits.SetActive([ByClaude with { Active = false }], A.Id, true, Now, At(9), out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(A with { ActiveSince = Now }, plain[0]);
+        var active = AutoTaskEdits.SetActive([ByClaude], A.Id, true, Now, At(9), out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(A, active[0]);
+        var unseen = AutoTaskEdits.SetActive([ByClaude with { Active = false }], A.Id, true, Now, null, out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(ByClaude with { ActiveSince = Now }, unseen[0]);
+        var older = AutoTaskEdits.SetActive([ByClaude], A.Id, true, Now, At(8), out _, out stale);
+        Assert.False(stale);
+        Assert.Equal(ByClaude, older[0]);
+    }
+
+    [Fact]
+    public void Fortsetzen_mit_altem_Stand_bei_bitte_pruefen_wird_abgelehnt()
+    {
+        // Das Fenster zeigte den Stand 09:00, inzwischen hat Claude um 09:05 den Auftrag geändert – ein
+        // veraltetes Fenster aktiviert nie einen ungesehenen Auftrag.
+        IReadOnlyList<AutoTask> before = [ToReview, B];
+        var list = AutoTaskEdits.SetActive(before, A.Id, true, Now, At(9), out var found, out var stale);
+        Assert.True(found);
+        Assert.True(stale);
+        Assert.Same(before, list);   // dieselbe Instanz: AutoTaskStore.Update schreibt nicht
+    }
+
+    [Fact]
+    public void Fortsetzen_ohne_Stand_bei_bitte_pruefen_wird_abgelehnt()
+    {
+        IReadOnlyList<AutoTask> before = [ToReview];
+        var list = AutoTaskEdits.SetActive(before, A.Id, true, Now, null, out var found, out var stale);
+        Assert.True(found);
+        Assert.True(stale);
+        Assert.Same(before, list);
+    }
+}

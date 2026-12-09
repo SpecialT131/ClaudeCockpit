@@ -1,0 +1,303 @@
+/*
+  preview.css – Gestaltung des gerenderten Markdowns im Sandbox-Rahmen der Vorschau
+  Zweck: Das Dokument im Rahmen (frameDocument in markdown-render.js: <body class="md">) lädt tokens.css und diese
+         Datei, sonst nichts – cockpit.css und preview-pane.css gelten dort nicht, keine der Seiten lädt diese Datei
+         (PageMarkupTests). Die FRAME_CSP erlaubt nur Stylesheets der eigenen Herkunft (style-src 'self'), keine
+         Inline-Stile und keine Schriften (nur installierte: Segoe UI Variable, Cascadia Mono).
+  Stand: 2026-12-01
+*/
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background: var(--term-background);
+}
+
+body.md {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: var(--term-background);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--md-font-size);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+/* Zentrale: Lesebreite 72 Zeichen; nur Lage, keine Farbe. */
+:root[data-surface="central"] body.md {
+  max-width: 72ch;
+  margin: 0;
+}
+
+/* ---------- Blöcke ---------- */
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md table,
+.md pre {
+  margin: 0 0 var(--space-2);
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  margin: var(--space-3) 0 var(--space-1);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.md h1,
+.md h2 {
+  padding-bottom: var(--space-half);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.md h1 {
+  font-size: 1.75em;
+}
+
+.md h2 {
+  font-size: 1.4em;
+}
+
+.md h3 {
+  font-size: 1.2em;
+}
+
+.md h4 {
+  font-size: 1em;
+}
+
+.md h5,
+.md h6 {
+  font-size: 0.9em;
+}
+
+.md h6 {
+  color: var(--wb-text-3);
+}
+
+.md ul,
+.md ol {
+  padding-left: var(--space-3);
+}
+
+.md li > ul,
+.md li > ol,
+.md li > p {
+  margin-bottom: 0;
+}
+
+.md li.task-item {
+  list-style-type: none;
+}
+
+/* Haken der Aufgabenliste (nur Anzeige, disabled): eigene Box statt des deaktivierten Kästchens von Chromium, das im
+   hellen Schema hellgrau auf Weiß stand (Fix 8, Beobachtung 8D). Rand mindestens 3:1 zum Grund, „erledigt“ gefüllt in
+   der Linkfarbe mit Haken im Grund (TokenContrastTests.Haken_der_Aufgabenliste_sichtbar); ohne Bilder (CSP img-src
+   blob:), der Haken ist ein gedrehter Rand. Größe in em: folgt --md-font-size. */
+.md input.task {
+  appearance: none;
+  position: relative;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin: 0 var(--space-half) 0 calc(-1 * var(--space-2));
+  border: 1px solid var(--wb-text-3);
+  border-radius: 3px;
+  background: var(--term-background);
+  vertical-align: -0.15em;
+  cursor: default;
+}
+
+.md input.task:checked {
+  border-color: var(--md-link);
+  background: var(--md-link);
+}
+
+.md input.task:checked::after {
+  content: '';
+  position: absolute;
+  left: 0.3em;
+  top: 0.08em;
+  box-sizing: border-box;
+  width: 0.32em;
+  height: 0.6em;
+  border-style: solid;
+  border-color: var(--term-background);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.md blockquote {
+  padding: 0 var(--space-2);
+  border-left: var(--space-half) solid var(--wb-field-border);
+  color: var(--wb-text-3);
+}
+
+.md hr {
+  height: 0;
+  margin: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--wb-control-line);
+}
+
+/* ---------- Code ---------- */
+
+.md code {
+  padding: 0.1em var(--space-half);
+  border-radius: var(--wb-radius-control);
+  background: var(--md-code-bg);
+  color: inherit;
+  font-family: var(--wb-font-mono);
+  font-size: 0.9em;
+}
+
+.md pre.md-code {
+  overflow-x: auto;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--wb-radius-control);
+  background: var(--md-code-bg);
+  line-height: 1.45;
+}
+
+.md pre.md-code > code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.9em;
+  white-space: pre;
+}
+
+/* ---------- Tabellen ---------- */
+
+.md table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+  border-collapse: collapse;
+}
+
+.md th,
+.md td {
+  padding: var(--space-half) var(--space-1);
+  border: 1px solid var(--wb-control-line);
+}
+
+.md th {
+  font-weight: 600;
+}
+
+.md .align-left {
+  text-align: left;
+}
+
+.md .align-center {
+  text-align: center;
+}
+
+.md .align-right {
+  text-align: right;
+}
+
+/* ---------- Links ---------- */
+
+.md .md-link {
+  color: var(--md-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.md .md-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.md .md-link:focus {
+  outline: none;
+}
+
+.md .md-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- Bilder ---------- */
+
+.md .md-img {
+  max-width: 100%;
+  height: auto;
+}
+
+.md .md-img-blocked {
+  display: inline-block;
+  padding: 0 var(--space-half);
+  border: 1px dashed var(--wb-text-3);
+  border-radius: var(--wb-radius-control);
+  color: var(--wb-text-3);
+  font-size: 0.9em;
+}
+
+.md .md-img-blocked::before {
+  content: '\2298\00a0'; /* ⊘ und ein festes Leerzeichen */
+}
+
+/* ---------- Suche im Reiter ---------- */
+
+::highlight(preview-find) {
+  background-color: var(--search-match-background);
+  color: var(--term-foreground);
+}
+
+::highlight(preview-find-active) {
+  background-color: var(--search-active-background);
+  color: var(--search-active-foreground);
+}
+
+@media (forced-colors: active) {
+  ::highlight(preview-find-active) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  /* Zentrale: Codeblock mit Rand und Inline-Code mit Umriss, sonst stünden sie ohne Grenze
+     im Text. Die Schublade bleibt unverändert. */
+  :root[data-surface="central"] .md pre {
+    border: 1px solid CanvasText;
+  }
+
+  :root[data-surface="central"] .md :not(pre) > code {
+    outline: 1px solid CanvasText;
+  }
+
+  /* Haken der Aufgabenliste in Systemfarben (sonst setzte der Kontrastmodus die Füllung auf Canvas). */
+  .md input.task {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .md input.task:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .md input.task:checked::after {
+    border-color: HighlightText;
+  }
+}

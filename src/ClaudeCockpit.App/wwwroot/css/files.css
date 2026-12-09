@@ -1,0 +1,1587 @@
+/*
+  files.css – Reiter „Dateien“ der Seitenleiste, Dateien der Detailansicht, Dialog „Öffnen mit …“ und Liste der
+  Stand: 2026-12-04
+*/
+
+/* ---------- Reiter „Dateien“ der Seitenleiste ---------- */
+
+/* Kopf (Umschalter, Feld, Statuszeile) steht fest, nur die Liste rollt. */
+.sidebar__panel.files-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.files-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.files-mode {
+  display: flex;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  overflow: hidden;
+}
+
+.files-mode__button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-3);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.files-mode__button + .files-mode__button {
+  border-left: 1px solid var(--wb-control-line);
+}
+
+.files-mode__button:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+/* Gewählt: Fläche, Schriftfarbe und fett (nicht nur Farbe). */
+.files-mode__button[aria-pressed="true"] {
+  background: var(--wb-control-pressed);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.files-mode__button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.files-search {
+  width: 100%;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-reading);
+}
+
+.files-search::placeholder {
+  color: var(--wb-text-3);
+  opacity: 1;
+}
+
+.files-search:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.files-status {
+  display: flex;
+  gap: var(--space-half);
+  margin: 0;
+  color: var(--wb-text-3);
+}
+
+.files-status[data-state="error"] {
+  color: var(--wb-error);
+}
+
+.files-status__symbol {
+  flex: none;
+}
+
+.files-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-half) 0 var(--space-1);
+}
+
+/* Kopf einer Gruppe (Dateien, Detail, Archiv): Label in Normalschreibung (Bahnschrift 600, text-2) und Zahl als .wb-count. */
+.files-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-half);
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.files-empty,
+.files-hint {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--wb-text-3);
+}
+
+.files-empty {
+  font-size: var(--wb-fs-reading);
+}
+
+/* Bis 2000 Workfiles: Zeilen außerhalb des Blicks zeichnet der Browser nicht. */
+.file-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24px;
+}
+
+.file-row__main {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-half);
+  width: 100%;
+  min-height: 24px;
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-row__main:hover {
+  background: var(--wb-panel-hover);
+}
+
+/* Aktive Zeile (zuletzt geklickt oder fokussiert): Fläche und darunter die Aktionszeile. */
+.file-row--active > .file-row__main {
+  background: var(--wb-raised);
+}
+
+.file-row__main:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Spalte der Marke fest 16 px (Symbol .wb-icon darin): nichts rückt mehr, auch nicht bei „nicht verfolgter Ordner“. */
+.file-row__symbol {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  width: 16px;
+  color: var(--wb-text-3);
+}
+
+.file-row__symbol[data-kind="created"] {
+  color: var(--wb-diff-add);
+}
+
+.file-row__symbol[data-kind="modified"] {
+  color: var(--wb-warn);
+}
+
+.file-row__symbol[data-kind="staged"] {
+  color: var(--wb-info);
+}
+
+/* Auslassung in der Mitte: der Ordner kürzt sich zuerst (am Ende), der Dateiname bleibt so lange wie möglich ganz. */
+.file-row__path {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.file-row__dir,
+.file-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-row__dir {
+  flex: 0 1000 auto;
+  color: var(--wb-text-2);
+}
+
+/* Datei im Wurzelordner: ein leerer Ordnerteil hätte keine Grundlinie, der Browser nähme seine Unterkante – Pfad zu hoch,
+   Zeile höher (gesehen in der git-Liste bei „neu.txt“, Fix Stufe C). */
+.file-row__dir:empty {
+  display: none;
+}
+
+.file-row__name {
+  flex: 0 1 auto;
+}
+
+.file-row__meta {
+  flex: none;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.file-row__add {
+  color: var(--wb-diff-add);
+}
+
+.file-row__del {
+  color: var(--wb-diff-del);
+}
+
+.file-tag {
+  flex: none;
+  padding: 0 var(--space-half);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half);
+  padding: var(--space-half) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--wb-raised);
+}
+
+/* Trefferzeilen einer Inhaltsdatei, eingerückt unter ihrem Pfad. */
+.file-hits {
+  display: flex;
+  flex-direction: column;
+}
+
+.file-hit {
+  display: flex;
+  gap: var(--space-half);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.file-hit:hover {
+  background: var(--wb-panel-hover);
+}
+
+.file-hit:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.file-hit__line {
+  flex: none;
+  color: var(--wb-text-3);
+}
+
+.file-hit__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Suchtext im Ausschnitt: Fläche und fett (nicht nur Farbe). */
+mark.file-match {
+  background: var(--wb-match);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  mark.file-match {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+}
+
+/* Zeile, zu der das offene Kontextmenü gehört: innerer
+   Rahmen in der Akzentfarbe (3:1 auf jedem Grund der Zeilen, TokenContrastTests) – ohne die Fokusfarbe, die nur
+   :focus-visible zeigt, und ohne die aktive Zeile zu ändern. Gilt in allen Dateilisten (Seitenleiste, Schublade,
+   git-Liste, Agentenfenster). Im Kontrastmodus entfällt der Schatten: dort ein Rahmen in Highlight. */
+.file-row__main[data-menu-open="true"],
+.file-hit[data-menu-open="true"] {
+  box-shadow: inset 0 0 0 1px var(--wb-accent);
+}
+
+@media (forced-colors: active) {
+  .file-row__main[data-menu-open="true"],
+  .file-hit[data-menu-open="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}
+
+/* ---------- Dateien in der Detailansicht ---------- */
+
+/* Dieselbe Liste wie in der Seitenleiste (workfile-list.js); das Reiterfeld ohne Abstand zwischen den Abschnitten. */
+.detail__panel--files {
+  gap: 0;
+  padding: var(--space-1) 0 var(--space-2);
+}
+
+/* Auf dem Grund der Schublade (--wb-raised) wäre die aktive Zeile der Seitenleiste unsichtbar: überfahren
+   --wb-control, aktiv samt Aktionszeile --wb-control-hover (TokenContrastTests). Gilt auch im Agentenfenster. */
+.agent-detail .file-row__main:hover {
+  background: var(--wb-control);
+}
+
+.agent-detail .file-row--active > .file-row__main,
+.agent-detail .file-actions {
+  background: var(--wb-control-hover);
+}
+
+/* ---------- Dialog „Öffnen mit …“ ---------- */
+
+/* Deckende Ebene über der ganzen Seite, über Griff (20) und Ziehlinie (30) der
+   Seitenleiste; der Kasten mittig. [hidden] blendet sie aus (cockpit.css). Grund --wb-scrim,
+   Kasten eine Glaskarte (editor-choice.js setzt .wb-glass, sie trägt Rand, Fläche, Schatten und Schrift) bis 560 px, Radius 12,
+   Innenabstand 20 24; Titel 20/26 in Bahnschrift 600, Satz 14/22, Knöpfe 32 px, das erste Programm gefüllt. Die Zentrale hat
+   ihren eigenen Dialog (central-files.css) und lädt diese Datei nicht. */
+.editor-choice {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  /* Feste Zeile, sonst wirkt max-height: 100% des Kastens nicht und viele Editoren schöben die Knöpfe aus dem Fenster. */
+  grid-template-rows: minmax(0, 100%);
+  padding: var(--space-2);
+  background: var(--wb-scrim);
+}
+
+.editor-choice__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--wb-space-5) var(--wb-space-6);
+  border-radius: var(--wb-radius-panel);
+  font-size: var(--wb-fs-reading);
+}
+
+.editor-choice__title {
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.editor-choice__text {
+  margin: 0 0 var(--space-1);
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-reading);
+  line-height: var(--wb-lh-reading);
+}
+
+.editor-choice__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+/* Ein Knopf je Programm: ganze Breite, Name links, lange Namen mit Auslassung. */
+.editor-choice__option {
+  display: block;
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.editor-choice__option:hover {
+  background: var(--wb-control-hover);
+}
+
+.editor-choice__option:active {
+  background: var(--wb-control-pressed);
+}
+
+.editor-choice__option:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.editor-choice__other {
+  color: var(--wb-text-2);
+}
+
+/* Hauptaktion zuerst und gefüllt: das erste erkannte Programm. Gibt es keins, ist das erste Kind „Anderes Programm …“ – es bleibt
+   ungefüllt. */
+.editor-choice__options > .editor-choice__option:first-child:not(.editor-choice__other) {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  font-weight: 600;
+}
+
+.editor-choice__options > .editor-choice__option:first-child:not(.editor-choice__other):hover {
+  filter: brightness(1.08);
+}
+
+@media (forced-colors: active) {
+  .editor-choice__options > .editor-choice__option:first-child:not(.editor-choice__other):hover {
+    filter: none;
+  }
+}
+
+.editor-choice__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--wb-space-2);
+}
+
+.editor-choice__actions .button {
+  height: 32px;
+  padding: 0 var(--wb-space-4);
+}
+
+/* ---------- Liste der Git-Anzeige ---------- */
+
+/* Kopf „⎇ main · origin/main ↑1 ↓2“ (⎇ als SVG .branch-icon, cockpit.css) steht fest, darunter rollt der Inhalt (Lage der
+   Liste: cockpit.css). */
+.git-panel__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-2) 0 var(--space-1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Überschriften der git-Liste („Nicht committete Dateien“, „Letzte Commits“) in caption 600. */
+.git-panel .files-group__head,
+.git-panel__heading {
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Marke der git-Zeile: dieselbe feste Spalte von 16 px. */
+.git-panel .file-row__symbol {
+  flex: none;
+  width: 16px;
+}
+
+.git-panel__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.git-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: var(--space-1);
+}
+
+/* Auf dem Grund der Liste (--wb-raised) wie in der Schublade: überfahren --wb-control, aktiv samt
+   Aktionszeile --wb-control-hover (TokenContrastTests.Git_Anzeige_und_Liste_lesbar). */
+.git-panel .file-row__main:hover {
+  background: var(--wb-control);
+}
+
+.git-panel .file-row--active > .file-row__main,
+.git-panel .file-actions {
+  background: var(--wb-control-hover);
+}
+
+/* Farbe je Art (geändert und Art geändert: --wb-warn wie die Workfiles); die Art steht als Text im aria-label. */
+.git-panel .file-row__symbol[data-kind="typechange"] {
+  color: var(--wb-warn);
+}
+
+.git-panel .file-row__symbol[data-kind="added"],
+.git-panel .file-row__symbol[data-kind="untracked"] {
+  color: var(--wb-diff-add);
+}
+
+.git-panel .file-row__symbol[data-kind="deleted"] {
+  color: var(--wb-diff-del);
+}
+
+.git-panel .file-row__symbol[data-kind="renamed"],
+.git-panel .file-row__symbol[data-kind="copied"] {
+  color: var(--wb-info);
+}
+
+.git-panel .file-row__symbol[data-kind="conflict"] {
+  color: var(--wb-error);
+  font-weight: 600;
+}
+
+/* Wer die Datei geändert hat; „ohne Zuordnung“ gedimmt und kursiv (nicht nur über die Farbe). */
+.git-row__who {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.git-row__who--none {
+  color: var(--wb-text-3);
+  font-style: italic;
+}
+
+/* „… und n weitere“: nur Text, nicht anklickbar. */
+.git-panel__more {
+  margin: 0;
+  padding: var(--space-half) var(--space-1) var(--space-half) var(--space-3);
+  color: var(--wb-text-3);
+}
+
+.git-panel__commits {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--space-1);
+}
+
+.git-commit {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.git-commit__hash {
+  flex: none;
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+}
+
+.git-commit__subject {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--wb-text-2);
+}
+
+/* ---------- Reiter „Artefakte“ der Seitenleiste ---------- */
+
+/* Stufe C: Kopf mit dem Suchfeld steht fest, nur .artifacts-body rollt (Muster Reiter „Dateien“). */
+.sidebar__panel.artifacts-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.artifacts-head {
+  position: relative; /* Bezugsrahmen der verborgenen Ansage der Suche (.visually-hidden) */
+  flex: none;
+  padding: var(--space-1);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+/* Suchfeld 32 px (--wb-control-height) mit der Lupe links im Feld: Rand --wb-field-border
+   (mindestens 3:1), Platz für die Lupe im Innenabstand links. */
+.artifacts-search {
+  display: block;
+  width: 100%;
+  height: var(--wb-control-height);
+  box-sizing: border-box;
+  padding: 0 var(--space-1);
+  padding-left: 32px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-field);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-reading);
+}
+
+/* Lupe: Zierde im Feld, fängt keine Maus; senkrecht mittig im Feld (Innenabstand des Kopfs + halber Rest der Höhe). */
+.artifacts-head .wb-icon {
+  position: absolute;
+  top: calc(var(--space-1) + (var(--wb-control-height) - 16px) / 2);
+  left: calc(var(--space-1) + 10px);
+  color: var(--wb-text-3);
+  pointer-events: none;
+}
+
+.artifacts-search::placeholder {
+  color: var(--wb-text-3);
+  opacity: 1;
+}
+
+.artifacts-search:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.artifacts-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--space-half) var(--space-1) var(--space-1);
+}
+
+.artifacts-group + .artifacts-group {
+  margin-top: var(--space-1);
+}
+
+.artifacts-none {
+  padding: var(--space-half) var(--space-1) var(--space-1);
+}
+
+.artifacts-nohits {
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+/* Kopf „Ganzes Projekt …“: Knopf mit ▸/▾ (aria-expanded) in der Schrift der Abschnittsköpfe, daneben die Auswahl
+   „Sortierung“. Der Text bricht um (beim Lesen „· liest nach … p %“), statt den Fortschritt abzuschneiden. */
+.artifacts-project__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  padding-top: var(--space-half);
+}
+
+.artifacts-project__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.artifacts-project__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+  text-align: left;
+  cursor: pointer;
+}
+
+.artifacts-project__toggle:hover {
+  color: var(--wb-text);
+}
+
+.artifacts-project__toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.artifacts-project__arrow {
+  display: inline-flex;
+  flex: none;
+}
+
+.artifacts-project__label {
+  flex: none;
+}
+
+/* Zusatz („‹n› Treffer“, „liest nach … p %“): Beschriftung in text-3, kürzt mit „…“ in einer Zeile und hat feste Ziffernbreite, damit das Segment daneben beim Nachlesen nicht umbricht. */
+.artifacts-project__extra {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sortierung als Segment (.wb-seg, cockpit.css): im Kopf kompakt (28 px), damit Wort, Zahl und Segment in 380 px nebeneinander stehen. */
+.artifacts-project__sort {
+  flex: none;
+  height: var(--wb-control-height-compact);
+  margin-right: var(--space-half);
+}
+
+.artifacts-project__sort .wb-seg__opt {
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--wb-fs-caption);
+}
+
+/* Fester Hinweis unter dem Kopf und Leertext der Gruppe. */
+.artifacts-project__note {
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-half);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+.artifacts-project__empty {
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-reading);
+}
+
+.artifacts-empty,
+.artifacts-hint {
+  margin: 0;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-reading);
+}
+
+.artifacts-hint {
+  margin-top: var(--space-1);
+  font-size: var(--wb-fs-body);
+}
+
+.artifact-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}
+
+/* Zwei Zeilen im Knopf der Zeile: oben Symbol, Titel, Punkt; darunter die Angaben (brechen um). */
+.artifact-row__main {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.artifact-row__first {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+/* Symbol der Art: Spalte von 16 px (.wb-icon), damit Titel und Angaben darunter bündig stehen. */
+.artifact-row__symbol {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  color: var(--wb-text-3);
+}
+
+.artifact-row__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Punkt „neu“ in der Liste: 8-px-Kreis ohne Text wie am Reiter; gesprochen wird „Neu“ im verborgenen
+   Text daneben. Eigene Regel, nicht mit .sidebar__dot geteilt (das nackte .sidebar__dot ist der Punkt am Knopf der Statusleiste). */
+.artifact-row__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+}
+
+/* Punkt „neu“: am Knopf „Seitenleiste“ der Statusleiste ein Zeichen mit Text, am Reiter „Artefakte“ ein 8-px-Kreis ohne Text. */
+.sidebar__dot {
+  flex: none;
+  color: var(--wb-accent);
+  font-size: 0.8em;
+}
+
+.sidebar__tab .sidebar__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+}
+
+/* Zeile 2: Symbol des Bezugs (12 px) vor den Angaben; die Angaben brechen um. */
+.artifact-row__meta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-half);
+  padding-left: calc(16px + var(--space-half));
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+.artifact-row__change {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.4em;
+}
+
+.artifact-row__meta-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Zeile 3 nur in „Ganzes Projekt“ (Gespräch des letzten Bezugs): gedämpft, eine Zeile mit „…“ (ganz im Tooltip). */
+.artifact-row__session {
+  padding-left: calc(16px + var(--space-half));
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bis 5000 Einträge: geschätzte Höhe der dreizeiligen Zeilen für content-visibility. */
+.artifacts-group[data-group="project"] .artifact-row {
+  contain-intrinsic-size: auto 56px;
+}
+
+.artifact-row--deleted .artifact-row__title {
+  color: var(--wb-text-3);
+  text-decoration: line-through;
+}
+
+.artifact-row--deleted .artifact-row__main {
+  cursor: default;
+}
+
+.artifact-row__actions {
+  display: none;
+}
+
+.artifact-row:hover > .artifact-row__actions,
+.artifact-row:focus-within > .artifact-row__actions {
+  display: flex;
+}
+
+.artifact-row:hover > .artifact-row__main,
+.artifact-row:focus-within > .artifact-row__main {
+  background: var(--wb-raised);
+}
+
+.artifact-row__main[data-menu-open="true"] {
+  box-shadow: inset 0 0 0 1px var(--wb-accent);
+}
+
+/* ---------- Anzeige claude.ai im Reiter „Artefakte“ ---------- */
+
+/* Angedockt: Kopf und Fläche statt der Liste; das Panel rollt nicht (die Fläche füllt es). */
+.sidebar__panel.artifacts-panel[data-artifact-view="docked"] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.artifacts-panel[data-artifact-view="docked"] > :not(.artifact-view) {
+  display: none;
+}
+
+.artifacts-panel[data-artifact-view="docked"] > .artifact-view {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.artifact-view__head {
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-half);
+  box-sizing: border-box;
+  height: var(--artifact-window-head-height);
+  min-width: 0;
+  container-name: artifact-head;
+  container-type: inline-size;
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--wb-line);
+  font-size: var(--wb-fs-reading);
+}
+
+/* Knöpfe im Kopf 28 px; Symbol und Wort stehen in .button (cockpit.css). Der Kopf
+   bleibt einzeilig: der Titel kürzt, bei Enge zeigen „Im Browser öffnen“ und „Abdocken“ nur ihr
+   Symbol (Container artifact-head, unten). */
+.artifact-view__head > .button {
+  flex: none;
+  height: var(--wb-control-height-compact);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* „Lädt …“ im Kopf: das native Fenster deckt die Fläche, solange geladen wird; das Symbol dreht nur im aktiven Fenster. */
+.artifact-view__loading {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-state-running);
+  font-size: var(--wb-fs-caption);
+  white-space: nowrap;
+}
+
+.artifact-view__loading[hidden] {
+  display: none;
+}
+
+:root[data-window="active"] .artifact-view__loading[data-state="running"] .wb-icon--spin,
+:root[data-window="active"] .aw-head__state[data-state="running"] .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-window="active"] .artifact-view__loading[data-state="running"] .wb-icon--spin,
+  :root[data-window="active"] .aw-head__state[data-state="running"] .wb-icon--spin {
+    animation: none;
+  }
+}
+
+/* Unter 560 px Breite des Kopfs: nur Symbole, 28 × 28; das Wort bleibt für
+   Bildschirmleser (nie display: none), der title nennt es. „Liste“ behält sein Wort. */
+@container artifact-head (max-width: 559px) {
+  .artifact-view__browser,
+  .artifact-view__undock {
+    position: relative;
+    justify-content: center;
+    width: var(--wb-control-height-compact);
+    padding: 0;
+  }
+
+  .artifact-view__browser .button__label,
+  .artifact-view__undock .button__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.artifact-view__title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+/* Link auf das schon offene Artefakt (artifact-view.js, revealAgain): der Kopf leuchtet kurz auf. Umriss statt Schatten, damit er
+   im Kontrastmodus bleibt; keine Animation. */
+.artifact-view[data-noticed="true"] .artifact-view__head {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--wb-accent) 18%, transparent);
+}
+
+/* Fläche: Platzhalter unter dem nativen Fenster; ihr Rechteck meldet artifact-view.js dem Host. */
+.artifact-view__surface {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 0 6px 6px;
+  padding: var(--space-3) var(--space-2);
+  overflow: auto;
+  background: var(--wb-bg);
+}
+
+/* Zustand in der Fläche, gestaltet wie die Hinweisleiste: Symbol, Text, Knöpfe; Stufe als Farbe. */
+.artifact-view__state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: 40em;
+  padding: var(--space-1) var(--space-2) var(--space-1) 12px;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  font-size: var(--wb-fs-reading);
+  line-height: 1.5;
+}
+
+.artifact-view__state[data-level="info"] {
+  border-color: var(--wb-info-line);
+  background: var(--wb-info-bg);
+}
+
+.artifact-view__state[data-level="warn"] {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+}
+
+.artifact-view__state[data-level="error"] {
+  border-color: var(--wb-error-line);
+  background: var(--wb-error-bg);
+}
+
+.artifact-view__symbol {
+  display: inline-flex;
+  flex: none;
+  margin-top: 3px; /* Symbol (16 px) mittig zur ersten Textzeile (1,5 × Schrift) */
+  color: var(--wb-text-3);
+}
+
+.artifact-view__state[data-level="info"] .artifact-view__symbol {
+  color: var(--wb-info);
+}
+
+.artifact-view__state[data-level="warn"] .artifact-view__symbol {
+  color: var(--wb-warn);
+}
+
+.artifact-view__state[data-level="error"] .artifact-view__symbol {
+  color: var(--wb-error);
+}
+
+.artifact-view__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.artifact-view__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.artifact-view__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.artifact-view__actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* Abgedockt: Zeile über Suchfeld und Liste; seit Stufe C hat das Panel keinen eigenen Rand, den Abstand gibt die Wurzel. */
+.artifacts-panel[data-artifact-view="detached"] > .artifact-view {
+  flex: none;
+  padding: var(--space-1) var(--space-1) 0;
+}
+
+.artifact-view__detached {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-half) var(--space-half) var(--space-half) var(--space-1);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-raised);
+  font-size: var(--wb-fs-reading);
+}
+
+.artifact-view__detached-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.artifact-view__detached-sep {
+  flex: none;
+  color: var(--wb-text-3);
+}
+
+.artifact-view__detached-text {
+  flex: 1 0 auto;
+  color: var(--wb-text-3);
+  white-space: nowrap;
+}
+
+.artifact-view__detached > .button {
+  flex: none;
+}
+
+/* ---------- Kopf des Fensters der Anzeige ---------- */
+
+html:not([data-theme]) .aw-app {
+  visibility: hidden;
+}
+
+.aw-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+  background: var(--wb-panel);
+}
+
+.aw-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--artifact-window-head-height);
+  box-sizing: border-box;
+  padding: 0 var(--space-1) 0 12px;
+  border-bottom: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+  color: var(--wb-text);
+  font-size: var(--wb-fs-reading);
+  white-space: nowrap;
+}
+
+.aw-head__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.aw-head__state {
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  max-width: 50%;
+}
+
+.aw-head__symbol {
+  flex: none;
+  font-weight: 600;
+  color: var(--wb-text-3);
+}
+
+.aw-head[data-level="info"] .aw-head__symbol {
+  color: var(--wb-info);
+}
+
+.aw-head[data-level="loading"] .aw-head__symbol {
+  color: var(--wb-state-running);
+}
+
+.aw-head[data-level="warn"] .aw-head__symbol {
+  color: var(--wb-warn);
+}
+
+.aw-head[data-level="error"] .aw-head__symbol {
+  color: var(--wb-error);
+}
+
+.aw-head__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw-head > .button {
+  flex: none;
+  height: var(--wb-control-height-compact);
+}
+
+/* Marke „claude.ai“ links, der Titel dahinter als caption. Im Fenster der Zentrale verbirgt data-tabs die
+   Marke; das Agentenfenster hat beide Klassen nicht. */
+.aw-head__brand {
+  flex: none;
+  font-size: var(--wb-fs-label);
+  font-weight: 600;
+}
+
+.aw-head__brand ~ .aw-head__title {
+  font-size: var(--wb-fs-caption);
+  font-weight: 400;
+  color: var(--wb-text-2);
+}
+
+/* Hinweise des Hosts im Kopf: eine Zeile, nur die neueste, Text gekürzt (ganz im Tooltip, banner-bar.js oneLine). */
+.aw-head__banners {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 50%;
+}
+
+.aw-head__banners > .banner:not(:last-child) {
+  display: none;
+}
+
+.aw-head__banners > .banner {
+  align-items: center;
+  min-width: 0;
+  padding: 0 2px 0 var(--space-1);
+  border-radius: var(--wb-radius-control);
+  box-shadow: none;
+  font-size: var(--wb-fs-body);
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.aw-head__banners .banner__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Die Karte der Hinweise ist 28 px hoch (cockpit.css); im 40-px-Kopf bleiben Knöpfe und ✕ bei 24 px. */
+.aw-head__banners .banner__close {
+  width: 24px;
+  height: 24px;
+}
+
+.aw-head__banners .banner__action {
+  height: 24px;
+}
+
+.aw-head__banners .banner__symbol,
+.aw-head__banners .banner__text {
+  margin-top: 0;
+  padding-block: 0;
+}
+
+/* Hinweis vor der Anmeldung: der lange Text in zwei Zeilen; ganz im Tooltip. */
+.aw-head[data-level="info"] .aw-head__title {
+  flex: 0 1 auto;
+  max-width: 25%;
+}
+
+.aw-head[data-level="info"] .aw-head__state {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+.aw-head[data-level="info"] .aw-head__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  font-size: var(--wb-fs-body);
+  line-height: 16px;
+}
+
+/* ---------- Reiter im Fenster der Zentrale ---------- */
+
+/* Mit data-tabs zeigt die Kopfzeile die Leiste statt Titel, Zustand, „Weiter“, „Neu laden“ und „Andocken“; die Zustände stehen in
+   der Fläche darunter. */
+.aw-head[data-tabs="true"] {
+  padding-left: var(--space-half);
+}
+
+.aw-head[data-tabs="true"] .aw-head__brand,
+.aw-head[data-tabs="true"] .aw-head__title,
+.aw-head[data-tabs="true"] .aw-head__state,
+.aw-head[data-tabs="true"] .aw-head__consent,
+.aw-head[data-tabs="true"] .aw-head__reload,
+.aw-head[data-tabs="true"] .aw-head__dock {
+  display: none;
+}
+
+/* Die Leiste rollt waagerecht, sobald die Reiter (mindestens 120 px, höchstens 240 px) nicht mehr hineinpassen – ohne sichtbaren
+   Rollbalken: er fräße Höhe, schöbe die Reiter aus der Mitte der Kopfzeile von 40 px und die Akzentlinie des vorderen
+   Reiters an den Rand. Erreichbar bleibt sie mit Mausrad (artifact-tabs.js), Pfeiltasten und Strg+Tab; an einem Rand mit weiterem
+   Inhalt blendet ein Verlauf aus (data-fade-start und data-fade-end; CanvasText ist nur die Deckkraft der Maske, keine Farbe). */
+.aw-tabs {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.aw-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.aw-tabs[data-fade-start="true"] {
+  mask-image: linear-gradient(to right, transparent 0, CanvasText 16px);
+}
+
+.aw-tabs[data-fade-end="true"] {
+  mask-image: linear-gradient(to left, transparent 0, CanvasText 16px);
+}
+
+.aw-tabs[data-fade-start="true"][data-fade-end="true"] {
+  mask-image: linear-gradient(to right, transparent 0, CanvasText 16px, CanvasText calc(100% - 16px), transparent 100%);
+}
+
+.aw-tab {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-width: 120px;
+  max-width: 240px;
+  height: 32px;
+  border-radius: var(--wb-radius-control) var(--wb-radius-control) 0 0;
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+.aw-tab:hover {
+  background: var(--wb-control-hover);
+}
+
+/* Der vordere Reiter: Fläche, dickerer Titel und Linie in der Akzentfarbe unten – nicht nur Farbe. */
+.aw-tab[data-front="true"] {
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+}
+
+.aw-tab[data-front="true"] .aw-tab__title {
+  font-weight: 600;
+}
+
+.aw-tab__main {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  padding: 0 0 0 var(--space-1);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aw-tab__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Die Breite des Reiters kommt vom fetten Titel, auch wenn er nicht vorn steht: ein unsichtbares Duplikat in Fettschrift
+   (artifact-tabs.js setzt data-text); die Reiter springen bei der Wahl nicht. */
+.aw-tab__title::after {
+  content: attr(data-text);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+
+.aw-tab[data-phase="not-loaded"] .aw-tab__title {
+  color: var(--wb-text-3);
+}
+
+/* Symbole der Leiste, der ✕ und der Karte: Codepunkte der Symbolschrift von Windows – kein Serifen-i, keine Emoji, kein Farbsaum der Schriftglättung am ✕. */
+.aw-tab__sym,
+.aw-tab__x,
+.aw-card__symbol {
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-weight: 400;
+  line-height: 1;
+}
+
+.aw-tab__sym {
+  flex: none;
+  min-width: 1em;
+  font-size: 13px;
+  text-align: center;
+  color: var(--wb-text-3);
+}
+
+.aw-tab[data-phase="consent"] .aw-tab__sym {
+  color: var(--wb-info);
+}
+
+.aw-tab[data-phase="blocked"] .aw-tab__sym {
+  color: var(--wb-warn);
+}
+
+.aw-tab[data-phase="failed"] .aw-tab__sym {
+  color: var(--wb-error);
+}
+
+.aw-tab__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: auto var(--space-half) auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.aw-tab__close:hover {
+  background: var(--wb-control-pressed);
+  color: var(--wb-text);
+}
+
+.aw-tab__main:focus-visible,
+.aw-tab__close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Die Zustandsfläche unter der Kopfzeile: nur, wenn der vordere Reiter nicht angezeigt ist; sonst leer und verborgen (das WebView2
+   des Reiters liegt in der zweiten Fensterzeile darüber). */
+.aw-panel {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--wb-panel);
+  color: var(--wb-text);
+}
+
+.aw-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 480px;
+  text-align: center;
+}
+
+.aw-card__symbol {
+  font-size: 28px;
+  color: var(--wb-text-3);
+}
+
+.aw-card[data-level="info"] .aw-card__symbol {
+  color: var(--wb-info);
+}
+
+.aw-card[data-level="warn"] .aw-card__symbol {
+  color: var(--wb-warn);
+}
+
+.aw-card[data-level="error"] .aw-card__symbol {
+  color: var(--wb-error);
+}
+
+.aw-card__title {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--wb-fs-reading);
+  font-weight: 600;
+}
+
+.aw-card__text {
+  margin: 0;
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-reading);
+  line-height: 1.45;
+}
+
+.aw-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  margin-top: var(--space-half);
+}
+
+/* Die eine Handlung der Karte („Laden“, „Weiter“, „Neu laden“) als gefüllter Hauptknopf: Fläche in der Akzentfarbe, Schrift in
+   --wb-on-accent, mindestens 32 px hoch. */
+.aw-card__button {
+  height: auto;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  font-weight: 600;
+}
+
+.aw-card__button:hover,
+.aw-card__button:active {
+  background: var(--wb-accent);
+  filter: brightness(1.12);
+}
+
+/* Die Fläche ohne Knopf (lädt, gesperrt, Keine Reiter) nimmt den Fokus selbst (tabindex 0 aus artifact-tabs.js). */
+.aw-panel:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .aw-tab[data-front="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .aw-tab__main:focus-visible,
+  .aw-tab__close:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (forced-colors: active) {
+  .artifact-row__dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .sidebar__dot {
+    color: Highlight;
+  }
+
+  .sidebar__tab .sidebar__dot {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .artifact-row__main[data-menu-open="true"] {
+    box-shadow: none;
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

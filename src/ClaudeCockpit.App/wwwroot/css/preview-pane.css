@@ -1,0 +1,527 @@
+/*
+  preview-pane.css
+  Stand: 2026-12-01
+*/
+
+/* ---------- Reiter ---------- */
+
+.view-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  height: 29px;
+  max-width: 220px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--wb-text-2);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.view-tab:hover {
+  color: var(--wb-text);
+}
+
+/* Überfahren: Hintergrund --wb-control-hover am ganzen Reiter (bei Datei-Reitern einmal, am Reiter; der Namensknopf
+   bleibt durchsichtig); der gewählte Reiter behält den Grund des Terminals. */
+.view-tab:not(.view-tab--active):hover {
+  background: var(--wb-control-hover);
+}
+
+/* „Terminal“ ist selbst der Knopf; ein Datei-Reiter trägt Namen (Knopf) und Schließen. „Terminal“ bleibt beim Rollen links
+   angeheftet, mit eigener Fläche und Linie (die Datei-Reiter laufen darunter durch). */
+.view-tab--terminal {
+  position: sticky;
+  left: calc(-1 * var(--space-1));
+  z-index: 1;
+  padding: 0 12px 0 10px;
+  background: var(--wb-bg);
+  box-shadow: inset 0 -1px 0 var(--wb-panel-line);
+  cursor: pointer;
+}
+
+.view-tab--file,
+.view-tab--usage {
+  padding: 0 var(--space-half) 0 0;
+}
+
+.view-tab__main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  height: 100%;
+  min-width: 0;
+  padding: 0 var(--space-half) 0 10px;
+  border: 0;
+  border-radius: 8px 0 0 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-tab__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.view-tab__label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Der gewählte Reiter hat den Grund des Terminals und den Rand auf drei Seiten und malt 1 px über die Kante: er verschmilzt mit
+   dem Terminal bzw. der Vorschau darunter (Zustand nicht nur über die Farbe: dazu Wort in 600 und Symbol in der Akzentfarbe). */
+.view-tab--active {
+  height: 30px;
+  border-color: var(--wb-panel-line);
+  background: var(--term-background);
+  color: var(--wb-text);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.view-tab--active .view-tab__icon {
+  color: var(--wb-accent-text);
+}
+
+.view-tab__close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-3);
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.view-tab__close:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.view-tab--terminal:focus-visible,
+.view-tab__main:focus-visible,
+.view-tab__close:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.view-tab__badge {
+  display: inline-flex;
+  flex: none;
+}
+
+.view-tab__badge:empty {
+  display: none;
+}
+
+.view-tab__badge[data-state="waiting"] {
+  color: var(--wb-state-waiting);
+}
+
+.view-tab__badge[data-state="done"] {
+  color: var(--wb-state-done);
+}
+
+/* ---------- Vorschau: Reiter, Kopfzeile, Hinweiszeile ---------- */
+
+.preview {
+  position: relative; /* Lage der Suchleiste im Reiter */
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Fokus auf dem Reiter selbst nur nach einem Klick auf die Kopfzeile (tabindex -1, preview-pane.js): ohne Ring. */
+.preview:focus {
+  outline: none;
+}
+
+.preview__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--preview-head-height);
+  box-sizing: border-box;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-bottom: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+}
+
+.preview__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wb-text);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-reading);
+  user-select: text;
+}
+
+/* Umschalter „Vorschau | Änderungen“: Radiogruppe mit zwei Knöpfen (aria-checked); der gewählte fett auf eigener Fläche. */
+.preview__switch {
+  flex: none;
+  display: inline-flex;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  overflow: hidden;
+}
+
+.preview__switch-button {
+  height: 22px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-3);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  cursor: pointer;
+}
+
+.preview__switch-button + .preview__switch-button {
+  border-left: 1px solid var(--wb-control-line);
+}
+
+.preview__switch-button:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.preview__switch-button[aria-checked="true"] {
+  background: var(--wb-control-pressed);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.preview__switch-button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Im Cockpit wie .wb-seg: Grund --wb-control, gewählt --wb-seg-selected mit Strich unten in
+   --wb-accent, Fokus 2 px --wb-focus innen. Die Zentrale (data-surface="central") bleibt bei ihrer Gestalt. */
+:root[data-surface="cockpit"] .preview__switch {
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--wb-control-height-compact);
+  padding: 1px;
+  border-color: var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+}
+
+:root[data-surface="cockpit"] .preview__switch-button {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-2);
+}
+
+:root[data-surface="cockpit"] .preview__switch-button + .preview__switch-button {
+  border-left: 0;
+}
+
+:root[data-surface="cockpit"] .preview__switch-button:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+:root[data-surface="cockpit"] .preview__switch-button[aria-checked="true"] {
+  background: var(--wb-seg-selected);
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+:root[data-surface="cockpit"] .preview__switch-button:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Name und Ordner der Form split: brechen an den Umbruchstellen (<wbr>), ein Stück länger als die Zeile bricht überall; keine
+   Silbentrennung (ohne Netz kein Wörterbuch). */
+.preview__name,
+.preview__dir {
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: manual;
+}
+
+/* Knöpfe der Kopfzeile, der Hinweiszeile und der Blöcke („Im Editor öffnen“ …): .button, etwas kleiner. */
+.preview__action {
+  flex: none;
+  padding: 0 var(--space-1);
+  font-size: var(--wb-fs-body);
+}
+
+/* Suche im Reiter: oben rechts über dem Inhalt, wie die Suche des Terminals (Markup wie #search-bar); feste Höhe, damit
+   die Hinweise darunter beginnen können (cockpit.css). */
+.preview__find {
+  position: absolute;
+  top: calc(var(--preview-head-height) + var(--space-1));
+  right: var(--space-3);
+  z-index: 2;
+  height: var(--search-bar-height);
+  box-sizing: border-box;
+}
+
+/* Hinweiszeile: Symbol, Text und Farbe je Stufe wie die Hinweisleiste (banner), aber im Reiter. */
+.preview__note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1) var(--space-half) var(--space-2);
+  border-bottom: 1px solid var(--wb-info-line);
+  background: var(--wb-info-bg);
+  color: var(--wb-text);
+  font-size: var(--wb-fs-reading);
+}
+
+.preview__note[data-level="warn"] {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+}
+
+.preview__note[data-level="error"] {
+  border-color: var(--wb-error-line);
+  background: var(--wb-error-bg);
+}
+
+.preview__note-symbol {
+  flex: none;
+  color: var(--wb-info);
+  font-weight: 600;
+}
+
+.preview__note[data-level="warn"] .preview__note-symbol {
+  color: var(--wb-warn);
+}
+
+.preview__note[data-level="error"] .preview__note-symbol {
+  color: var(--wb-error);
+}
+
+.preview__note-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* ---------- Vorschau: Inhalt ---------- */
+
+/* Eigener Bildlauf; position: relative macht den Inhalt zum Bezug von offsetTop (Lesestelle, Treffer). */
+.preview__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  color: var(--wb-text);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-reading);
+  line-height: var(--preview-line-height);
+  user-select: text;
+}
+
+.preview__body:focus {
+  outline: none;
+}
+
+.preview__body:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* Markdown: Der Sandbox-Rahmen füllt den Inhalt und rollt selbst; das gerenderte Dokument
+   gestaltet css/preview.css im Rahmen. */
+.preview__body:has(> .md-frame) {
+  overflow: hidden;
+}
+
+.md-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--term-background);
+}
+
+.md-frame:focus {
+  outline: none;
+}
+
+.md-frame:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.preview__placeholder {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-text);
+}
+
+/* Text: Nummern und Inhalt nebeneinander, ohne Umbruch, gleiche Zeilenhöhe (die Nummern passen zur Datei). Die
+   Nummern bleiben beim waagerechten Rollen stehen (sticky) und decken den Text darunter ab. */
+.preview__lines {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  min-width: max-content;
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+}
+
+.preview__gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0 12px 0 var(--space-2);
+  background: var(--term-background);
+  color: var(--wb-gutter);
+  font: inherit;
+  text-align: right;
+  white-space: pre;
+  user-select: none;
+}
+
+/* Markierte Zeile (Inhaltstreffer): Akzentbalken links an der Zeile; --preview-mark-index setzt preview-pane.js. */
+.preview__mark {
+  position: absolute;
+  left: 0;
+  top: calc(var(--preview-mark-index, 0) * var(--preview-line-height));
+  width: 3px;
+  height: var(--preview-line-height);
+  background: var(--wb-accent);
+}
+
+.preview__text {
+  margin: 0;
+  font: inherit;
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* Gekürzte Zeile: Hinweis „+N Zeichen“ nur als ::after (gleiche Schrift und Größe, ändert die Zeilenhöhe nicht und
+   verschiebt keine Versätze der Suche). */
+.preview__cut::after {
+  content: attr(data-more);
+  margin-left: var(--space-1);
+  color: var(--wb-text-3);
+  font: inherit;
+}
+
+/* Einfärbung von JSON und XML (preview-text.js colorize), nie umformatiert. */
+.code-key { color: var(--code-key); }
+.code-string { color: var(--code-string); }
+.code-number { color: var(--code-number); }
+.code-literal { color: var(--code-literal); }
+.code-punct { color: var(--code-punct); }
+.code-tag { color: var(--code-tag); }
+.code-attr { color: var(--code-attr); }
+.code-comment { color: var(--code-comment); }
+
+/* Treffer der Suche im Reiter (CSS Custom Highlight API, preview-pane.js): Farben wie die Suche im Terminal. Die
+   Schrift der Treffer in --term-foreground: Einige Farben der Einfärbung hätten auf dem Trefferhintergrund im dunklen
+   Farbsatz unter 4,5:1 (TokenContrastTests prüft --term-foreground darauf). */
+::highlight(preview-find) {
+  background-color: var(--search-match-background);
+  color: var(--term-foreground);
+}
+
+::highlight(preview-find-active) {
+  background-color: var(--search-active-background);
+  color: var(--search-active-foreground);
+}
+
+/* ---------- Vorschau: Änderungen ---------- */
+
+.preview__changes {
+  min-width: max-content;
+  padding: var(--space-1) 0 var(--space-2);
+}
+
+.change-block + .change-block {
+  margin-top: var(--space-2);
+}
+
+/* Kopf eines Patches: Symbol, Agent · Zeit · +n −m, „Im Editor öffnen“; bleibt beim waagerechten Rollen links. */
+.change-block__head {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: max-content;
+  padding: var(--space-half) var(--space-2);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-reading);
+  line-height: 24px;
+}
+
+.change-block__symbol,
+.change-block__label,
+.change-block__meta {
+  color: var(--wb-text-3);
+}
+
+.change-block__title {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.change-line {
+  padding: 0 var(--space-2);
+  white-space: pre;
+}
+
+.change-line--ctx {
+  color: var(--wb-text);
+}
+
+.change-line--dim {
+  color: var(--wb-text-3);
+}
+
+.change-line--add {
+  background: var(--wb-diff-add-bg);
+  color: var(--wb-diff-add);
+}
+
+.change-line--del {
+  background: var(--wb-diff-del-bg);
+  color: var(--wb-diff-del);
+}
+
+.change-line--hunk {
+  background: var(--wb-diff-hunk-bg);
+  color: var(--wb-diff-hunk);
+}
+
+@media (forced-colors: active) {
+  .preview__switch-button[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

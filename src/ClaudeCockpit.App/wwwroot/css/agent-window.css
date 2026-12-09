@@ -1,0 +1,1290 @@
+/*
+  agent-window.css
+  Zweck: Kopf oben, Hinweiszeile, darunter zwei Spalten: links (60 %) .aw-left
+         mit den Rahmen je Auftraggeber (Kopf, Kachelraster je Rahmen bzw. Gate, Familien mit eingerückten kompakten
+         Kacheln, „‹n› fertig“, Laufzeile), rechts (40 %) die Detailansicht (section.agent-detail.aw-detail; Spalte,
+         Reiter und Inhalt aus agents.css), unten die Tastenzeile. Kacheln, Team-Rahmen und Aufgabenblock gestaltet
+         agents.css; die Gates des Laufs nehmen die Klassen .gate* aus
+         workflow.css mit. Das DOM bauen agents-page.js,
+         agent-window-view.js, team-frame.js und agent-detail.js. agents.html lädt tokens, cockpit, agents, messages, files
+         und diese Datei in dieser Folge.
+  Stand: 2026-12-04
+*/
+
+html:not([data-theme]) .aw-app {
+  visibility: hidden;
+}
+
+/* Bezugsrahmen der absolut gesetzten verborgenen Texte (.visually-hidden, cockpit.css) und Beschnitt ohne eigenen
+   Bildlauf: Ohne positionierten Vorfahren standen sie an ihrer Stelle in der ungerollten Liste
+   unter dem Fenster (Lauflinien eingeklappter Läufe; container-type macht #aw-left nicht zum Bezugsrahmen), und das
+   Dokument bekam rollbaren Überhang – focus() und scrollIntoView rollten es samt Kopf aus dem Bild. Mit position: relative
+   allein ginge der Überhang an body über (overflow: hidden rollt programmatisch); clip rollt nie. Feste Überlagerungen
+   (Kurzblick, Hilfe, Dialog, Kontextmenü) beziehen sich weiter auf das Fenster. */
+.aw-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+  background: var(--wb-bg);
+}
+
+/* ---------- Kopf ---------- */
+
+/* 48 px, einzeilig, Grund Werkbank, ohne Linie darunter. files.css trifft dieselben Klassen für das Fenster der Anzeige claude.ai: jede Eigenschaft, die dort an .aw-head, .aw-head__title und .aw-app steht, setzt auch dieser Bereich (PageMarkupTests). Der Kopf
+   ist ein Container (aw-head): unter der Schwelle verbergen die Chips das Wort sichtbar. */
+.aw-head {
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  height: var(--wb-winhead-height);
+  box-sizing: border-box;
+  padding: 0 12px 0 16px;
+  border-bottom: 0;
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font-size: var(--wb-fs-label);
+  white-space: nowrap;
+  container: aw-head / inline-size;
+}
+
+.aw-head__icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--wb-text-2);
+}
+
+.aw-head__title {
+  flex: none;
+  min-width: auto;
+  overflow: visible;
+  text-overflow: clip;
+  margin: 0;
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-subtitle);
+  line-height: var(--wb-lh-subtitle);
+  font-weight: 600;
+}
+
+/* Unterzeile: Ordner · git; sie kürzt zuerst (der Ordner mit „…“, der Branch in seinem Wert). */
+.aw-head__sub {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+  line-height: var(--wb-lh-caption);
+  white-space: nowrap;
+}
+
+.aw-head__folder {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw-head__sep {
+  flex: none;
+  white-space: pre;
+}
+
+/* ⎇ Branch · n: nur Anzeige (kein Knopf), Werte in Cascadia Mono wie in der Statusleiste. */
+.aw-head__git {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-caption);
+  white-space: nowrap;
+}
+
+.aw-head__git-icon {
+  flex: none;
+  display: inline-flex;
+}
+
+.aw-head__git-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Fehler und zu altes git: das Symbol setzt agents-page.js (label.mark),
+   die Farbe kommt über data-state wie am Knopf der Statusleiste. */
+.aw-head__git-mark {
+  flex: none;
+  display: inline-flex;
+}
+
+.aw-head__git-mark:empty {
+  display: none;
+}
+
+.aw-head__git[data-state="warn"] {
+  color: var(--wb-warn);
+  font-weight: 600;
+}
+
+.aw-head__git[data-state="error"] {
+  color: var(--wb-error);
+  font-weight: 600;
+}
+
+/* Zähler-Chips: Symbol + Zahl + Wort in der Zustandsfarbe (state-* aus agents.css), Abstand 6 px aus .wb-chip. */
+.aw-head__counts {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aw-chip {
+  position: relative;
+  flex: none;
+}
+
+/* Zähler der Rahmenköpfe (drawCounts): ein Eintrag bricht nie um. */
+.aw-count {
+  white-space: nowrap;
+}
+
+/* Umschalter der Ansichten als Segment: Aufbau und „gewählt“ tragen die Grundklassen .wb-seg in cockpit.css. */
+.aw-views {
+  flex: none;
+}
+
+.aw-view.wb-seg__opt {
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  cursor: pointer;
+}
+
+/* „gewählt“ trägt die Grundklasse mit 600 (cockpit.css); font: inherit oben würde es aufheben (gleiche Spezifität, später geladen). */
+.aw-view.wb-seg__opt[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.aw-view.wb-seg__opt:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Enge: unter der Schwelle nur Symbol und Zahl; das Wort bleibt für Bildschirmleser da (nie display: none). */
+@container aw-head (max-width: 799px) {
+  .aw-chip__word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Hinweiszeile ---------- */
+
+/* Im Fluss zwischen Kopf und Spalten: hier gibt es kein Terminal, dessen Größe gleich bleiben müsste. Leer nimmt sie
+   keinen Platz ein (.banner-stack:empty, cockpit.css). */
+.aw-app > .banner-stack {
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 10px 8px;
+  border-bottom: 0;
+  background: var(--wb-bg);
+}
+
+/* Hinweise als Zeile unter dem Kopf über die ganze Breite: deckend wie die Karte, aber ohne Schatten. */
+.aw-app > .banner-stack .banner {
+  box-shadow: none;
+}
+
+.aw-app > .banner-stack .banner__more {
+  box-shadow: none;
+}
+
+/* ---------- Zwei Spalten ---------- */
+
+.aw-body {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 0;
+  min-height: 0;
+  padding: 0 10px 10px 2px;
+}
+
+.aw-left {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  box-sizing: border-box;
+  padding: 8px 0 8px 8px;
+  container-type: inline-size;
+  container-name: aw-left;
+}
+
+.aw-empty {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--wb-text-3);
+}
+
+/* Mindestens eine Kachelspalte samt Rahmen breit: ist die Spalte schmaler, rollt sie waagrecht (nie gequetscht). */
+.aw-frames,
+.aw-frames-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: calc(var(--tile-min-w, 340px) + 22px);
+}
+
+.aw-frames:empty,
+.aw-frames-inner:empty {
+  display: none;
+}
+
+.aw-detail {
+  min-width: 0;
+  min-height: 0;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-panel);
+}
+
+.aw-detail[data-empty="true"] .detail__message {
+  display: none;
+}
+
+/* ---------- Rahmen (5.2) ---------- */
+
+.aw-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-panel);
+}
+
+/* „Frühere Sitzung“: nur Kopf und Trennlinie, die inneren Rahmen in voller Breite. */
+.aw-frame--earlier {
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--wb-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.aw-frame__heading {
+  margin: 0;
+  font-size: var(--wb-fs-reading);
+  font-weight: 400;
+}
+
+/* align-content: center: sonst streckt sich die eine Zeile auf die Höhe des Knopfs (28 px), der Text stünde oben und die mittigen
+   Symbole darunter. */
+.aw-frame__toggle,
+.aw-run-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  column-gap: var(--space-1);
+  row-gap: 2px;
+  width: 100%;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 2px var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-reading);
+  text-align: left;
+  cursor: pointer;
+}
+
+.aw-frame__toggle:hover,
+.aw-run-line:hover {
+  background: var(--wb-panel-hover);
+}
+
+.aw-frame__arrow,
+.aw-run-line__arrow {
+  flex: none;
+  align-self: center;
+  color: var(--wb-text-3);
+}
+
+.aw-frame__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text);
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-label);
+  font-weight: 600;
+  line-height: var(--wb-lh-label);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Zähler rechts im Kopf (im Team-Rahmen in .team-frame__actions); Zustandsfarben kommen über state-* an den Einträgen. */
+.aw-frame__counts {
+  margin-left: auto;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-caption);
+  line-height: var(--wb-lh-caption);
+}
+
+.aw-frame__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+/* Kopf eines Laufs: Name, Lauf n, fertig/gesamt, laufendes Gate, Zustand, Laufzeit, Tokens, Tools, „◆ n wartet“. */
+.aw-run__number,
+.aw-run__counter,
+.aw-run__gate,
+.aw-run__figure {
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.aw-run__gate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw-run__state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-half);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.aw-run__duration {
+  font-size: var(--wb-fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-run__waiting {
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Fertiger Lauf als eine Zeile. */
+/* Ohne Umbruch wirkt align-content nicht: Symbol, Text und Pfeil mittig. */
+.aw-run-line {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.aw-run-line__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Kachelraster und Familien (5.3) ---------- */
+
+.aw-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(var(--tile-min-w, 340px), 1fr));
+  gap: var(--space-1);
+  align-items: start;
+}
+
+.aw-grid:empty {
+  display: none;
+}
+
+.aw-family {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tile-gap);
+  min-width: 0;
+}
+
+.aw-family > .tile:first-child {
+  box-sizing: border-box;
+  min-height: var(--tile-min-h);
+}
+
+/* Lücken im Kachelraster: Eine Familie belegt per grid-row: span k mehrere Reihen
+   (agent-window-view.js). Reihen sind mindestens eine Kachel hoch – sonst verteilte Chromium die Höhe einer Familie auf
+   eine leere zweite Reihe und die erste –, Zellen strecken sich auf ihre Reihen, und die oberste Kachel jeder
+   Zelle nimmt den Rest; kompakte Kacheln behalten ihre Höhe. Nur in der Ansicht „Kacheln“. */
+.aw-left[data-view="tiles"] .aw-grid {
+  grid-auto-rows: minmax(var(--tile-min-h), auto);
+  align-items: stretch;
+}
+
+.aw-left[data-view="tiles"] .aw-family > .tile:first-child {
+  flex-grow: 1;
+}
+
+.tile--compact {
+  min-height: 0;
+}
+
+.tile--compact[data-indent="1"] {
+  margin-left: var(--space-2);
+}
+
+.tile--compact[data-indent="2"] {
+  margin-left: calc(2 * var(--space-2));
+}
+
+.tile--compact[data-indent="3"] {
+  margin-left: calc(3 * var(--space-2));
+}
+
+/* „gestartet von ‹Kennung›“ einer Wurzel mit unbekanntem Aufrufer: eigene Zeile wie die Kennzeile. */
+.tile__origin {
+  display: block;
+  height: var(--tile-line-height);
+  overflow: hidden;
+  color: var(--wb-text-3);
+  line-height: var(--tile-line-height);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Zeilen „‹n› fertig“ und „‹n› untätig“: Gestalt und Kinder liefert .tile-more (agents.css, derselbe Baustein wie in der
+   Schublade); hier nur, was die Zeilen im Agentenfenster darüber hinaus brauchen: schrumpfen statt überlaufen (beide zeigen
+   Namen; ohne max-width würde der Knopf so breit wie der nowrap-Text), Wort einzeilig, und „untätig“ seine Farbe (die Klasse
+   .tile-more--idle trägt sie nur in der Schublade); die Namen kürzen über .tile-more__names (agents.css). */
+.aw-more {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.aw-more .tile-more__text {
+  flex: none;
+  white-space: nowrap;
+}
+
+.aw-more--idle {
+  color: var(--wb-state-idle);
+}
+
+/* ---------- Rahmen „Hintergrund“ ---------- */
+
+/* Je Sitzung ein Eintrag wie eine kleine Kachel (Farben der Kacheln, agents.css), ohne Mindesthöhe; Spalten wie das
+   Kachelraster, in der Liste eine Spalte. Kein Knopf, kein Haltepunkt (keine Detailansicht). */
+.aw-bg {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min-w, 340px), 1fr));
+  gap: var(--space-1);
+  align-items: start;
+}
+
+.aw-left[data-view="list"] .aw-bg {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.aw-bg__session {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: calc((var(--tile-chrome) - var(--tile-gap)) / 2 - 1px) 10px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-tile);
+  background: var(--wb-card);
+  color: var(--wb-text);
+  font-size: var(--wb-fs-body);
+}
+
+.aw-bg__session[data-state="waiting"] {
+  border-color: var(--wb-state-waiting);
+}
+
+.aw-bg__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  height: var(--tile-line-height);
+  line-height: var(--tile-line-height);
+  font-size: var(--wb-fs-reading);
+}
+
+.aw-bg__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw-bg__state {
+  flex: none;
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.aw-bg__meta,
+.aw-bg__attention,
+.aw-bg__hint {
+  display: block;
+  height: var(--tile-line-height);
+  overflow: hidden;
+  line-height: var(--tile-line-height);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw-bg__meta,
+.aw-bg__hint {
+  color: var(--wb-text-3);
+}
+
+.aw-bg__attention {
+  color: var(--wb-state-waiting);
+}
+
+.aw-bg__session[data-state="ready"] .aw-bg__title {
+  color: var(--wb-text-3);
+  font-weight: 400;
+}
+
+/* ---------- Gates im Laufrahmen ---------- */
+
+.gate {
+  display: flex;
+  flex-direction: column;
+}
+
+.gate + .gate {
+  margin-top: var(--space-half);
+}
+
+.gate__heading {
+  margin: 0;
+  font-size: var(--wb-fs-reading);
+  font-weight: 600;
+}
+
+.gate__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gate__toggle:hover {
+  background: var(--wb-panel-hover);
+}
+
+.gate__arrow {
+  flex: none;
+  color: var(--wb-text-3);
+}
+
+.gate__number {
+  flex: none;
+  min-width: 1em;
+  padding: 0 var(--space-half);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.gate__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gate__counter {
+  flex: none;
+  color: var(--wb-text-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate__status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Nicht begonnen: Kopf gedimmt, Zustand „noch nicht begonnen“ (Symbol pending). */
+.gate--pending,
+.gate[data-state="pending"] .gate__toggle {
+  color: var(--wb-text-3);
+}
+
+.gate__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: 0 0 var(--space-half);
+}
+
+.gate__detail {
+  margin: 0;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  color: var(--wb-text-3);
+}
+
+/* ---------- Liste (5.4): eine Zeile je Agent ---------- */
+
+.aw-left[data-view="list"] .aw-frames,
+.aw-left[data-view="list"] .aw-frames-inner {
+  min-width: 0;
+}
+
+.aw-left[data-view="list"] .aw-grid,
+.aw-left[data-view="list"] .aw-family {
+  gap: 0;
+}
+
+.aw-row {
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.aw-row--teammate {
+  box-shadow: inset 3px 0 0 var(--row-stripe, var(--teammate-neutral));
+}
+
+.aw-row__main {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 2fr) minmax(0, 1.2fr) 4.5em 10.5em 5.5em 5.5em minmax(0, 2fr);
+  grid-template-areas: "state name kind duration tokens tools marks activity";
+  align-items: baseline;
+  column-gap: var(--space-1);
+  row-gap: 2px;
+  width: 100%;
+  min-height: var(--wb-row-height);
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  line-height: var(--tile-line-height);
+  text-align: left;
+  cursor: pointer;
+}
+
+.aw-row__main:hover {
+  background: var(--wb-panel-hover);
+}
+
+/* Auswahl wie .wb-row der Zentrale: Grund --wb-selected und Strich 3 px in --wb-accent (nie die Fokusfarbe); bei Teammates
+   sitzt der Strich rechts neben dem Farbstreifen der Zeile (Identität bleibt sichtbar). */
+.aw-row[data-selected="true"] .aw-row__main {
+  background: var(--wb-selected);
+}
+
+.aw-row[data-selected="true"] .aw-row__main::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+  content: "";
+}
+
+.aw-row--teammate[data-selected="true"] .aw-row__main::before {
+  left: 5px;
+}
+
+.aw-row__state,
+.aw-row__name,
+.aw-row__kind,
+.aw-row__duration,
+.aw-row__tokens,
+.aw-row__tools,
+.aw-row__marks,
+.aw-row__activity {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw-row__state {
+  grid-area: state;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-half);
+}
+
+.aw-row__name {
+  grid-area: name;
+  font-size: var(--wb-fs-reading);
+}
+
+.aw-row__title {
+  font-weight: 600;
+}
+
+.aw-row__origin {
+  margin-left: var(--space-1);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+/* Nachkommen: nur die Namensspalte rückt ein. */
+.aw-row[data-indent="1"] .aw-row__name {
+  padding-left: var(--space-2);
+}
+
+.aw-row[data-indent="2"] .aw-row__name {
+  padding-left: calc(2 * var(--space-2));
+}
+
+.aw-row[data-indent="3"] .aw-row__name {
+  padding-left: calc(3 * var(--space-2));
+}
+
+.aw-row__kind {
+  grid-area: kind;
+  color: var(--wb-text-3);
+}
+
+.aw-row__duration {
+  grid-area: duration;
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-row__tokens {
+  grid-area: tokens;
+  color: var(--wb-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-row__tools {
+  grid-area: tools;
+  color: var(--wb-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-row__marks {
+  grid-area: marks;
+  color: var(--wb-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-row__activity {
+  grid-area: activity;
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-mono);
+}
+
+.aw-row__activity .tile__mark {
+  color: var(--wb-text-3);
+}
+
+.aw-row__attention,
+.aw-row__attention .tile__mark {
+  color: var(--wb-state-waiting);
+}
+
+.aw-row[data-state="idle"] .aw-row__title {
+  color: var(--wb-text-3);
+  font-weight: 400;
+}
+
+@container aw-left (max-width: 999px) {
+  .aw-row__main {
+    grid-template-columns: 7.5em minmax(0, 2fr) minmax(0, 1.2fr) 4.5em 5.5em minmax(0, 2fr);
+    grid-template-areas: "state name kind duration marks activity";
+  }
+
+  .aw-row__tokens,
+  .aw-row__tools {
+    display: none;
+  }
+}
+
+@container aw-left (max-width: 719px) {
+  .aw-row__main {
+    grid-template-columns: 7.5em minmax(0, 1fr) 4.5em minmax(0, 1fr);
+    grid-template-areas: "state name duration activity";
+  }
+
+  .aw-row__kind,
+  .aw-row__marks {
+    display: none;
+  }
+}
+
+@container aw-left (max-width: 519px) {
+  .aw-row__main {
+    grid-template-columns: 7.5em minmax(0, 1fr) 4.5em;
+    grid-template-areas:
+      "state name duration"
+      "state activity activity";
+  }
+}
+
+/* ---------- Nachrichten: die Zeitleiste füllt die linke Spalte ---------- */
+
+/* „Nachrichten“ und „Verlauf“: die linke Spalte ist selbst das Panel. Ohne Innenabstand (er gehörte zu den
+   Kacheln) ersetzt ihr Rand links und rechts 8 px den Abstand zum Fensterrand (2 + 8 = 10 px) und zum Detail-Panel.
+   Sie rollt nicht selbst: ohne reservierten Platz für einen Rollbalken reichen die Zeilenlinien bis zum Rand. */
+.aw-app[data-view="messages"] .aw-left,
+.aw-app[data-view="history"] .aw-left {
+  margin: 8px 8px 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  padding: 0;
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-panel);
+}
+
+.aw-app[data-view="messages"] .aw-empty,
+.aw-app[data-view="messages"] .aw-frames,
+.aw-app[data-view="messages"] .task-block--session {
+  display: none;
+}
+
+.aw-messages {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+}
+
+/* ---------- Verlauf: die Ereignisse füllen die linke Spalte ---------- */
+
+.aw-app[data-view="history"] .aw-empty,
+.aw-app[data-view="history"] .aw-frames,
+.aw-app[data-view="history"] .task-block--session {
+  display: none;
+}
+
+.aw-history {
+  box-sizing: border-box;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.history-dropped,
+.history-empty {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--wb-text-3);
+}
+
+.history-empty {
+  font-size: var(--wb-fs-reading);
+}
+
+.history-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.history-item {
+  border-bottom: 1px solid var(--wb-line);
+}
+
+/* Eine Zeile ist ein Knopf: Uhrzeit, Zeichen in der Farbe des Zustands, dann Text und Zusatz (bricht um). */
+.history-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-half);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-row:hover {
+  background: var(--wb-panel-hover);
+}
+
+/* Ohne Ziel (Agent oder Lauf nicht mehr im Schnappschuss, Warten, Claude fertig): erreichbar, aber ohne Wirkung. */
+.history-row[aria-disabled="true"] {
+  cursor: default;
+}
+
+.history-row[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.history-row:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.history-row__time {
+  flex: none;
+  min-width: 2.75em;
+  color: var(--wb-text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Mittig zur ersten Textzeile (1lh), auch wenn der Text umbricht. */
+.history-row__symbol {
+  display: inline-grid;
+  flex: none;
+  align-self: flex-start;
+  place-items: center;
+  width: 16px;
+  height: 1lh;
+}
+
+.history-row__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.history-row__detail {
+  margin-left: var(--space-half);
+  color: var(--wb-text-3);
+}
+
+/* „Ältere Einträge zeigen (‹n›)“ unter der letzten Zeile, über die ganze Breite. */
+.history-older {
+  display: flex;
+  justify-content: center;
+  width: calc(100% - 2 * var(--space-1));
+  margin: var(--space-half) var(--space-1);
+}
+
+.history-older:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Kurzblick und Hilfe ---------- */
+
+/* Rand, Grund und Schatten trägt .wb-glass; hier nur Lage, Radius und Überlauf (z-index 30: unter Kontextmenü 38 und Dialog 40). */
+.aw-overlay {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * var(--space-1));
+  overflow: auto;
+  border-radius: var(--wb-radius-panel);
+}
+
+.aw-peek {
+  top: var(--space-1);
+  left: var(--space-1);
+  width: 480px;
+  max-height: 50vh;
+  padding: 12px 16px;
+}
+
+.aw-peek__head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 var(--space-half);
+  font-size: var(--wb-fs-reading);
+}
+
+.aw-peek__state {
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+}
+
+.aw-peek__name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.aw-peek__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.aw-peek__text[data-empty="true"],
+.aw-peek__hint {
+  color: var(--wb-text-3);
+}
+
+.aw-peek__hint {
+  margin: var(--space-1) 0 0;
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.aw-help {
+  top: 50%;
+  left: 50%;
+  width: 640px;
+  max-height: calc(100vh - 2 * var(--space-3));
+  padding: 20px 24px;
+  transform: translate(-50%, -50%);
+}
+
+.aw-help__title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-dialog);
+  line-height: var(--wb-lh-dialog);
+  font-weight: 600;
+}
+
+.aw-help__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.aw-help__table th,
+.aw-help__table td {
+  padding: var(--space-half) 0;
+  border-bottom: 1px solid var(--wb-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.aw-help__table th {
+  padding-right: var(--space-2);
+  font-family: var(--wb-font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.aw-help__table td {
+  color: var(--wb-text-2);
+}
+
+.aw-help__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--wb-text-3);
+}
+
+.aw-help__foot > span:first-child {
+  margin-right: auto;
+}
+
+.aw-help__guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Fuß mit Tasten-Chips (5.1; 32 px, schneidet bei Enge rechts ab, die Hilfe (?) trägt alles) ---------- */
+
+.aw-keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 16px;
+  overflow: hidden;
+  background: var(--wb-bg);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.aw-keys__item {
+  flex: none;
+}
+
+/* Auf der Werkbank (--wb-bg) wäre der Rand der Grundklasse (--wb-line) hell unsichtbar. */
+.aw-keys .wb-kbd {
+  margin-right: 0;
+  border-color: var(--wb-control-line);
+}
+
+/* ---------- Fokus (nur sichtbar mit der Tastatur) ---------- */
+
+.aw-frame__toggle:focus-visible,
+.aw-run-line:focus-visible,
+.gate__toggle:focus-visible,
+.aw-row__main:focus-visible,
+.aw-overlay:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* Zeile der Liste: der Umriss liegt innen (die Zeile füllt die Breite des Panels). */
+.aw-row__main:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- „läuft“: das Symbol dreht ----------
+   Nur Zustandssymbol im Kopf eines laufenden Laufs, in der Listenzeile und im Kopf eines Hintergrund-Eintrags; nur im aktiven
+   Fenster. Kopf-Chips, Rahmenzähler, Gate-Zustand, Laufzeile, Verlauf und Kurzblick drehen nie. */
+
+:root[data-window="active"] .aw-frame[data-state="running"] .aw-run__state .wb-icon--spin,
+:root[data-window="active"] .aw-row[data-state="running"] .aw-row__state .wb-icon--spin,
+:root[data-window="active"] .aw-bg__session[data-state="running"] .aw-bg__head .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+/* Gleiche Selektoren wie oben, damit die Regel ohne !important gewinnt; die Datei hat kein @keyframes, daher ausdrücklich. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-window="active"] .aw-frame[data-state="running"] .aw-run__state .wb-icon--spin,
+  :root[data-window="active"] .aw-row[data-state="running"] .aw-row__state .wb-icon--spin,
+  :root[data-window="active"] .aw-bg__session[data-state="running"] .aw-bg__head .wb-icon--spin {
+    animation: none;
+  }
+}
+
+/* ---------- Symbole statt Zeichen ---------- */
+
+/* Pfeile (Chevrons, 12 px) und Symbol der Art im Rahmenkopf (16 px, --wb-text-2). */
+.aw-frame__arrow,
+.aw-run-line__arrow,
+.gate__arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+/* Symbole in Zeilen mit Grundlinie mittig zur Zeile: mit der eigenen Grundlinie (Symbolschrift) säßen sie 2–3 px zu hoch, und
+   eine Zustandszelle gäbe ihre statt der Grundlinie des Worts weiter. */
+.aw-frame__symbol {
+  display: inline-grid;
+  flex: none;
+  align-self: center;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--wb-text-2);
+}
+
+/* Zustandsplätze: klein (12 px) im Laufkopf, in der Laufzeile und im Gate; 16 px in Liste, Hintergrund, Verlauf und Kurzblick. */
+.aw-run__state .state-symbol,
+.aw-run-line .state-symbol,
+.gate__symbol,
+.aw-run__waiting > span:first-child {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+.aw-row__state .state-symbol,
+.aw-bg__head .state-symbol,
+.aw-peek__head .state-symbol {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.aw-run__state .state-symbol,
+.aw-run-line .state-symbol,
+.aw-row__state .state-symbol {
+  align-self: center;
+}
+
+.aw-peek__head,
+.aw-bg__head {
+  align-items: center;
+}
+
+/* Marken der Listenzeile: Symbol 12 px + Zahl, das Wort ist versteckt (title der Zelle trägt es). */
+.aw-row__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.aw-row__mark-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+/* ---------- Kontrastmodus ---------- */
+
+/* Panels, Hintergrund-Einträge und die Zeitleisten-Panels: Canvas mit 1 px CanvasText, kein Schatten; die gewählte Zeile trägt einen
+   Umriss 2 px Highlight, ihr Strich Highlight (ein Grund --wb-selected wird im Kontrastmodus nicht gezeichnet). */
+@media (forced-colors: active) {
+  .aw-frame:not(.aw-frame--earlier),
+  .aw-detail,
+  .aw-bg__session,
+  .aw-app[data-view="messages"] .aw-left,
+  .aw-app[data-view="history"] .aw-left {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .aw-row[data-selected="true"] .aw-row__main {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .aw-row[data-selected="true"] .aw-row__main::before {
+    background: Highlight;
+  }
+}

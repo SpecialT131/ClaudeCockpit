@@ -1,0 +1,11 @@
+<!--
+  PreviewWindow.xaml – Vorschaufenster: Behälter für ein WebView2 mit der Seite preview.html (ein abgedockter Vorschau-Reiter)
+  Stand: 2026-12-05
+-->
+<app:SideWindow x:Class="ClaudeCockpit.App.PreviewWindow"
+        xmlns:app="clr-namespace:ClaudeCockpit.App"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Claude Cockpit" Width="1000" Height="800" MinWidth="480" MinHeight="320">
+    <Grid x:Name="WebViewContainer" />
+</app:SideWindow>

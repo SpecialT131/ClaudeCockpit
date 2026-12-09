@@ -1,0 +1,5 @@
+{"type":"launched"}
+{"type":"started","key":"v2:2dac7f3e","agentId":"ad30737481664d7ed","label":"warten","phase":"Eins"}
+{"type":"started","key":"v2:91b04c2d","agentId":"a5c1e0b7d2f94a316","label":"prüfen","phase":"Zwei"}
+{"type":"result","key":"v2:2dac7f3e","agentId":"ad30737481664d7ed","result":"ZWEI"}
+{"type":"result","key":"v2:91b04c2d","agentId":"a5c1e0b7d2f94a316","result":{"befunde":[{"datei":"a.cs","zeile":3}],"ok":true}}

@@ -1,0 +1,20 @@
+<!--
+  ClaudeCockpit.Starter – cockpit.exe, der Starter im Ordner bin\ des Programmordners
+  Zweck: Nur dieser Ordner kommt in den PATH; cockpit.exe startet ..\ClaudeCockpit.exe mit dem unveränderten Rest der
+         eigenen Befehlszeile (ohne Shell, ohne eigene .NET-Laufzeit). NativeAOT greift erst beim Publish.
+  Stand: 2026-11-09
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>cockpit</AssemblyName>
+    <RootNamespace>ClaudeCockpit.Starter</RootNamespace>
+    <ApplicationIcon>..\ClaudeCockpit.App\Assets\cockpit.ico</ApplicationIcon>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+</Project>

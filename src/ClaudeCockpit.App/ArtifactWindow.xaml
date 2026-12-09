@@ -1,0 +1,19 @@
+<!--
+  ArtifactWindow.xaml – Fenster der abgedockten Anzeige claude.ai: oben die Kopfzeile (Cockpit-Seite artifact-window.html,
+                        40 DIP), darunter in einer eigenen Zeile die Anzeige
+  Stand: 2026-11-12
+-->
+<app:SideWindow x:Class="ClaudeCockpit.App.ArtifactWindow"
+        xmlns:app="clr-namespace:ClaudeCockpit.App"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="claude.ai – Claude Cockpit" Width="1000" Height="800" MinWidth="480" MinHeight="320">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="HeadContainer" Grid.Row="0" />
+        <Grid x:Name="ViewContainer" Grid.Row="1" />
+    </Grid>
+</app:SideWindow>

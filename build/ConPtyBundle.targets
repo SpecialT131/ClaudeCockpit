@@ -1,0 +1,25 @@
+<!--
+  ConPtyBundle.targets – Kopierregel für die gebündelte ConPTY (NuGet Microsoft.Windows.Console.ConPTY)
+  Zweck: Die Paket-Targets kopieren OpenConsole.exe in einem C#-Projekt nicht (sie leiten die Plattform aus
+         $(PlatformTarget) ab, das beim Import der Paket-Props noch leer ist). Dann fiele conpty.dll still
+         auf das conhost.exe des Systems zurück. Diese Regel legt conpty.dll (RID win-x64) neben die
+         Programmdatei und OpenConsole.exe nach x64\ und arm64\ (Build und Publish).
+  Stand: 2026-11-16
+-->
+<Project>
+
+  <PropertyGroup>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.Console.ConPTY" Version="1.25.260930003" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PkgMicrosoft_Windows_Console_ConPTY)\build\native\runtimes\x64\OpenConsole.exe" Link="x64\OpenConsole.exe"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(PkgMicrosoft_Windows_Console_ConPTY)\build\native\runtimes\arm64\OpenConsole.exe" Link="arm64\OpenConsole.exe"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

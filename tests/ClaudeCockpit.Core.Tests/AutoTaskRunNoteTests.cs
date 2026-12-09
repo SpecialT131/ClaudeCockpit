@@ -1,0 +1,366 @@
+// AutoTaskRunNoteTests.cs – Hinweise eines Laufs als Code
+// Zweck: notes wird geschrieben und gelesen, ein altes oder kaputtes notes lässt den Lauf in der Liste und zeigt detail wie
+//        gespeichert; die Texte je Code stimmen auf Deutsch zeichengleich mit dem bisherigen
+//        detail überein; AllowRulesWithReason liefert die Gründe als Code; die Zentrale bildet Läufe mit notes neu.
+// Stand: 2026-12-05
+using System.Text;
+using System.Text.Json;
+using ClaudeCockpit.Core.AutoTasks;
+using ClaudeCockpit.Core.Bridge;
+using ClaudeCockpit.Core.Central;
+using ClaudeCockpit.Core.Texts;
+
+namespace ClaudeCockpit.Core.Tests;
+
+public sealed class AutoTaskRunNoteTests : IDisposable
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 4, 9, 0, 0, TimeSpan.FromHours(1));
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+    private readonly TempDir _dir = new();
+
+    public void Dispose() => _dir.Dispose();
+
+    private static AutoTaskRunRecord Record(string? detail, IReadOnlyList<AutoTaskRunNote>? notes) =>
+        new("0000000a", "20261204-090000", Scheduled: null, CatchUp: false, Manual: true, Start, Start.AddMinutes(1),
+            AutoTaskRunState.Error, ExitCode: null, Pid: null, ProcessCreatedUtcTicks: null, detail, notes);
+
+    private string Folder(string name)
+    {
+        var folder = Path.Combine(_dir.Root, name);
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private static string Raw(string notesJson) =>
+        "{\"taskId\":\"0000000a\",\"runId\":\"20261204-090000\",\"scheduled\":null,\"catchUp\":false,\"manual\":true,"
+        + "\"started\":null,\"ended\":null,\"state\":\"error\",\"exitCode\":null,\"pid\":null,\"processCreatedUtcTicks\":null,"
+        + "\"detail\":\"3 ältere Termine verpasst\"" + (notesJson.Length == 0 ? "" : ",\"notes\":" + notesJson) + "}";
+
+    private AutoTaskRunRecord? ReadRaw(string json)
+    {
+        var folder = Folder("raw" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(Path.Combine(folder, AutoTaskRunFolders.RunFile), json, new UTF8Encoding(false));
+        return AutoTaskRunRecord.Read(folder);
+    }
+
+    [Fact]
+    public void Write_Read_notes_rund()
+    {
+        var notes = new[] { AutoTaskRunNote.Missed(3)!, AutoTaskRunNote.StartFailed(2, @"C:\x\claude.exe") };
+        var folder = Folder("rund");
+        Record("detail", notes).Write(folder);
+
+        var read = AutoTaskRunRecord.Read(folder)!;
+        Assert.Equal("detail", read.Detail);
+        Assert.Equal(2, read.Notes!.Count);
+        Assert.Equal("missed", read.Notes[0].Code);
+        Assert.Equal("3", read.Notes[0].Values!["count"]);
+        Assert.Equal("startFailed", read.Notes[1].Code);
+        Assert.Equal("2", read.Notes[1].Values!["win32Error"]);
+        Assert.Equal(@"C:\x\claude.exe", read.Notes[1].Values!["executable"]);
+
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, AutoTaskRunFolders.RunFile)));
+        var first = doc.RootElement.GetProperty("notes")[0];
+        Assert.Equal("missed", first.GetProperty("code").GetString());
+        Assert.Equal("3", first.GetProperty("values").GetProperty("count").GetString());
+    }
+
+    [Fact]
+    public void Write_ohne_notes_schreibt_null()
+    {
+        var folder = Folder("ohne");
+        Record("x", null).Write(folder);
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, AutoTaskRunFolders.RunFile)));
+        Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("notes").ValueKind);
+        Assert.Null(AutoTaskRunRecord.Read(folder)!.Notes);
+    }
+
+    [Fact]
+    public void Read_alte_Datei_ohne_notes_gibt_Notes_null()
+    {
+        var read = ReadRaw(Raw(""))!;
+        Assert.Null(read.Notes);
+        Assert.Equal("3 ältere Termine verpasst", read.Detail);
+    }
+
+    [Fact]
+    public void Read_mit_fremden_Schluesseln_und_unbekanntem_Code_behaelt_alles()
+    {
+        var read = ReadRaw(Raw("[{\"code\":\"zukunft\",\"values\":{\"a\":\"b\"},\"extra\":1}]"))!;
+        Assert.Equal("zukunft", Assert.Single(read.Notes!).Code);
+        Assert.Equal("3 ältere Termine verpasst", read.Detail);
+    }
+
+    public static TheoryData<string> BrokenNotes
+    {
+        get
+        {
+            var many = "[" + string.Join(",", Enumerable.Repeat("{\"code\":\"needsReview\"}", 1000)) + "]";
+            return new TheoryData<string>
+            {
+                "5", "{}", "\"x\"", "[{}]", "[{\"code\":1}]", "[5]", "[{\"code\":\"missed\",\"values\":{\"count\":3}}]",
+                "[{\"code\":\"missed\",\"values\":[]}]", many,
+            };
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(BrokenNotes))]
+    public void Read_mit_kaputten_notes_behaelt_den_Lauf(string notes)
+    {
+        var read = ReadRaw(Raw(notes));
+        Assert.NotNull(read);
+        Assert.Null(read.Notes);
+        Assert.Equal("3 ältere Termine verpasst", read.Detail);
+    }
+
+    [Fact]
+    public void Display_ohne_notes_zeigt_detail()
+    {
+        Assert.Equal("alt", AutoTaskRunNotes.Display(null, "alt", NoteSurface.Window));
+        Assert.Equal("alt", AutoTaskRunNotes.Display([], "alt", NoteSurface.Window));
+        Assert.Null(AutoTaskRunNotes.Display(null, null, NoteSurface.Window));
+    }
+
+    [Fact]
+    public void Display_mit_unbekanntem_Code_zeigt_detail()
+    {
+        AutoTaskRunNote[] unknown = [AutoTaskRunNote.Missed(3)!, new("zukunft", null)];
+        Assert.Equal("gespeichert", AutoTaskRunNotes.Display(unknown, "gespeichert", NoteSurface.Window));
+        AutoTaskRunNote[] missingValue = [new(AutoTaskRunNoteCodes.Missed, new Dictionary<string, string>())];
+        Assert.Equal("gespeichert", AutoTaskRunNotes.Display(missingValue, "gespeichert", NoteSurface.Window));
+        AutoTaskRunNote[] badNumber = [new(AutoTaskRunNoteCodes.Missed, new Dictionary<string, string> { ["count"] = "viele" })];
+        Assert.Equal("gespeichert", AutoTaskRunNotes.Display(badNumber, "gespeichert", NoteSurface.Window));
+        AutoTaskRunNote[] noError = [new(AutoTaskRunNoteCodes.RulesRejected, null)];
+        Assert.Equal("gespeichert", AutoTaskRunNotes.Display(noError, "gespeichert", NoteSurface.Window));
+    }
+
+    [Fact]
+    public void Display_Deutsch_gleich_dem_heutigen_detail()
+    {
+        string? D(AutoTaskRunNote note) => AutoTaskRunNotes.Display([note], null, NoteSurface.Window);
+        Assert.Equal("1 älterer Termin verpasst", D(AutoTaskRunNote.Missed(1)!));
+        Assert.Equal("3 ältere Termine verpasst", D(AutoTaskRunNote.Missed(3)!));
+        Assert.Equal("1.234 ältere Termine verpasst", D(AutoTaskRunNote.Missed(1234)!));
+        Assert.Equal("mindestens 10.000 ältere Termine verpasst", D(AutoTaskRunNote.Missed(AutoTaskPlanner.MissedMax)!));
+        Assert.Equal(AutoTaskRunPolicy.MissedNote(7), D(AutoTaskRunNote.Missed(7)!));
+        Assert.Equal("Claude ließ sich nicht starten: Programmdatei nicht gefunden (C:\\x\\claude.exe)", D(AutoTaskRunNote.StartFailed(2, @"C:\x\claude.exe")));
+        Assert.Equal("Claude ließ sich nicht starten: Programmdatei nicht gefunden", D(AutoTaskRunNote.StartFailed(3, null)));
+        Assert.Equal("Claude ließ sich nicht starten (Windows-Fehler 5)", D(AutoTaskRunNote.StartFailed(5, "x")));
+        Assert.Equal("Claude ließ sich nicht starten", D(AutoTaskRunNote.StartFailed(null, null)));
+        Assert.Equal(HostTexts.TaskNeedsReview, D(AutoTaskRunNote.NeedsReview()));
+        Assert.Equal(HostTexts.TaskAllowStale, D(AutoTaskRunNote.AllowStale()));
+        Assert.Equal("Regeln ungültig: Bash(x", D(AutoTaskRunNote.RulesRejected("Bash(x")));
+        Assert.Equal(AutoTaskRunPolicy.RulesNotSavedDetail, D(AutoTaskRunNote.RulesNotSaved()));
+        Assert.Equal("Regeln nicht gespeichert: Aufgaben-Datei belegt oder unlesbar", D(AutoTaskRunNote.RulesNotSaved()));
+        Assert.Equal("nach dem Ergebnis gestoppt", D(AutoTaskRunNote.ForcedStopped()));
+        Assert.Equal("nach dem Ergebnis wegen Zeitlimit beendet", D(AutoTaskRunNote.ForcedTimeLimit()));
+        Assert.Equal("Ordner fehlt: C:\\x", D(AutoTaskRunNote.LaunchRejected("Ordner fehlt: C:\\x")));
+    }
+
+    [Fact]
+    public void Display_verbindet_mehrere_Hinweise_wie_JoinDetail()
+    {
+        AutoTaskRunNote[] notes = [AutoTaskRunNote.Missed(3)!, AutoTaskRunNote.StartFailed(5, null)];
+        Assert.Equal(AutoTaskRunPolicy.JoinDetail("3 ältere Termine verpasst", "Claude ließ sich nicht starten (Windows-Fehler 5)"),
+                     AutoTaskRunNotes.Display(notes, null, NoteSurface.Window));
+    }
+
+    [Fact]
+    public void Display_englisch_je_Code()
+    {
+        using var _ = UiText.Use(UiLanguage.En, new System.Globalization.CultureInfo("en-US"));
+        AutoTaskRunNote[] all =
+        [
+            AutoTaskRunNote.Missed(1)!, AutoTaskRunNote.Missed(3)!, AutoTaskRunNote.Missed(AutoTaskPlanner.MissedMax)!,
+            AutoTaskRunNote.NeedsReview(), AutoTaskRunNote.AllowStale(), AutoTaskRunNote.RulesNotSaved(),
+            AutoTaskRunNote.StartFailed(2, @"C:\x\claude.exe"), AutoTaskRunNote.StartFailed(5, null), AutoTaskRunNote.StartFailed(null, null),
+            AutoTaskRunNote.ForcedStopped(), AutoTaskRunNote.ForcedTimeLimit(),
+        ];
+        foreach (var note in all)
+        {
+            foreach (var surface in new[] { NoteSurface.Window, NoteSurface.Central })
+            {
+                var text = AutoTaskRunNotes.Text(note, surface);
+                Assert.False(string.IsNullOrWhiteSpace(text));
+                Assert.DoesNotContain(text, c => "äöüß„“".Contains(c));
+            }
+        }
+        Assert.Contains("C:\\x\\claude.exe", AutoTaskRunNotes.Text(AutoTaskRunNote.StartFailed(2, @"C:\x\claude.exe"), NoteSurface.Window));
+        Assert.Contains("5", AutoTaskRunNotes.Text(AutoTaskRunNote.StartFailed(5, null), NoteSurface.Window));
+        Assert.Contains("10,000", AutoTaskRunNotes.Text(AutoTaskRunNote.Missed(AutoTaskPlanner.MissedMax)!, NoteSurface.Window));
+        Assert.Contains("1 ", AutoTaskRunNotes.Text(AutoTaskRunNote.Missed(1)!, NoteSurface.Window));
+        Assert.Contains("Bash(x", AutoTaskRunNotes.Text(AutoTaskRunNote.RulesRejected("Bash(x"), NoteSurface.Window));
+        Assert.Equal("Ordner fehlt", AutoTaskRunNotes.Text(AutoTaskRunNote.LaunchRejected("Ordner fehlt"), NoteSurface.Window));
+    }
+
+    [Fact]
+    public void Missed_ohne_Termine_gibt_null()
+    {
+        Assert.Null(AutoTaskRunNote.Missed(0));
+        Assert.Null(AutoTaskRunNote.Missed(-2));
+    }
+
+    [Fact]
+    public void Join_haengt_an_und_uebergeht_null()
+    {
+        Assert.Null(AutoTaskRunNotes.Join(null, null));
+        var one = AutoTaskRunNotes.Join(null, AutoTaskRunNote.ForcedStopped())!;
+        Assert.Single(one);
+        var two = AutoTaskRunNotes.Join(one, AutoTaskRunNote.NeedsReview())!;
+        Assert.Equal(["forcedStopped", "needsReview"], two.Select(n => n.Code));
+        Assert.Same(one, AutoTaskRunNotes.Join(one, null));
+    }
+
+    [Fact]
+    public void WithNote_alter_Lauf_ohne_notes_behaelt_das_ganze_detail()
+    {
+        var adopted = Record("3 ältere Termine verpasst", null);
+        var ended = AutoTaskRunPolicy.WithNote(adopted, AutoTaskRunNote.ForcedStopped());
+        Assert.Equal("3 ältere Termine verpasst · nach dem Ergebnis gestoppt", ended.Detail);
+        Assert.Null(ended.Notes);
+        Assert.Equal(ended.Detail, AutoTaskRunNotes.Display(ended.Notes, ended.Detail, NoteSurface.Window));
+        Assert.Equal(ended.Detail, AutoTaskView.Detail(ended, null, Zone).Detail);
+    }
+
+    [Fact]
+    public void WithNote_neuer_Lauf_haengt_den_Code_an()
+    {
+        var fresh = AutoTaskRunPolicy.WithNote(Record(null, null), AutoTaskRunNote.ForcedTimeLimit());
+        Assert.Equal("nach dem Ergebnis wegen Zeitlimit beendet", fresh.Detail);
+        Assert.Equal(["forcedTimeLimit"], fresh.Notes!.Select(n => n.Code));
+
+        var missed = AutoTaskRunPolicy.WithNote(Record("3 ältere Termine verpasst", [AutoTaskRunNote.Missed(3)!]), AutoTaskRunNote.ForcedStopped());
+        Assert.Equal("3 ältere Termine verpasst · nach dem Ergebnis gestoppt", missed.Detail);
+        Assert.Equal(["missed", "forcedStopped"], missed.Notes!.Select(n => n.Code));
+        Assert.Equal(missed.Detail, AutoTaskRunNotes.Display(missed.Notes, missed.Detail, NoteSurface.Window));
+    }
+
+    // ── Freigabe: Gründe als Code ──
+
+    private static AutoTask Task() => AutoTaskStoreTests.Sample();
+
+    private static AutoTask FullTask() => Task() with { AllowedTools = [.. Enumerable.Range(0, AutoTask.MaxRules).Select(i => $"Bash(git log {i} *)")] };
+
+    [Fact]
+    public void AllowRulesWithReason_Codes()
+    {
+        var review = Task() with { Active = false, NeedsReview = true, ClaudeChangedAt = Start };
+        AutoTaskRunPolicy.AllowRulesWithReason(review, ["Read"], Start, out var rejection);
+        Assert.Equal(AutoTaskRunNoteCodes.NeedsReview, rejection!.Code);
+
+        var stale = Task() with { ClaudeChangedAt = Start.AddMinutes(5) };
+        AutoTaskRunPolicy.AllowRulesWithReason(stale, ["Read"], Start, out rejection);
+        Assert.Equal(AutoTaskRunNoteCodes.AllowStale, rejection!.Code);
+        AutoTaskRunPolicy.AllowRulesWithReason(stale, ["Read"], null, out rejection);
+        Assert.Equal(AutoTaskRunNoteCodes.AllowStale, rejection!.Code);
+
+        var bad = AutoTaskRunPolicy.AllowRulesWithReason(FullTask(), ["WebSearch"], null, out rejection);
+        Assert.Equal(AutoTaskRunNoteCodes.RulesRejected, rejection!.Code);
+        Assert.False(string.IsNullOrEmpty(rejection.Values!["error"]));
+        Assert.Equal("Höchstens 100 Regeln.", rejection.Values["error"]);
+        Assert.Equal(AutoTask.MaxRules, bad.AllowedTools.Count);
+
+        var good = AutoTaskRunPolicy.AllowRulesWithReason(Task(), ["Read"], null, out rejection);
+        Assert.Null(rejection);
+        Assert.Contains("Read", good.AllowedTools);
+    }
+
+    [Fact]
+    public void AllowRules_Huelle_gleich_dem_bisherigen_Verhalten()
+    {
+        var review = Task() with { Active = false, NeedsReview = true, ClaudeChangedAt = Start };
+        AutoTaskRunPolicy.AllowRules(review, ["Read"], Start, out var error);
+        Assert.Equal(HostTexts.TaskNeedsReview, error);
+        var stale = Task() with { ClaudeChangedAt = Start.AddMinutes(5) };
+        AutoTaskRunPolicy.AllowRules(stale, ["Read"], Start, out error);
+        Assert.Equal(HostTexts.TaskAllowStale, error);
+        AutoTaskRunPolicy.AllowRules(FullTask(), ["WebSearch"], null, out error);
+        Assert.NotNull(error);
+        Assert.DoesNotContain("Regeln ungültig", error);   // roher Fehler, nicht der Satz
+        AutoTaskRunPolicy.AllowRulesWithReason(FullTask(), ["WebSearch"], null, out var rejection);
+        Assert.Equal(rejection!.Values!["error"], error);
+    }
+
+    [Fact]
+    public void Started_und_NotStarted_tragen_notes_neben_detail()
+    {
+        var planned = new PlannedRun("0000000a", Start, CatchUp: true, Manual: false);
+        var started = AutoTaskRunPolicy.Started(planned, "20261204-090000", Start, 7, 1, "3 ältere Termine verpasst",
+                                                notes: [AutoTaskRunNote.Missed(3)!]);
+        Assert.Equal("3 ältere Termine verpasst", started.Detail);
+        Assert.Equal("missed", Assert.Single(started.Notes!).Code);
+
+        var failed = AutoTaskRunPolicy.NotStarted(planned, "20261204-090000", Start, "3 ältere Termine verpasst",
+            notes: [AutoTaskRunNote.Missed(3)!], AutoTaskRunNote.StartFailed(5, null));
+        Assert.Equal("3 ältere Termine verpasst · Claude ließ sich nicht starten (Windows-Fehler 5)", failed.Detail);
+        Assert.Equal(["missed", "startFailed"], failed.Notes!.Select(n => n.Code));
+        Assert.Equal(AutoTaskRunState.Error, failed.State);
+    }
+
+    // ── Anzeige: Fenster, Zentrale, MCP-Leser ──
+
+    [Fact]
+    public void Ansicht_zeigt_Hinweise_in_Prozesssprache_und_Detail_ohne_notes()
+    {
+        var withNotes = Record("alt", [AutoTaskRunNote.NeedsReview()]);
+        var without = Record("alt", null);
+        Assert.Equal(HostTexts.TaskNeedsReview, AutoTaskView.Detail(withNotes, null, Zone).Detail);
+        Assert.Equal("alt", AutoTaskView.Detail(without, null, Zone).Detail);
+        using var _ = UiText.Use(UiLanguage.En, new System.Globalization.CultureInfo("en-US"));
+        var english = AutoTaskView.Detail(withNotes, null, Zone).Detail;
+        Assert.NotEqual(HostTexts.TaskNeedsReview, english);
+        Assert.Equal("alt", AutoTaskView.Detail(without, null, Zone).Detail);
+    }
+
+    private static AutoTaskStateView StateWith(AutoTaskRunView run) =>
+        new("self", null, [new AutoTaskTaskView("0000000a", "n", "p", "f", new AutoTaskScheduleView("daily", 1, null, null, null, null, null, null, null),
+            null, null, "default", [], null, 30, false, true, "d", [], null, 0, null, [run])], []);
+
+    private static AutoTaskRunView RunView(string? detail, IReadOnlyList<AutoTaskRunNote>? notes) =>
+        new("20261204-090000", null, null, null, "error", null, null, null, false, true, true, null, detail, notes);
+
+    [Fact]
+    public void CentralTasks_Wording_Lauf_mit_notes_neu_gebildet()
+    {
+        var state = StateWith(RunView(HostTexts.TaskNeedsReview, [AutoTaskRunNote.NeedsReview()]));
+        Assert.Equal(HostTexts.CentralTaskNeedsReview, CentralTasks.Wording(state).Tasks[0].Runs[0].Detail);
+
+        using var _ = UiText.Use(UiLanguage.En, new System.Globalization.CultureInfo("en-US"));
+        var english = CentralTasks.Wording(StateWith(RunView(HostTexts.TaskNeedsReview, [AutoTaskRunNote.NeedsReview()]))).Tasks[0].Runs[0].Detail!;
+        Assert.NotEqual(HostTexts.CentralTaskNeedsReview, english);
+        Assert.DoesNotContain(english, c => "äöüß„“".Contains(c));
+        Assert.Equal(AutoTaskRunNotes.Text(AutoTaskRunNote.NeedsReview(), NoteSurface.Central), english);
+    }
+
+    [Fact]
+    public void CentralTasks_Wording_alter_Lauf_wie_bisher()
+    {
+        var state = StateWith(RunView(HostTexts.TaskNeedsReview, null));
+        Assert.Equal(HostTexts.CentralTaskNeedsReview, CentralTasks.Wording(state).Tasks[0].Runs[0].Detail);
+        var unrelated = StateWith(RunView("etwas anderes", null));
+        Assert.Same(unrelated, CentralTasks.Wording(unrelated));
+    }
+
+    [Fact]
+    public void Notes_gehen_nicht_an_die_Seite()
+    {
+        var state = StateWith(RunView("x", [AutoTaskRunNote.NeedsReview()]));
+        Assert.DoesNotContain("notes", HostMessages.TasksState(state), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void McpTaskReader_Detail_in_Prozesssprache()
+    {
+        var paths = AutoTaskPaths.ForTesting(_dir.Root);
+        var folder = AutoTaskRunFolders.NewRunFolder(paths.RunsRoot, "0000000a", Start);
+        (Record("alt", [AutoTaskRunNote.RulesNotSaved()]) with { RunId = Path.GetFileName(folder) }).Write(folder);
+        var runId = Path.GetFileName(folder);
+        var german = AutoTaskStateReader.Detail(paths, "0000000a", runId, Zone)!;
+        Assert.Equal(AutoTaskRunPolicy.RulesNotSavedDetail, german.Detail);
+        using var _ = UiText.Use(UiLanguage.En, new System.Globalization.CultureInfo("en-US"));
+        var english = AutoTaskStateReader.Detail(paths, "0000000a", runId, Zone)!;
+        Assert.NotEqual(german.Detail, english.Detail);
+        Assert.DoesNotContain(english.Detail!, c => "äöüß„“".Contains(c));
+    }
+}

@@ -1,0 +1,10 @@
+# .gitattributes – Zeilenenden: Quelltext LF im Repo, Windows-Skripte CRLF
+# Stand: 2026-10-20
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.sln text eol=crlf
+*.png binary
+*.ico binary
+# Test-Fixtures mit rohen Bytes (z. B. Steuersequenzen mit CR LF): nie umwandeln
+*.bin binary

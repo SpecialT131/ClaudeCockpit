@@ -1,0 +1,11 @@
+<!--
+  ArchiveWindow.xaml – Archivfenster: Behälter für ein WebView2 mit der Seite archive.html
+  Stand: 2026-12-07
+-->
+<app:SideWindow x:Class="ClaudeCockpit.App.ArchiveWindow"
+        xmlns:app="clr-namespace:ClaudeCockpit.App"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Claude Cockpit" Width="1200" Height="800" MinWidth="720" MinHeight="480">
+    <Grid x:Name="WebViewContainer" />
+</app:SideWindow>

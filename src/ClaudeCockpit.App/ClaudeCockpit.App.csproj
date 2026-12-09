@@ -1,0 +1,99 @@
+﻿<!--
+  ClaudeCockpit.App – WPF-Host mit WebView2 (ClaudeCockpit.exe)
+  Zweck: Fenster, WebView2 mit der Oberfläche aus wwwroot (https://cockpit.example/), Bridge, Start von Claude in der
+         ConPTY über die Sitzungssteuerung aus Core.
+  Stand: 2026-11-18
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ClaudeCockpit</AssemblyName>
+    <RootNamespace>ClaudeCockpit.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\cockpit.ico</ApplicationIcon>
+    <IsPackable>false</IsPackable>
+    <!-- LibraryImport (Quellgenerator) und der Funktionszeiger für EnumDisplayMonitors (Platform\) brauchen unsafe-Code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- GlobalPropertiesToRemove="_IsPublishing" an Core und Pty: Der MCP-Server
+         unten verweist selbst auf Core und wird ohne _IsPublishing gebaut. Behielten App→Core oder App→Pty→Core die
+         Eigenschaft, baute der Publish der App Core zweimal mit verschiedenen globalen Eigenschaften in denselben
+         Ausgabeordner (gemessen: zwei Zeilen „ClaudeCockpit.Core ->“; Gefahr von Kopierfehlern). Für die beiden
+         Bibliotheken ändert _IsPublishing nichts (keine RID, kein PublishAot). -->
+    <ProjectReference Include="..\ClaudeCockpit.Core\ClaudeCockpit.Core.csproj" GlobalPropertiesToRemove="_IsPublishing" />
+    <ProjectReference Include="..\ClaudeCockpit.Pty\ClaudeCockpit.Pty.csproj" GlobalPropertiesToRemove="_IsPublishing" />
+    <!-- Weiterleiter der Statuszeile: nur Build-Reihenfolge und Pfad seiner Ausgabe
+         (OutputItemType); seine Assembly wird nicht referenziert (StatusLineForwarding stünde sonst doppelt neben Core).
+         GlobalPropertiesToRemove: Beim Publish der App (RID win-x64, eigenständig) baute er sonst mit voller Laufzeit
+         unter win-x64\ und ohne exe; er bleibt ein gewöhnlicher Build, die NativeAOT-exe kommt aus seinem eigenen Publish. -->
+    <ProjectReference Include="..\ClaudeCockpit.StatusLine\ClaudeCockpit.StatusLine.csproj" ReferenceOutputAssembly="false"
+                      Private="false" OutputItemType="StatusLineForwarderOutput"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;_IsPublishing" />
+    <!-- MCP-Server „cockpit-aufgaben“: wie der Weiterleiter nur Build-Reihenfolge und Pfad seiner
+         Ausgabe; seine Assembly wird nicht referenziert. Er verweist selbst auf Core und hat die feste RID win-x64 (im
+         Build framework-abhängig); GlobalPropertiesToRemove wie oben, damit der Publish der App ihn nicht eigenständig
+         baut – die NativeAOT-exe kommt aus seinem eigenen Publish (scripts\build.ps1 -Setup). -->
+    <ProjectReference Include="..\ClaudeCockpit.Mcp\ClaudeCockpit.Mcp.csproj" ReferenceOutputAssembly="false"
+                      Private="false" OutputItemType="McpServerOutput"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;_IsPublishing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Oberfläche: wwwroot als Inhalt (sonst wären die Dateien None-Einträge der Standardmuster). -->
+    <None Remove="wwwroot\**" />
+    <!-- Programmsymbol: die .ico auch als Resource (Fenstersymbol per Pack-URI), das PNG als Inhalt neben der exe. -->
+    <Resource Include="Assets\cockpit.ico" />
+    <Content Include="Assets\cockpit-256.png" Link="cockpit-256.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- xterm.js 6.0.0 mit Addons und Lizenzen, unverändert aus vendor\ (Prüfsummen in vendor\xterm-6.0.0\README.md). -->
+    <Content Include="..\..\vendor\xterm-6.0.0\*" Link="wwwroot\vendor\xterm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- markdown-it 15.0.3 (UMD) mit Lizenz, unverändert aus vendor\ (Prüfsummen in vendor\markdown-it-15.0.3\README.md). -->
+    <Content Include="..\..\vendor\markdown-it-15.0.3\*" Link="wwwroot\vendor\markdown-it\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Prism 1.30.0 (minifizierte Einzeldateien) mit Lizenz, unverändert aus vendor\ (Prüfsummen in vendor\prism-1.30.0\README.md). -->
+    <Content Include="..\..\vendor\prism-1.30.0\*" Link="wwwroot\vendor\prism\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Weiterleiter lauffähig neben ClaudeCockpit.exe (exe, dll, runtimeconfig.json, deps.json aus seinem Ausgabeordner),
+       nur im Build: Der Publish des Setups legt dort die NativeAOT-exe allein ab (scripts\build.ps1 -Setup). -->
+  <Target Name="CopyStatusLineForwarder" AfterTargets="CopyFilesToOutputDirectory" Condition="'@(StatusLineForwarderOutput)' != ''">
+    <ItemGroup>
+      <_StatusLineForwarderFile Include="@(StatusLineForwarderOutput->'%(RootDir)%(Directory)cockpit-statusline.exe')" />
+      <_StatusLineForwarderFile Include="@(StatusLineForwarderOutput->'%(RootDir)%(Directory)cockpit-statusline.dll')" />
+      <_StatusLineForwarderFile Include="@(StatusLineForwarderOutput->'%(RootDir)%(Directory)cockpit-statusline.runtimeconfig.json')" />
+      <_StatusLineForwarderFile Include="@(StatusLineForwarderOutput->'%(RootDir)%(Directory)cockpit-statusline.deps.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_StatusLineForwarderFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
+      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+
+  <!-- MCP-Server lauffähig neben ClaudeCockpit.exe (exe, dll, runtimeconfig.json, deps.json aus seinem Ausgabeordner),
+       nur im Build: Core, Microsoft.Data.Sqlite, SQLitePCLRaw und e_sqlite3.dll, die seine deps.json nennt, liegen dort
+       schon von der App. Der Publish des Setups legt die NativeAOT-exe allein ab (scripts\build.ps1 -Setup). -->
+  <Target Name="CopyMcpServer" AfterTargets="CopyFilesToOutputDirectory" Condition="'@(McpServerOutput)' != ''">
+    <ItemGroup>
+      <_McpServerFile Include="@(McpServerOutput->'%(RootDir)%(Directory)cockpit-mcp.exe')" />
+      <_McpServerFile Include="@(McpServerOutput->'%(RootDir)%(Directory)cockpit-mcp.dll')" />
+      <_McpServerFile Include="@(McpServerOutput->'%(RootDir)%(Directory)cockpit-mcp.runtimeconfig.json')" />
+      <_McpServerFile Include="@(McpServerOutput->'%(RootDir)%(Directory)cockpit-mcp.deps.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_McpServerFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
+      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+
+  <Import Project="..\..\build\ConPtyBundle.targets" />
+
+</Project>

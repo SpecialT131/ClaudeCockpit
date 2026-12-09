@@ -1,0 +1,45 @@
+/*
+  usage-window.css – Aufbau des Nutzungsfensters
+  Zweck: Die Wurzel .us-app füllt das Fenster: oben der Fensterkopf (.us-head mit .wb-winhead), die Hinweiszeile (#banners, im Fluss), darunter die Ebene der Nutzung
+         .us-layer, die den Rest füllt. Suchzeile, Kopf, Listen und Fuß gestaltet cockpit.css wie im Reiter der Hauptseite;
+         hier steht nur, was im eigenen Fenster anders ist. usage.html lädt tokens, cockpit, files und diese Datei in dieser Folge.
+  Stand: 2026-11-30
+*/
+
+html:not([data-theme]) .us-app {
+  visibility: hidden;
+}
+
+.us-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+}
+
+/* Ebene der Nutzung: im Fluss, füllt den Rest; Fläche und Schrift aus .usage-layer (cockpit.css). */
+.us-layer {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  z-index: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--term-background);
+}
+
+/* Fensterkopf und Panel: .wb-winhead und .wb-winpanel stehen in cockpit.css; der Kopf trägt Symbol, „Nutzung“
+   und rechts „Andocken“ (32 px, aus .wb-winhead__actions). Das Panel (.us-layer) liegt auf dem Terminalgrund wie die Reiter der
+   Hauptseite; Suchzeile, Kopf, Listen und Fuß rollen darin. */
+.us-head {
+  user-select: none;
+}
+
+@media (forced-colors: active) {
+  .us-layer {
+    background: Canvas;
+  }
+}

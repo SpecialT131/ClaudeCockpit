@@ -1,0 +1,22 @@
+<!--
+  ClaudeCockpit.Core – plattformunabhängige Logik (Hooks, Protokolle, Agentenmodell, Bridge-Protokoll, Archiv)
+  Zweck: Alles, was ohne Windows-UI testbar ist.
+  Stand: 2026-11-05
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ClaudeCockpit.Core</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ClaudeCockpit.Core.Tests" />
+  </ItemGroup>
+
+</Project>

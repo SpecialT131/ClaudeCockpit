@@ -1,0 +1,39 @@
+﻿<!--
+  TerminalLoadProbe
+  Stand: 2026-11-16
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>TerminalLoadProbe</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <!-- LibraryImport (Quellgenerator) und Zeiger für die Prozess- und PDH-Abfragen brauchen unsafe-Code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4258.31" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ClaudeCockpit.Pty\ClaudeCockpit.Pty.csproj" />
+    <ProjectReference Include="..\ConsoleProbe\ConsoleProbe.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="wwwroot\**" />
+    <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vendor\xterm-6.0.0\*" Link="wwwroot\vendor\xterm\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="..\..\build\ConPtyBundle.targets" />
+
+</Project>

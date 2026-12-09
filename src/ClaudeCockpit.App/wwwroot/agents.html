@@ -1,0 +1,85 @@
+<!doctype html>
+<!--
+  agents.html – Seite des Agentenfensters
+  Zweck: ein Fenster je Cockpit für alle Agenten der Sitzung. Oben der Kopf (Symbol, Titel, Unterzeile „Ordner · Branch“, Zähler-Chips
+         für wartet, laufen, untätig und Fehler der aktuellen Sitzung, Ansichten Kacheln · Liste · Nachrichten · Verlauf als Segment), darunter die Hinweiszeile
+         #banners, dann zwei Spalten: links (60 %) #aw-left mit den Rahmen je Auftraggeber (Hauptsitzung, Teams, Workflow-Läufe
+         mit Gates, Frühere Sitzung), rechts (40 %) die Detailansicht des gewählten Agenten. Unten die Zeile mit den wichtigsten Tasten; Hilfe und
+         Kurzblick und der Dialog „Öffnen mit …“ starten verborgen. Feste Vorlage; alle Inhalte setzen
+         agents-page.js, agent-window-view.js, agent-detail.js und die Bausteine als Text ein (agents-main.js verdrahtet).
+  Stand: 2026-12-06
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title data-t="agentWindow.page.title">Agenten – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/agents.css">
+  <link rel="stylesheet" href="css/messages.css">
+  <link rel="stylesheet" href="css/markdown-detail.css">
+  <link rel="stylesheet" href="css/files.css">
+  <link rel="stylesheet" href="css/agent-window.css">
+  <link rel="stylesheet" href="css/guide.css">
+  <script src="vendor/markdown-it/markdown-it.umd.min.js"></script>
+  <script src="js/prism-setup.js"></script>
+  <script src="vendor/prism/prism-core.min.js"></script>
+  <script src="vendor/prism/prism-clike.min.js"></script>
+  <script src="vendor/prism/prism-markup.min.js"></script>
+  <script src="vendor/prism/prism-css.min.js"></script>
+  <script src="vendor/prism/prism-javascript.min.js"></script>
+  <script src="vendor/prism/prism-typescript.min.js"></script>
+  <script src="vendor/prism/prism-json.min.js"></script>
+  <script src="vendor/prism/prism-csharp.min.js"></script>
+  <script src="vendor/prism/prism-powershell.min.js"></script>
+  <script src="vendor/prism/prism-bash.min.js"></script>
+  <script src="vendor/prism/prism-python.min.js"></script>
+  <script src="vendor/prism/prism-yaml.min.js"></script>
+  <script src="vendor/prism/prism-sql.min.js"></script>
+  <script type="module" src="js/agents-main.js"></script>
+</head>
+<body>
+  <div class="aw-app" id="app">
+    <header class="aw-head" id="aw-head">
+      <span class="aw-head__icon" id="aw-head-icon" aria-hidden="true"></span>
+      <h1 class="aw-head__title" id="aw-title" data-t="agentWindow.page.heading">Agenten</h1>
+      <p class="aw-head__sub" id="aw-sub">
+        <span class="aw-head__folder" id="aw-folder" hidden></span>
+        <span class="aw-head__sep" id="aw-sub-sep" aria-hidden="true" hidden> · </span>
+        <span class="aw-head__git" id="aw-git" hidden></span>
+      </p>
+      <span class="aw-head__counts" id="aw-counts" role="status"></span>
+      <div class="aw-views wb-seg" id="aw-views" role="tablist" aria-label="Ansicht" data-t-aria-label="agentWindow.page.viewsLabel">
+        <button class="aw-view wb-seg__opt" id="aw-view-tiles" type="button" role="tab" aria-selected="true" aria-controls="aw-frames" tabindex="0" data-t="agentWindow.page.viewTiles">Kacheln</button>
+        <button class="aw-view wb-seg__opt" id="aw-view-list" type="button" role="tab" aria-selected="false" aria-controls="aw-frames" tabindex="-1" data-t="agentWindow.page.viewList">Liste</button>
+        <button class="aw-view wb-seg__opt" id="aw-view-messages" type="button" role="tab" aria-selected="false" aria-controls="aw-messages" tabindex="-1" data-t="agentWindow.page.viewMessages">Nachrichten</button>
+        <button class="aw-view wb-seg__opt" id="aw-view-history" type="button" role="tab" aria-selected="false" aria-controls="aw-history" tabindex="-1" data-t="agentWindow.page.viewHistory">Verlauf</button>
+      </div>
+    </header>
+
+    <div class="banner-stack" id="banners" aria-live="polite"></div>
+
+    <div class="aw-body">
+      <div class="aw-left" id="aw-left" aria-label="Agenten nach Auftraggeber" data-t-aria-label="agentWindow.page.leftLabel">
+        <p class="aw-empty" id="aw-empty" data-t="agentWindow.page.empty" hidden>Noch keine Agenten in dieser Sitzung. Neue Agenten erscheinen hier, sobald sie starten.</p>
+        <div class="aw-frames" id="aw-frames" role="list" aria-label="Rahmen" data-t-aria-label="agentWindow.page.framesLabel"></div>
+        <div class="aw-messages" id="aw-messages" hidden></div>
+        <div class="aw-history" id="aw-history" hidden></div>
+      </div>
+      <section class="agent-detail aw-detail" id="aw-detail" aria-label="Detailansicht" data-t-aria-label="agentWindow.page.detailLabel"></section>
+    </div>
+
+    <p class="aw-keys" id="aw-keys"></p>
+    <div class="aw-overlay aw-help wb-glass" id="aw-help" role="dialog" aria-label="Tasten des Agentenfensters" data-t-aria-label="agentWindow.help.title" hidden></div>
+    <div class="aw-overlay aw-peek wb-glass" id="aw-peek" role="dialog" aria-label="Kurzblick" data-t-aria-label="agentWindow.page.peekLabel" hidden></div>
+
+    <!-- Erste Anleitung: Host der Hinweis-Blase und Ansage-Region; die Blase nimmt nie von selbst den Fokus -->
+    <div id="aw-guide-host"></div>
+    <div class="visually-hidden" id="aw-guide-live" role="status"></div>
+
+    <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" hidden></div>
+  </div>
+</body>
+</html>

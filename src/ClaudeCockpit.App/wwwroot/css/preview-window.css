@@ -1,0 +1,137 @@
+/*
+  preview-window.css – Aufbau des Vorschaufensters
+  Zweck: Die Wurzel .pv-app füllt das Fenster: oben die Hinweiszeile (#banners, im Fluss), darunter die Ebene der Vorschau
+         .pv-layer mit genau einem Reiter (article.preview aus preview-pane.js), die den Rest füllt. Reiter, Kopfzeile,
+         Suche, Hinweiszeile und Inhalt gestaltet preview-pane.css wie im Hauptfenster; hier steht nur, was im eigenen
+         Fenster anders ist. preview.html lädt tokens, cockpit, preview-pane, files und diese Datei in dieser Folge.
+  Stand: 2026-12-01
+*/
+
+html:not([data-theme]) .pv-app {
+  visibility: hidden;
+}
+
+.pv-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+}
+
+/* Ebene der Vorschau: statisch, füllt den Rest; Schrift aus .preview-layer (cockpit.css), Grund wie ein Fenstergrund: Der Kopf des Bausteins steht auf --wb-bg, nur der Inhalt liegt als Panel auf dem Terminalgrund. Die Ebene ist der Container
+   der Breitenregel unten (Containerbreite, nicht Fensterbreite). */
+.pv-layer {
+  position: static;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  background: var(--wb-bg);
+}
+
+.pv-layer > .preview {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* Kopfzeile bricht im schmalen Fenster um, mindestens so hoch wie der Fensterkopf (48 px) und auf dem Fenstergrund ohne Linie
+   darunter; ein zu kleiner Wert kostet eine zweite Zeile, nie einen Knopf. */
+.pv-layer .preview__head {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--wb-winhead-height);
+  gap: var(--space-half) 12px;
+  padding: var(--space-half) 12px var(--space-half) 16px;
+  border-bottom: 0;
+  background: var(--wb-bg);
+}
+
+/* Art-Symbol 20 vor dem Namen (look.headIcon, preview-pane.js). */
+.pv-layer .preview__head > .wb-icon--head {
+  flex: none;
+  color: var(--wb-text-2);
+}
+
+.pv-layer .preview__path {
+  flex: 1 1 160px;
+}
+
+/* Name über dem Ordner (look.title 'split', preview-pane.js); dieselbe Form wie .wb-prev in central-files.css, das diese Seite nicht
+   lädt: ohne diese Regeln klebten beide in einer Zeile aneinander. */
+.pv-layer .preview__path--split {
+  display: flex;
+  flex-direction: column;
+  min-width: 6em;
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-body);
+  line-height: 1.25;
+}
+
+.pv-layer .preview__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pv-layer .preview__dir {
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dateiaktionen und Andocken in Höhe der Steuerelemente der Fenster (32 px). */
+.pv-layer .preview__head .preview__action {
+  height: var(--wb-control-height);
+}
+
+/* Inhalt als Panel auf dem Terminalgrund: Rand 10 px, Radius 12, 1 px Rand; die Hinweiszeile darüber rückt mit ein. */
+.pv-layer .preview__body {
+  margin: 0 10px 10px;
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--term-background);
+}
+
+.pv-layer .preview__note {
+  margin: 0 10px 8px;
+}
+
+@media (forced-colors: active) {
+  .pv-layer .preview__body {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+}
+
+/* Unter 900 px Containerbreite verstecken die drei Dateiaktionen ihr Wort sichtbar (Name, title und Bildschirmleser behalten es);
+   „Andocken“ behält sein Wort. */
+@container (max-width: 899px) {
+  .pv-layer .preview__action:not(.preview__dock) .preview__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .pv-layer .preview__action:not(.preview__dock) {
+    padding: 0 6px;
+  }
+}
+
+/* Suche direkt unter der (womöglich umgebrochenen) Kopfzeile, ohne Platz zu nehmen: Rand oben --space-1, unten minus
+   Höhe und Abstand. */
+.pv-layer .preview__find {
+  position: relative;
+  top: auto;
+  right: auto;
+  align-self: flex-end;
+  margin: var(--space-1) var(--space-3) calc(-1 * (var(--search-bar-height) + var(--space-1))) 0;
+}

@@ -1,0 +1,667 @@
+/*
+  guide.css – Hinweis-Blase, Ring, Leistenhinweise und Dialog „Anleitung“
+  Zweck: Gemeinsames Stylesheet von Zentrale, Sitzungs-Cockpit und Agentenfenster. Liest nur var(--wb-…) aus tokens.css, keine eigenen Farben;
+         die Seiten laden es als letztes Stylesheet. Eigene Knöpfe (.wb-guide-btn), weil central.css nicht in jeder Seite lädt.
+  Stand: 2026-12-04
+*/
+
+/* ---------- Knöpfe ---------- */
+
+.wb-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  box-sizing: border-box;
+  height: var(--wb-control-height);
+  padding: 0 14px;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.wb-guide-btn:hover {
+  background: var(--wb-control-hover);
+}
+
+.wb-guide-btn:active {
+  background: var(--wb-control-pressed);
+}
+
+.wb-guide-btn > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-guide-btn--compact {
+  height: 28px;
+  padding: 0 12px;
+}
+
+.wb-guide-btn--primary {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  font-weight: 600;
+}
+
+.wb-guide-btn--primary:hover {
+  border-color: var(--wb-accent-hover);
+  background: var(--wb-accent-hover);
+}
+
+.wb-guide-btn--primary:active {
+  background: var(--wb-accent);
+}
+
+.wb-guide-btn[aria-disabled="true"] {
+  color: var(--wb-text-3);
+  cursor: default;
+}
+
+.wb-guide-btn[aria-disabled="true"]:hover {
+  background: var(--wb-control);
+}
+
+.wb-guide-btn:focus-visible,
+.wb-guide__close:focus-visible,
+.wb-guide-chip__btn:focus-visible,
+.wb-guide__check input:focus-visible,
+.wb-guide-dialog__switch:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Blase (G 4) ---------- */
+
+.wb-guide {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 336px;
+  min-width: 260px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 12px 10px 0 14px;
+  overflow: visible;
+  border: 1px solid var(--wb-accent);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  box-shadow: var(--wb-shadow-2);
+  color: var(--wb-text);
+  transition: opacity 0.12s ease-out;
+}
+
+@starting-style {
+  .wb-guide {
+    opacity: 0;
+  }
+}
+
+.wb-guide__head {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  gap: 10px;
+  align-items: start;
+}
+
+.wb-guide__badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--wb-radius-menu);
+  background: var(--wb-selected);
+  color: var(--wb-accent-text);
+}
+
+.wb-guide__title {
+  margin: 3px 0 0;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.wb-guide__close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+}
+
+.wb-guide__close:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.wb-guide__text {
+  margin: 8px 4px 0 0;
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+.wb-guide__text > strong {
+  font-weight: 600;
+}
+
+.wb-guide__legend {
+  display: grid;
+  gap: 2px;
+  margin: 8px 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-guide__legend > li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-guide__legend > li > .wb-icon {
+  color: var(--wb-text-2);
+}
+
+.wb-guide__legend b {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.wb-guide__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 4px 10px 0;
+}
+
+.wb-guide__step {
+  flex: 1;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-guide__opt {
+  display: grid;
+  gap: 2px;
+  margin: 0 -10px 0 -14px;
+  padding: 6px 14px 8px;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-guide__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  cursor: pointer;
+}
+
+.wb-guide__check input {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--wb-field-border);
+  border-radius: 3px;
+  background: var(--wb-field);
+  cursor: pointer;
+  appearance: none;
+}
+
+.wb-guide__check input:checked {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+}
+
+.wb-guide__check input:checked::after {
+  color: var(--wb-on-accent);
+  content: "\E73E";
+  font: 12px/1 var(--wb-font-icon);
+}
+
+.wb-guide__note {
+  margin: 0 0 0 24px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-guide__note[hidden],
+.wb-guide__legend[hidden] {
+  display: none;
+}
+
+/* Pfeil: Quadrat 14 × 14, um 45° gedreht, ragt 8 px über den Rand; Lage über --ax (unten, oben) und --ay (rechts, links). */
+.wb-guide__arrow {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--wb-accent);
+  background: var(--wb-raised);
+  rotate: 45deg;
+}
+
+.wb-guide[data-side="right"] > .wb-guide__arrow {
+  top: calc(var(--ay) - 7px);
+  left: -8px;
+  border-top-color: transparent;
+  border-right-color: transparent;
+}
+
+.wb-guide[data-side="left"] > .wb-guide__arrow {
+  top: calc(var(--ay) - 7px);
+  right: -8px;
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+}
+
+.wb-guide[data-side="below"] > .wb-guide__arrow {
+  top: -8px;
+  left: calc(var(--ax) - 7px);
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+
+.wb-guide[data-side="above"] > .wb-guide__arrow {
+  bottom: -8px;
+  left: calc(var(--ax) - 7px);
+  border-top-color: transparent;
+  border-left-color: transparent;
+}
+
+.wb-guide[data-side="none"] > .wb-guide__arrow {
+  display: none;
+}
+
+/* ---------- Ring (G 4): eigenes Element über dem Ziel, 2 px, 3 px außerhalb, im Band in Bandfarbe ---------- */
+
+.wb-guide-ring {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 2px solid var(--wb-accent);
+  border-radius: 8px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.wb-guide-ring[data-band] {
+  border-color: var(--wb-band-accent);
+}
+
+/* ---------- Leistenhinweise (G 5) ---------- */
+
+/* Platzhalter in der Leiste: Container für die Abfragen; die Seite gibt ihm die Breite (flex: 1, min-width: 0). */
+.wb-guide-slot {
+  min-width: 0;
+}
+
+.wb-guide-slot--term {
+  container: guide-term / inline-size;
+}
+
+.wb-guide-slot--offer {
+  container: guide-offer / inline-size;
+}
+
+.wb-guide-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--wb-accent);
+  border-radius: 6px;
+  background: var(--wb-selected);
+  color: var(--wb-text);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-guide-chip > .wb-icon {
+  flex: none;
+  color: var(--wb-accent-text);
+}
+
+.wb-guide-chip__t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.wb-guide-chip__t b {
+  font-weight: 600;
+}
+
+.wb-guide-chip__short {
+  display: none;
+}
+
+.wb-guide-chip__btn {
+  flex: none;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text);
+  font: 600 12px/16px var(--wb-font-small);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wb-guide-chip__btn:hover {
+  background: var(--wb-control-hover);
+}
+
+.wb-guide-chip__btn--primary {
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  text-decoration: none;
+}
+
+.wb-guide-chip__btn--primary:hover {
+  background: var(--wb-accent-hover);
+}
+
+@container guide-term (width < 640px) {
+  .wb-guide-chip--term .wb-guide-chip__long { display: none; }
+  .wb-guide-chip--term .wb-guide-chip__short { display: inline; }
+}
+
+@container guide-term (width < 380px) {
+  .wb-guide-chip--term { display: none; }
+}
+
+@container guide-offer (width < 430px) {
+  .wb-guide-chip--offer .wb-guide-chip__long { display: none; }
+  .wb-guide-chip--offer .wb-guide-chip__short { display: inline; }
+}
+
+@container guide-offer (width < 236px) {
+  .wb-guide-chip--offer { display: none; }
+}
+
+/* ---------- Dialog „Anleitung“ (G 10) ---------- */
+
+.wb-guide-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--wb-scrim);
+}
+
+.wb-guide-dialog {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(600px, calc(100% - 32px));
+  max-height: calc(100vh - 48px); /* am Fenster, nicht an der Rasterzeile des Scrims */
+  border-radius: var(--wb-radius-panel);
+  box-shadow: var(--wb-glass-edge), var(--wb-shadow-3);
+  transition: opacity 0.12s ease-out, scale 0.12s ease-out;
+}
+
+@starting-style {
+  .wb-guide-dialog {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+.wb-guide-dialog__top {
+  padding: 20px 24px 12px;
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.wb-guide-dialog__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.wb-guide-dialog__title:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+.wb-guide-dialog__title > .wb-icon {
+  color: var(--wb-accent-text);
+}
+
+.wb-guide-dialog__lead {
+  margin: 6px 0 10px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-guide-dialog__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+}
+
+.wb-guide-dialog__track {
+  position: relative;
+  box-sizing: border-box;
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: 6px;
+  background: var(--wb-field);
+}
+
+.wb-guide-dialog__track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--wb-text-2);
+  content: "";
+}
+
+.wb-guide-dialog__switch[aria-checked="true"] > .wb-guide-dialog__track {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+}
+
+.wb-guide-dialog__switch[aria-checked="true"] > .wb-guide-dialog__track::after {
+  left: 19px;
+  background: var(--wb-on-accent);
+}
+
+.wb-guide-dialog__body {
+  overflow: auto;
+  min-height: 0;
+  padding: 4px 24px 8px;
+}
+
+.wb-guide-dialog__group {
+  min-width: 0;
+}
+
+.wb-guide-dialog__h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 16px 0 6px;
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-guide-dialog__h > small {
+  color: var(--wb-text-3);
+  font: 400 12px/16px var(--wb-font-small);
+}
+
+.wb-guide-dialog__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-guide-dialog__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 10px 12px 10px 14px;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-guide-dialog__item:first-child {
+  border-top: 0;
+}
+
+.wb-guide-dialog__t {
+  grid-column: 1;
+  font-weight: 600;
+}
+
+.wb-guide-dialog__x {
+  grid-column: 1;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-guide-dialog__side {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  gap: 6px;
+  justify-items: end;
+}
+
+.wb-guide-dialog__state,
+.wb-guide-dialog__else {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-guide-dialog__new {
+  padding: 0 6px;
+  border: 1px solid var(--wb-accent);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-accent-text);
+  font: 600 12px/18px var(--wb-font-small);
+}
+
+.wb-guide-dialog__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--wb-line);
+}
+
+/* ---------- Bewegung aus, Kontrastmodus ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-guide,
+  .wb-guide-dialog {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .wb-guide,
+  .wb-guide-dialog,
+  .wb-guide-chip {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  .wb-guide__arrow {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .wb-guide[data-side="right"] > .wb-guide__arrow,
+  .wb-guide[data-side="left"] > .wb-guide__arrow,
+  .wb-guide[data-side="below"] > .wb-guide__arrow,
+  .wb-guide[data-side="above"] > .wb-guide__arrow {
+    border-color: CanvasText;
+  }
+
+  .wb-guide-ring,
+  .wb-guide-ring[data-band] {
+    border-color: Highlight;
+  }
+
+  .wb-guide-btn--primary,
+  .wb-guide-chip__btn--primary {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .wb-guide__check input:checked,
+  .wb-guide-dialog__switch[aria-checked="true"] > .wb-guide-dialog__track {
+    border-color: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+/* ---------- Plätze im Sitzungs-Cockpit ---------- */
+
+/* Der Platz in der Reiterleiste füllt den Rest vor den Nutzungsbalken und schrumpft auf 0, wenn Reiter ihn brauchen; ohne Hinweis bleibt er verborgen. */
+:root[data-surface="cockpit"] .view-tabs > .wb-guide-slot--term {
+  flex: 1 1 0;
+  align-self: center;
+  margin-inline: var(--wb-space-2);
+}
+
+:root[data-surface="cockpit"] .wb-guide-slot[hidden] {
+  display: none;
+}
+
+/* Der Platz in der Statusleiste ist der Abstandhalter selbst (flex: 1 aus cockpit.css); der Hinweis steht links darin. */
+:root[data-surface="cockpit"] .status-spacer.wb-guide-slot--offer {
+  display: flex;
+  align-items: center;
+}
+
+/* Innenrand nur mit Hinweis: leer trug er 16 px und schob die Statusleiste der Stufe A über 1470 px. */
+:root[data-surface="cockpit"] .status-spacer.wb-guide-slot--offer:not(:empty) {
+  padding-inline: var(--wb-space-2);
+}

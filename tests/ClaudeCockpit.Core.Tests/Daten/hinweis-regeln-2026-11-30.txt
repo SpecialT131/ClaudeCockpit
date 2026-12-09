@@ -1,0 +1,13 @@
+# Feste Kopie der Regeltabelle der Statistik-Hinweise (Task 4, Stand 2026-11-30, Claude Code 2.1.332).
+# Spalten: Id;Stufe;Thema;Bereich;Quelle;Grenzen (Name=Zahl, mit , getrennt);ab Version oder "-".
+H1;warn;memory;state;https://code.claude.com/docs/en/memory;lines=200,chars=25000;-
+H2;warn;hook;period;https://code.claude.com/docs/en/hooks;chars=10000,preview=2000;-
+H3;warn;nested;period;https://code.claude.com/docs/en/memory;min=40000,mid=150000,max=200000;-
+H4;warn;instr;state;https://code.claude.com/docs/en/memory;min=40000,mid=150000,max=200000;2.1.169
+H5;warn;agents;state;https://code.claude.com/docs/en/sub-agents;tokens=15000;-
+H6;info;skill-list;state;https://code.claude.com/docs/en/skills;percent=1;-
+H7;info;instr;state;https://code.claude.com/docs/en/memory;lines=200;-
+H8;info;skill-file;disk;https://code.claude.com/docs/en/skills;lines=500;-
+H9;info;read;period;https://code.claude.com/docs/en/tools-reference;tokens=25000,kb=256;-
+H10;info;mcp-result;period;https://code.claude.com/docs/en/mcp;tokens=25000,chars=50000;-
+H15;info;long-prompt;period;https://platform.claude.com/docs/en/about-claude/pricing;tokens=100000;-

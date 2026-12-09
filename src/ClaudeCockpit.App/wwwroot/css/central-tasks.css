@@ -1,0 +1,2259 @@
+/*
+  central-tasks.css – Bereich „Aufgaben“ der Zentrale; nur central.html lädt
+                      die Datei, als letzte nach central-files.css
+  Zweck: Detailseite ohne Innenabstand (.wb-detail.wb-tarea), Kopf (.wb-tarea__head mit Symbolfeld, Titel, Chips des Umfangs und
+         „Neue Aufgabe“), Ausführerzeile, Leisten (.wb-tarea__notice), Werkzeugleiste mit Filter und Suchfeld, Platz des Fahrplans, Zweiteilung Liste | Detail (minmax(380px, min(44 %, 620px)) | 1fr; unter 880 px Breite der Detailseite
+         untereinander, Liste 45 %; unter 640 px ohne Fahrplan), Zeilen der Liste (.wb-trow: Aufgabe 48 px, Lauf 32 px,
+         „weitere“ 28 px; gewählt --wb-selected mit Strich 3 px --wb-accent), Marken (.wb-tmark), Punkt „ungesehen“, Platzhalter
+         beim Laden, leere Zustände und der Rahmen des Details. Am Ende der Kontrastmodus dieser Elemente.
+         Rollfläche .wb-tarea__scroll um Kopf,
+         Teilung und leeren Zustand – untereinander rollt sie, die Teilung ist so hoch wie die sichtbare Fläche; unter 640 px kein Pfad-Chip und „Neue Aufgabe“ nur mit Symbol; Ausführerzeile
+         ohne Text mit Höhe; Marke „im Auftrag“ (.wb-tmark--hit); leerer Zustand an der Fluchtlinie (24 px).
+  Stand: 2026-12-02
+*/
+
+/* ---------- Detailseite und Kopf (4.3) ---------- */
+
+/* Detailseite ohne Innenabstand (wie „Dateien“): nebeneinander rollen nur Liste und Detail, untereinander die Rollfläche. */
+.wb-detail.wb-tarea {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  container: wb-tarea / inline-size;
+}
+
+/* Rollfläche: eine Ebene unter dem Behälter wb-tarea, weil eine Containerabfrage ihren Behälter nicht gestalten kann. */
+.wb-tarea__scroll {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wb-tarea__top {
+  flex: none;
+  min-width: 0;
+}
+
+.wb-tarea__head {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-3);
+  min-width: 0;
+  padding: var(--wb-space-4) var(--wb-space-6) 6px;
+}
+
+.wb-tarea__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__title {
+  flex: none;
+  margin: 0;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  white-space: nowrap;
+}
+
+/* Chips kürzen statt umzubrechen; der Pfad gibt seinen Platz zuerst ab (4.3). */
+.wb-tarea__chips.wb-chips {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.wb-tarea__chips .wb-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.wb-tarea__chips .wb-chip--path {
+  flex-shrink: 8;
+}
+
+.wb-tarea__head > .wb-btn {
+  flex: none;
+}
+
+/* Ausführerzeile bündig unter dem Titel (Innenabstand 0 24 10 68), caption, kein Live-Bereich. */
+.wb-tarea__runner {
+  margin: 0;
+  padding: 0 var(--wb-space-6) 10px 68px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Beim Laden ohne Text, aber mit ihrer Höhe – sonst springt die Werkzeugleiste, wenn der Stand kommt. */
+.wb-tarea__runner:empty {
+  min-height: var(--wb-lh-caption);
+}
+
+/* ---------- Leisten (4.3): deckend wie die Voraussetzungen-Leiste ---------- */
+
+.wb-tarea__bars:empty {
+  display: none;
+}
+
+.wb-tarea__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--wb-space-3);
+  margin: 0 var(--wb-space-6) 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-warn-bg);
+}
+
+.wb-tarea__notice > .wb-icon {
+  margin-top: 2px;
+  color: var(--wb-warn);
+}
+
+.wb-tarea__notice--info {
+  border-color: var(--wb-info-line);
+  background: var(--wb-info-bg);
+}
+
+.wb-tarea__notice--info > .wb-icon {
+  color: var(--wb-info);
+}
+
+.wb-tarea__notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wb-tarea__notice-title {
+  font-weight: 600;
+}
+
+.wb-tarea__notice-text,
+.wb-tarea__notice-more {
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__notice-lines {
+  margin: var(--wb-space-1) 0 0;
+  padding-left: 18px;
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__notice > .wb-btn {
+  flex: none;
+}
+
+/* ---------- Werkzeugleiste: Filter und Suche (4.3, 4.5) ---------- */
+
+.wb-tarea__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-width: 0;
+  padding: 0 var(--wb-space-6) 12px;
+}
+
+.wb-tarea__filter .wb-tarea__n {
+  margin-left: 6px;
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-tarea__filter .wb-tarea__n:empty {
+  display: none;
+}
+
+.wb-tarea__filter .wb-seg__opt[aria-checked="true"] .wb-tarea__n {
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__filter .wb-tarea__warn {
+  display: inline-grid;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  color: var(--wb-warn);
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+.wb-tarea__bar .wb-tarea__search {
+  flex: 1 1 300px;
+  min-width: 200px;
+  max-width: 420px;
+}
+
+/* Platz des Fahrplans: unter der Werkzeugleiste. */
+.wb-tarea__plan {
+  margin: 0 var(--wb-space-6) 12px;
+}
+
+/* ---------- Fahrplan ---------- */
+
+/* Karte 76 px: oben „Fahrplan“ und die Legende, darunter die Achse (48 Stunden, „jetzt“ in der Mitte). Die Lagen der Marken setzt
+   central-tasks-plan.js als left in px auf der Achse (Breite der Karte ohne den Innenabstand von je 16 px). Keine Tab-Halte. */
+.wb-plan {
+  position: relative;
+  box-sizing: border-box;
+  height: 76px;
+  padding: 8px var(--wb-space-4) 6px;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-plan__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--wb-space-3);
+  min-width: 0;
+}
+
+.wb-plan__h {
+  flex: none;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-plan__legend {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Leer (4.4): der Satz in der Mitte der Karte, die Achse bleibt; sein Grund deckt die Linie „jetzt“ darunter ab. */
+.wb-plan__empty {
+  position: absolute;
+  top: 29px;
+  left: 50%;
+  z-index: 1;
+  max-width: calc(100% - 2 * var(--wb-space-4));
+  margin: 0;
+  padding: 0 var(--wb-space-2);
+  overflow: hidden;
+  background: var(--wb-card);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* Achse 2 px; die Marken liegen relativ zu ihr (Mitte der Achse bei 51 px von oben). */
+.wb-plan__track {
+  position: absolute;
+  top: 50px;
+  right: var(--wb-space-4);
+  left: var(--wb-space-4);
+  height: 2px;
+  background: var(--wb-track);
+}
+
+.wb-plan__hours,
+.wb-plan__marks {
+  position: absolute;
+  inset: 0;
+}
+
+/* Alle 6 h die Uhrzeit unter der Achse (time 12 px, Mitternacht mit Wochentag). */
+.wb-plan__hour {
+  position: absolute;
+  top: 8px;
+  color: var(--wb-text-3);
+  font: 400 12px/12px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* „jetzt“: senkrechte Linie 2 px in --wb-accent, darunter das Wort (caption 600). */
+.wb-plan__now {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 2px;
+  height: 20px;
+  margin-left: -1px;
+  background: var(--wb-accent);
+}
+
+.wb-plan__nowl {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  color: var(--wb-accent-text);
+  font: 600 var(--wb-fs-caption)/12px var(--wb-font-small);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Strich eines Laufs: Ziel 12 × 16 px (8, Klickziele), sichtbar 3 × 16 px in der Farbe seines Zustands (.wb-st--‹Ton›), darüber
+   bei einem Problem sein Symbol 12 px in derselben Farbe. */
+.wb-plan__run {
+  position: absolute;
+  top: -9px; /* 2 px über den Uhrzeiten (Luft ≥ 3 px), das Symbol wandert mit */
+  width: 12px;
+  height: 16px;
+  margin-left: -6px;
+  cursor: pointer;
+}
+
+.wb-plan__run::before {
+  position: absolute;
+  top: 0;
+  left: 4.5px;
+  width: 3px;
+  height: 16px;
+  border-radius: 1.5px;
+  background: currentColor;
+  content: '';
+}
+
+.wb-plan__sym {
+  position: absolute;
+  top: -14px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  line-height: 12px;
+  text-align: center;
+}
+
+/* Laufender Lauf: Balken 6 px hoch vom Start bis „jetzt“ in --wb-state-running (kein Drehen); Ziel 12 px hoch, seitlich 3 px mehr. */
+.wb-plan__bar {
+  position: absolute;
+  top: -5px;
+  min-width: 6px;
+  height: 12px;
+  cursor: pointer;
+}
+
+.wb-plan__bar::before {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--wb-state-running);
+  content: '';
+}
+
+.wb-plan__bar::after {
+  position: absolute;
+  inset: 0 -3px;
+  content: '';
+}
+
+/* Nächster Termin: Ring 10 × 10 px, Rand 2 px --wb-accent-text, innen --wb-card (Ziel 14 × 14 px); enger als 12 px ein Ring mit
+   der Zahl (Bahnschrift 600 10 px). */
+.wb-plan__ring {
+  position: absolute;
+  top: -6px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  cursor: pointer;
+}
+
+.wb-plan__ring::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--wb-accent-text);
+  border-radius: 50%;
+  background: var(--wb-card);
+  content: '';
+}
+
+/* Ring mit Zahl: 16 px, ab zwei Ziffern eine Pille, mittig am Termin. */
+.wb-plan__ring--n {
+  top: -7px;
+  display: grid;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 0;
+  padding: 0 3px;
+  place-items: center;
+  border: 2px solid var(--wb-accent-text);
+  border-radius: 8px;
+  background: var(--wb-card);
+  color: var(--wb-accent-text);
+  font: 600 10px/1 var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.wb-plan__ring--n::before {
+  display: none;
+}
+
+/* Uhrzeit und Name der nächsten drei Ringe über der Achse, linksbündig am Ring (5 px links: LABEL_SHIFT in central-tasks-plan.js). */
+.wb-plan__lab {
+  position: absolute;
+  top: -22px;
+  margin-left: -5px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/12px var(--wb-font-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wb-plan__labt {
+  margin-right: 4px;
+  color: var(--wb-text);
+  font: 400 12px/12px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+/* an einem Ring mit Zahl „+‹n›“ für die übrigen Termine, leise. */
+.wb-plan__labx {
+  margin-left: 4px;
+  color: var(--wb-text-3);
+}
+
+/* am rechten Rand rechtsbündig – sie endet 5 px rechts vom Ring (LABEL_SHIFT in central-tasks-plan.js). */
+.wb-plan__lab--end {
+  margin-left: 5px;
+  transform: translateX(-100%);
+}
+
+/* ---------- Kurzform „Aufgaben“ auf den Projektseiten ---------- */
+
+.wb-tarea-digest {
+  margin: 0;
+  padding: var(--wb-space-1) var(--wb-space-4);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  list-style: none;
+}
+
+.wb-tarea-digest__row {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: 32px;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tarea-digest__row:first-child {
+  border-top: 0;
+}
+
+.wb-tarea-digest__icon {
+  flex: none;
+  width: 16px;
+  color: var(--wb-text-2);
+  font-size: 16px;
+  text-align: center;
+}
+
+.wb-tarea-digest__icon[data-tone="warn"] {
+  color: var(--wb-warn);
+}
+
+.wb-tarea-digest__icon[data-tone="error"] {
+  color: var(--wb-error);
+}
+
+.wb-tarea-digest__icon[data-tone="accent"] {
+  color: var(--wb-accent-text);
+}
+
+/* „Keine Aufgabe ist eingeplant.“ mit dem Kalender in der dritten Textfarbe. */
+.wb-tarea-digest__icon[data-tone="muted"] {
+  color: var(--wb-text-3);
+}
+
+.wb-tarea-digest__text {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-tarea-digest__foot {
+  margin: var(--wb-space-2) 0 0;
+}
+
+/* ---------- Zweiteilung (4.3) ---------- */
+
+.wb-tarea__split {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(380px, min(44%, 620px)) minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tarea__list {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--wb-space-1) var(--wb-space-2) var(--wb-space-4);
+  overflow: auto;
+  border-right: 1px solid var(--wb-line);
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+  container: wb-tarea-list / inline-size;
+}
+
+.wb-tarea__detail {
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 28px 40px var(--wb-space-6);
+  overflow: auto;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+}
+
+.wb-tarea__detail > * {
+  max-width: 880px;
+}
+
+.wb-tarea__list:focus-visible,
+.wb-tarea__detail:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-tarea__tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Platz des Formulars: nebeneinander rechts statt des Details, die Liste bleibt stehen; Kopf und Fuß des Formulars
+   stehen fest, nur sein Körper rollt. */
+.wb-tarea__form {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--wb-panel);
+  container: wb-tformh / size; /* die Höhe des Formulars entscheidet, ob Kopf und Körper zusammen rollen */
+}
+
+.wb-tarea__split[data-form="open"] > .wb-tarea__detail {
+  display: none;
+}
+
+@container wb-tarea (max-width: 879px) {
+  .wb-tarea__scroll {
+    overflow-y: auto;
+    scrollbar-color: var(--wb-field-border) transparent;
+    scrollbar-width: thin;
+  }
+
+  .wb-tarea__split {
+    box-sizing: border-box; /* mit dem Rand oben genau so hoch wie die Fläche */
+    flex: none;
+    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
+  }
+
+  .wb-tarea__split[data-pick="none"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .wb-tarea__split[data-form="open"] {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .wb-tarea__split[data-form="open"] > :not(.wb-tarea__form) {
+    display: none;
+  }
+
+  .wb-tarea__list {
+    border-right: 0;
+    border-bottom: 1px solid var(--wb-line);
+  }
+
+  /* Ohne Auswahl ist das Detail nur eine Zeile: der Satz ohne das große Symbol. */
+  .wb-tarea__split[data-pick="none"] > .wb-tarea__detail {
+    padding-block: var(--wb-space-3);
+  }
+
+  .wb-tarea__split[data-pick="none"] .wb-tarea__nothing.wb-empty {
+    margin-top: 0;
+  }
+
+  .wb-tarea__split[data-pick="none"] .wb-tarea__nothing > .wb-icon--large,
+  .wb-tarea__split[data-pick="none"] .wb-tarea__nothing > .wb-empty__title {
+    display: none;
+  }
+
+  .wb-tarea__wide {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+@container wb-tarea (max-width: 639px) {
+  .wb-tarea__plan {
+    display: none;
+  }
+
+  /* kein leerer Pfad-Chip – der Pfad steht im Tooltip des Projekt-Chips, der seinen Namen lesbar hält. */
+  .wb-tarea__chips .wb-chip--path {
+    display: none;
+  }
+
+  .wb-tarea__chips .wb-chip--project {
+    min-width: 5em;
+  }
+
+  /* „Neue Aufgabe“ nur mit Symbol; das Wort bleibt sichtbar versteckt der Name, der Tooltip beginnt damit.
+     Quadratisch wie .wb-btn--icon und die Symbolknöpfe der Kopfzeile. */
+  .wb-tarea__head > .wb-btn {
+    justify-content: center;
+    width: var(--wb-control-height);
+    padding: 0;
+  }
+
+  .wb-tarea__head > .wb-btn .wb-btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-tarea__runner {
+    padding-left: var(--wb-space-6);
+  }
+}
+
+/* ---------- Zeilen der Liste (4.5) ---------- */
+
+.wb-trow {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border-radius: var(--wb-radius-control);
+  cursor: default;
+  user-select: none;
+}
+
+.wb-trow:hover {
+  background: var(--wb-panel-hover);
+}
+
+.wb-trow[aria-selected="true"] {
+  background: var(--wb-selected);
+}
+
+.wb-trow[aria-selected="true"]::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+  content: "";
+}
+
+.wb-trow:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Kontextmenü offen an dieser Zeile. */
+.wb-trow[data-menu-open="true"] {
+  background: var(--wb-panel-hover);
+}
+
+.wb-trow--task {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-height: 48px;
+  margin-top: 2px;
+  padding: 4px 8px 4px 2px;
+}
+
+.wb-trow__l1,
+.wb-trow__l2 {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-width: 0;
+}
+
+.wb-trow__l2 {
+  padding-left: 56px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Pfeil 24 × 24, nur mit Läufen; ohne Läufe derselbe Leerraum. */
+.wb-trow__twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--wb-text-2);
+  cursor: pointer;
+}
+
+.wb-trow__twisty > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-trow__icon[data-tone="active"] {
+  color: var(--wb-accent-text);
+}
+
+.wb-trow__icon[data-tone="paused"] {
+  color: var(--wb-text-3);
+}
+
+.wb-trow__icon[data-tone="review"] {
+  color: var(--wb-warn);
+}
+
+/* Name behält mindestens 6 em; Takt kürzt, das Projekt kürzt zuerst (schrumpft sechsmal so stark). */
+.wb-trow__name {
+  flex: 0 1 auto;
+  min-width: 6em;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-trow__next {
+  flex: none;
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wb-trow__next[data-muted="true"] {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-trow__desc {
+  flex: 0 1 auto;
+  min-width: 3em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-trow__proj {
+  display: inline-flex;
+  flex: 0 6 auto;
+  align-items: center;
+  gap: var(--wb-space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.wb-trow__proj > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-trow__projname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Letzter Lauf, nur zugeklappt: Symbol 12, Wort in der Zustandsfarbe (600), Zeit. */
+.wb-trow__last {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-trow__last > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-trow__lt {
+  color: var(--wb-text-3);
+  font: 400 12px/1 var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-trow--run,
+.wb-trow--waiting {
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--wb-space-2);
+  min-height: 32px;
+  padding: 0 var(--wb-space-2) 0 40px;
+}
+
+.wb-trow--note {
+  padding-top: var(--wb-space-1);
+  padding-bottom: var(--wb-space-1);
+}
+
+.wb-trow--more {
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 var(--wb-space-2) 0 40px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-trow__sym {
+  display: inline-grid;
+  flex: none;
+}
+
+.wb-trow__when {
+  flex: none;
+  width: 92px;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-time)/var(--wb-lh-time) var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-trow__state {
+  flex: none;
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-trow__sum {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wb-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-trow__tool {
+  color: var(--wb-text-2);
+  font: 12px var(--wb-font-mono);
+}
+
+.wb-trow__dur {
+  flex: none;
+  color: var(--wb-text-3);
+  font: 400 12px/16px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-trow__note {
+  flex-basis: 100%;
+  padding-left: 24px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Punkt „ungesehen“ (7 × 7, --wb-accent; das Wort steht im Namen der Zeile). */
+.wb-trow__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wb-accent);
+}
+
+/* Ab 520 px Listenbreite die Dauer, ab 480 px die Zeit des letzten Laufs. */
+@container wb-tarea-list (max-width: 519px) {
+  .wb-trow__dur {
+    display: none;
+  }
+}
+
+@container wb-tarea-list (max-width: 479px) {
+  .wb-trow__lt {
+    display: none;
+  }
+}
+
+/* Zustandsfarben, die central.css nicht kennt (4.12): eingereiht, Warnung, Fehler – nur im Bereich. */
+.wb-tarea .wb-st--queued {
+  color: var(--wb-text-2);
+}
+
+.wb-tarea .wb-st--warn {
+  color: var(--wb-warn);
+}
+
+.wb-tarea .wb-st--error {
+  color: var(--wb-error);
+}
+
+/* ---------- Marken (4.12) ---------- */
+
+.wb-tmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wb-space-1);
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 6px 0 4px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-tmark > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-tmark--review {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.wb-tmark--review > .wb-icon {
+  color: var(--wb-warn);
+}
+
+/* Treffer nur im Auftrag: Kasten wie „von Claude“, Grund der Treffer. */
+.wb-tmark--hit {
+  border-color: var(--wb-field-border);
+  background: var(--wb-match);
+  color: var(--wb-text);
+}
+
+/* ---------- Laden, leer, Unterordner (4.11, 4.2) ---------- */
+
+.wb-tarea__skel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--wb-space-2);
+  height: 48px;
+  margin: 2px 0;
+  padding: 0 10px 0 34px;
+}
+
+.wb-tarea__skel::before,
+.wb-tarea__skel::after {
+  display: block;
+  width: var(--wb-skel-w, 60%);
+  height: 10px;
+  border-radius: 4px;
+  background: var(--wb-card);
+  content: "";
+}
+
+.wb-tarea__skel::after {
+  width: calc(var(--wb-skel-w, 60%) - 22%);
+  height: 8px;
+}
+
+.wb-tarea__skel:nth-child(2) { --wb-skel-w: 48%; }
+.wb-tarea__skel:nth-child(3) { --wb-skel-w: 72%; }
+.wb-tarea__skel:nth-child(4) { --wb-skel-w: 40%; }
+.wb-tarea__skel:nth-child(5) { --wb-skel-w: 66%; }
+.wb-tarea__skel:nth-child(6) { --wb-skel-w: 52%; }
+
+.wb-tarea__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 18px 10px;
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__empty-title {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.wb-tarea__sub {
+  margin: 10px 6px 0;
+  padding: 10px 8px 0;
+  border-top: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tarea__sub .wb-linkbtn {
+  margin-left: 6px;
+}
+
+/* Leerer Zustand über die ganze Breite (4.11; Muster C 6.8). */
+.wb-tarea__wide {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--wb-space-2) var(--wb-space-6) 40px; /* an der Fluchtlinie von Kopf und Leisten */
+  overflow: auto;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tarea__wide .wb-hint {
+  margin: var(--wb-space-3) 0 0;
+}
+
+/* Detail „Keine Aufgabe gewählt“ (4.11) und Kopf der Wahl. */
+.wb-tarea__nothing.wb-empty {
+  margin-top: var(--wb-space-6);
+}
+
+.wb-tarea__nothing .wb-empty__title {
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+.wb-tarea__dnote {
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text-3);
+}
+
+/* ---------- Detail einer Aufgabe und eines Laufs: Muster der Detailseite C 6.6 (.wb-d…) ---------- */
+
+/* Zustandsfeld und Zustands-Chip der Aufgabe (4.12): aktiv, pausiert, bitte prüfen; der Lauf färbt über .wb-st--‹Ton›. */
+.wb-tarea__d .wb-d__badge[data-tone="active"],
+.wb-tarea__d .wb-chip--state[data-tone="active"] {
+  color: var(--wb-accent-text);
+}
+
+.wb-tarea__d .wb-d__badge[data-tone="paused"] {
+  color: var(--wb-text-3);
+}
+
+.wb-tarea__d .wb-chip--state[data-tone="paused"] {
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__d .wb-d__badge[data-tone="review"],
+.wb-tarea__d .wb-chip--state[data-tone="review"] {
+  color: var(--wb-warn);
+}
+
+/* Kasten Fehler (4.7: Fehler, abgebrochen); Hinweis und Warnung aus central.css. */
+.wb-tarea .wb-callout--error {
+  border-color: var(--wb-error-line);
+  background: var(--wb-error-bg);
+}
+
+.wb-tarea .wb-callout--error > .wb-icon {
+  color: var(--wb-error);
+}
+
+/* Zurück zur Aufgabe (4.7): Textknopf mit Symbol und Namen über dem Kopf. */
+.wb-tarea__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 24px;
+  margin: -4px 0 10px -4px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--wb-radius-chip);
+  background: transparent;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+  cursor: pointer;
+}
+
+.wb-tarea__back:hover {
+  background: var(--wb-panel-hover);
+  color: var(--wb-text);
+}
+
+.wb-tarea__back > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-tarea__backname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Auftrag (4.6): Text an Claude in reading, kein Markdown, höchstens 72 Zeichen; zugeklappt 12 Zeilen; bei „bitte prüfen“ ganz
+   offen mit Strich 3 px --wb-warn. */
+.wb-tarea__prompt {
+  max-width: 72ch;
+  margin: 0;
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  color: var(--wb-text);
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-tarea__prompt--review {
+  box-shadow: inset 3px 0 0 var(--wb-warn);
+}
+
+.wb-tarea__prompt--clamped {
+  max-height: calc(12 * var(--wb-lh-reading));
+  overflow: hidden;
+}
+
+/* die Gruppe „Auftrag“ trägt Name und Fokus („Auftrag prüfen“). sie hat keine eigene Breite (die
+   Karte rechnet 72ch in ihrer Leseschrift); der Fokusring liegt um die Karte, nicht um die ganze Zeile. */
+.wb-app .wb-tarea__promptbox:focus-visible {
+  outline: none;
+}
+
+.wb-app .wb-tarea__promptbox:focus-visible > .wb-tarea__prompt {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+.wb-tarea__more {
+  margin-top: var(--wb-space-2);
+}
+
+/* „Im Explorer zeigen“ und „Weitere Aktionen“ brechen nur zusammen um. */
+.wb-tarea__actgroup {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: var(--wb-space-2);
+}
+
+/* „Auftrag prüfen“ als Textknopf im Kasten eines Laufs bei „bitte prüfen“. */
+.wb-tarea__calloutact {
+  margin: var(--wb-space-2) 0 0;
+}
+
+/* die Kennzahl „Modell“ ist Text – body 600, bis zwei Zeilen, statt der Ziffernschrift mit Auslassung. */
+.wb-fig__v.wb-tarea__figtext {
+  display: -webkit-box;
+  font: 600 var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.wb-tarea__facts.wb-facts {
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+
+.wb-tarea__facts .wb-mono,
+.wb-tarea__rules {
+  font: 12.5px/20px var(--wb-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.wb-tarea__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wb-tarea__dtext {
+  margin: var(--wb-space-4) 0 0;
+  color: var(--wb-text-2);
+}
+
+/* Abgelehnte Werkzeuge (4.7): Werkzeug in Cascadia 600 mit Schloss, darunter Ziel und Vorschlag. */
+.wb-tarea__denials {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  list-style: none;
+}
+
+.wb-tarea__denial {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px var(--wb-space-4);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tarea__denial:first-child {
+  border-top: 0;
+}
+
+.wb-tarea__dtool {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  font: 600 12.5px/18px var(--wb-font-mono);
+}
+
+.wb-tarea__dtool > .wb-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--wb-warn);
+  font-size: 14px;
+}
+
+.wb-tarea__ddetail,
+.wb-tarea__drule {
+  color: var(--wb-text-2);
+  font: 12px/18px var(--wb-font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* cd-Hinweis: ganzer Befehl einer Ablehnung (Text, bricht um, höchstens 8 Zeilen, dann rollt er), „Kein Vorschlag …“ und der Kasten */
+.wb-tarea__dcmd {
+  max-height: calc(8 * 18px + 12px);
+  margin: 2px 0;
+  padding: 6px var(--wb-space-3);
+  overflow: auto;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-code-bg);
+  font: 12.5px/18px var(--wb-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-tarea__drule--none {
+  font-family: var(--wb-font-small);
+}
+
+.wb-tarea__hint {
+  margin-top: var(--wb-space-3);
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--wb-info-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-info-bg);
+}
+
+.wb-tarea__hinttitle {
+  display: block;
+  margin-bottom: var(--wb-space-1);
+}
+
+.wb-tarea__hinttext {
+  margin: 0 0 var(--wb-space-3);
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__hintact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--wb-space-2) var(--wb-space-4);
+  min-width: 0;
+}
+
+.wb-tarea__hintmore {
+  flex: 1 1 14em;
+  min-width: 0;
+}
+
+.wb-tarea__hintsum {
+  cursor: pointer;
+  color: var(--wb-text-2);
+}
+
+.wb-tarea__hintmore > .wb-tarea__pre {
+  max-height: calc(8 * 18px + 20px);
+  margin-top: var(--wb-space-2);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wb-tarea__dlabel {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tarea__code {
+  font: inherit;
+}
+
+/* Fehlermeldung, Meldung von Claude, Rohtext des Ergebnisses: Cascadia auf --wb-code-bg, rollt waagrecht. */
+.wb-tarea__pre {
+  margin: 0;
+  padding: 10px var(--wb-space-3);
+  overflow-x: auto;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-code-bg);
+  font: 12.5px/18px var(--wb-font-mono);
+  white-space: pre;
+}
+
+/* Ergebnis (4.7): Markdown in reading, höchstens 72 Zeichen, in einer Karte. */
+.wb-tarea__result {
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+}
+
+.wb-tarea__result > .md {
+  max-width: 72ch;
+  padding: 14px 18px 6px;
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-tarea__result > .wb-tarea__pre {
+  border: 0;
+  border-radius: 0;
+}
+
+.wb-tarea__rstate {
+  margin: 0;
+  padding: 14px 18px;
+  color: var(--wb-text-2);
+}
+
+/* MCP-Server (4.7): Aufklapper, zu beim Öffnen; Pfeil dreht ohne Übergang. */
+.wb-tarea__mcp {
+  margin-top: var(--wb-space-6);
+}
+
+.wb-tarea__mcpsum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: var(--wb-control-height);
+  margin-left: -6px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--wb-radius-control);
+  cursor: pointer;
+  list-style: none;
+}
+
+.wb-tarea__mcpsum::-webkit-details-marker {
+  display: none;
+}
+
+.wb-tarea__mcpsum:hover {
+  background: var(--wb-panel-hover);
+}
+
+.wb-tarea__chev {
+  width: 12px;
+  height: 12px;
+  color: var(--wb-text-3);
+  font-size: 12px;
+}
+
+.wb-tarea__mcp[open] .wb-tarea__chev {
+  rotate: 90deg;
+}
+
+.wb-tarea__mcph {
+  margin: 0;
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+.wb-tarea__mcpsub {
+  color: var(--wb-text-3);
+  font: 400 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-tarea__mcplist {
+  margin: var(--wb-space-2) 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-card);
+  list-style: none;
+}
+
+.wb-tarea__mcpitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px var(--wb-space-4);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tarea__mcpitem:first-child {
+  border-top: 0;
+}
+
+.wb-tarea__mcpsym {
+  display: inline-grid;
+  flex: none;
+}
+
+.wb-tarea__mcpname {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-tarea__mcpword {
+  flex: none;
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+/* ---------- Rückfrage vor dem Löschen (4.9): Glas über --wb-scrim, bis 440 px; „Löschen“ in der Fehlerfarbe ---------- */
+
+.wb-tarea__confirm .wb-tarea__dialog {
+  width: min(440px, calc(100% - 48px));
+}
+
+.wb-tarea__danger {
+  border-color: var(--wb-error-line);
+  color: var(--wb-error);
+}
+
+.wb-tarea__danger > .wb-icon {
+  color: var(--wb-error);
+}
+
+.wb-tarea__danger:hover {
+  background: var(--wb-error-bg);
+}
+
+/* ---------- Formular im Bereich ---------- */
+
+/* Was das offene Formular sperrt, ist auf 55 % gedimmt (inert setzt task-form.js, data-form-dim ebenso). */
+.wb-app:has(.wb-tarea__form:not([hidden])) [data-form-dim="true"] {
+  opacity: 0.55;
+}
+
+/* Am Band dimmt nur der Inhalt – seine dunkle Fläche würde in der hellen Fassung sonst schiefergrau und zöge den Blick an. */
+.wb-app:has(.wb-tarea__form:not([hidden])) .wb-band[data-form-dim="true"] {
+  opacity: 1;
+}
+
+.wb-app:has(.wb-tarea__form:not([hidden])) .wb-band[data-form-dim="true"] > * {
+  opacity: 0.55;
+}
+
+.wb-tform-fpanel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--wb-panel-line);
+  background: var(--wb-panel);
+}
+
+.wb-tform-fpanel:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-tform-fhead {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wb-space-1) var(--wb-space-3);
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 14px var(--wb-space-6) 10px;
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.wb-tform-fhead__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+  overflow-wrap: anywhere;
+}
+
+.wb-tform-fhead__keys {
+  margin: 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+/* Sätze ohne Feld oben (Kasten Fehler wie C 6.6), Hinweise und Sperre von „Erlauben …“ (Warnung, info). */
+.wb-tform-fnotice {
+  display: flex;
+  flex: none;
+  gap: var(--wb-space-2);
+  margin: var(--wb-space-3) var(--wb-space-6) 0;
+  padding: var(--wb-space-3) var(--wb-space-4);
+  border: 1px solid var(--wb-error-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-error-bg);
+  color: var(--wb-text);
+}
+
+.wb-tform-fnotice[data-tone="warn"] {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+}
+
+.wb-tform-fnotice[data-tone="info"] {
+  border-color: var(--wb-info-line);
+  background: var(--wb-info-bg);
+}
+
+.wb-tform-fnotice > .wb-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--wb-error);
+}
+
+.wb-tform-fnotice[data-tone="warn"] > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-tform-fnotice[data-tone="info"] > .wb-icon {
+  color: var(--wb-info);
+}
+
+.wb-tform-fbody {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--wb-space-1) var(--wb-space-6) var(--wb-space-6);
+  overflow: auto;
+  scrollbar-color: var(--wb-field-border) transparent;
+  scrollbar-width: thin;
+  container: wb-tform / inline-size;
+}
+
+.wb-tform-fintro,
+.wb-tform-fsub {
+  max-width: 72ch;
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text-2);
+}
+
+.wb-tform-fsub {
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Gruppen (4.8): Titel in subtitle, Trenner darüber. */
+.wb-tform-fgroup {
+  margin-top: var(--wb-space-4);
+  padding-top: var(--wb-space-3);
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tform-fbody > .wb-tform-fgroup:first-of-type {
+  margin-top: var(--wb-space-2);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.wb-tform-fgroup__title {
+  margin: 0 0 var(--wb-space-2);
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+}
+
+.wb-tform-fgrid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Felder ab 760 px Formularbreite zweispaltig: Beschriftung 168 px (oben bündig mit dem Feld) | Feld bis 560 px, Hinweis darunter. */
+.wb-tform-ffield {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 560px);
+  align-items: start;
+  gap: 6px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 0;
+  border: 0;
+}
+
+.wb-tform-ffield > * {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.wb-tform-ffield > .wb-tform-ffield__label {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.wb-tform-ffield__label {
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-label)/var(--wb-control-height) var(--wb-font-head);
+}
+
+/* Fieldsets (Takt, Wochentage, Freigabemodus): die Beschriftung steht in der ersten Spalte, der Inhalt daneben. */
+fieldset.wb-tform-ffield,
+.wb-tform-fdays {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 5px 0 5px 184px;
+  border: 0;
+}
+
+fieldset.wb-tform-ffield > legend,
+.wb-tform-fdays > legend {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 168px;
+  padding: 0;
+}
+
+/* In der Gruppe „Takt“ trägt die Gruppe den Namen; die Teile des Takts stehen selbst zweispaltig. */
+.wb-tform-fgroup .wb-tform-fsched {
+  padding-left: 0;
+}
+
+.wb-tform-fgroup .wb-tform-fsched > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wb-tform-fsched__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Vorschau der Termine und die Wahl des Freigabemodus in der Spalte der Felder (bis 560 px). */
+.wb-tform-fgroup .wb-tform-fpreview {
+  padding-left: 184px;
+}
+
+.wb-tform-fchoices > :not(legend),
+.wb-tform-fgroup .wb-tform-fpreview > p {
+  max-width: 560px;
+}
+
+.wb-tform-ffield__hint {
+  margin: 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-ffield__hint[data-tone="warn"] {
+  color: var(--wb-text-2);
+}
+
+.wb-tform-ffield__hint > .wb-icon,
+.wb-tform-ffield__error > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+.wb-tform-ffield__hint > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-tform-ffield__error {
+  margin: 0;
+  color: var(--wb-error);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Eingaben wie C 6.2 (32 px, --wb-field, Rand --wb-field-border, Radius 6). */
+.wb-tform-finput,
+.wb-tform-ftext,
+.wb-tform-fselect {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: var(--wb-control-height);
+  padding: 0 10px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-field);
+  color: var(--wb-text);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+.wb-tform-ftext {
+  height: auto;
+  padding: 7px 10px;
+  resize: vertical;
+  font: var(--wb-fs-reading)/var(--wb-lh-reading) var(--wb-font-text);
+}
+
+.wb-tform-finput--mono,
+.wb-tform-ftext--mono {
+  font: 12.5px/20px var(--wb-font-mono);
+}
+
+.wb-tform-finput--short {
+  width: 112px;
+}
+
+.wb-tform-fselect {
+  width: auto;
+  min-width: 220px;
+}
+
+.wb-tform-finput[aria-invalid="true"],
+.wb-tform-ftext[aria-invalid="true"],
+.wb-tform-fselect[aria-invalid="true"] {
+  border-color: var(--wb-error);
+  box-shadow: inset 0 0 0 1px var(--wb-error);
+}
+
+/* Vorschläge (Ordner, Modell, Effort) als Chips, Vorsatz „Projekte:“ bzw. „Vorschläge:“. */
+.wb-tform-fchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/1 var(--wb-font-small);
+}
+
+.wb-tform-fchip.wb-chip {
+  cursor: pointer;
+}
+
+.wb-tform-fchip.wb-chip:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+/* der Vorschlag, der im Feld steht (aria-pressed), mit Haken, Akzentrand und der Fläche der Wahl. */
+.wb-tform-fchip.wb-chip[aria-pressed="true"] {
+  border-color: var(--wb-accent);
+  background: var(--wb-selected);
+  color: var(--wb-text);
+}
+
+.wb-tform-fchip.wb-chip[aria-pressed="true"]::before {
+  color: var(--wb-accent-text);
+  content: "\E73E";
+  font: 12px/1 var(--wb-font-icon);
+}
+
+.wb-linkbtn.wb-tform-fsmall {
+  margin-left: var(--wb-space-2);
+}
+
+/* Vorschau der Termine (E787 vor „Nächste Termine“). */
+.wb-tform-fpreview {
+  margin-top: var(--wb-space-1);
+}
+
+.wb-tform-fpreview > p {
+  margin: 0;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-fpreview__next::before {
+  margin-right: 6px;
+  color: var(--wb-accent-text);
+  content: "\E787";
+  font: 12px/1 var(--wb-font-icon);
+}
+
+/* Wochentage: sieben Umschalter 28 × 28 (das Kontrollkästchen liegt unsichtbar darüber und trägt Fokus und Name). */
+.wb-tform-fdays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-1);
+}
+
+.wb-tform-fday {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-field);
+  color: var(--wb-text-2);
+  font: 600 12px/1 var(--wb-font-small);
+  cursor: pointer;
+}
+
+.wb-tform-fday > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wb-tform-fday:has(> input:checked) {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+}
+
+.wb-tform-fday:has(> input:focus-visible) {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* Freigabemodus: vier Zeilen (Wort 600 + Hinweis caption; bei „Wie deine Sitzungen“ der geerbte Modus). */
+.wb-tform-fchoice {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 var(--wb-space-2);
+  padding: 6px var(--wb-space-2);
+  border-radius: var(--wb-radius-control);
+  cursor: pointer;
+}
+
+.wb-tform-fchoice:hover {
+  background: var(--wb-panel-hover);
+}
+
+.wb-tform-fchoice > input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--wb-accent);
+}
+
+.wb-tform-fchoice__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-tform-fchoice__label {
+  font-weight: 600;
+}
+
+.wb-tform-fchoice__hint {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-fchoice__mode {
+  color: var(--wb-text-2);
+}
+
+/* Kontrollkästchen 16 × 16: Rand --wb-field-border, an mit --wb-accent und Haken E73E in --wb-on-accent; das Wort ist Ziel. */
+.wb-tform-fcheck {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: var(--wb-control-height);
+  cursor: pointer;
+}
+
+.wb-tform-fcheck > input[type="checkbox"] {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--wb-field-border);
+  border-radius: 3px;
+  background: var(--wb-field);
+  cursor: pointer;
+  appearance: none;
+}
+
+.wb-tform-fcheck > input[type="checkbox"]:checked {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+}
+
+.wb-tform-fcheck > input[type="checkbox"]:checked::after {
+  color: var(--wb-on-accent);
+  content: "\E73E";
+  font: 12px/1 var(--wb-font-icon);
+}
+
+.wb-tform-fcheck > input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+/* Hinweis und Fehler eines Kontrollkästchens bündig mit dem Wort (16 px Kästchen + 8 px) und dicht darunter. */
+.wb-tform-ffield--check {
+  row-gap: 2px;
+}
+
+.wb-tform-ffield--check > .wb-tform-fcheck {
+  min-height: 24px;
+}
+
+.wb-tform-ffield--check > .wb-tform-ffield__hint,
+.wb-tform-ffield--check > .wb-tform-ffield__error {
+  padding-left: 24px;
+}
+
+/* „Erlauben und erneut starten“: je Regel Haken „übernehmen“ + Feld, darunter „aus: ‹Werkzeug›“. */
+.wb-tform-fgrid--single {
+  gap: var(--wb-space-2);
+  max-width: 744px;
+}
+
+.wb-tform-arules {
+  margin: var(--wb-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wb-tform-arule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--wb-space-1) var(--wb-space-3);
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tform-arule > .wb-tform-arule__from,
+.wb-tform-arule > .wb-tform-ffield__error {
+  grid-column: 2;
+}
+
+.wb-tform-arule__from {
+  margin: 0;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-inline {
+  margin: var(--wb-space-2) 0 0;
+}
+
+/* Fuß (sticky über die Spalte): rechts „Abbrechen“ und die Hauptaktion. */
+.wb-tform-ffoot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-3) var(--wb-space-6);
+  border-top: 1px solid var(--wb-line);
+  background: var(--wb-panel);
+}
+
+/* Kopf, Hinweise, Körper und Fuß mit derselben Inhaltsbreite wie das Detail (höchstens 880 px ab dem linken
+   Innenabstand, C 4.4); Fläche und Trennlinien gehen weiter über die ganze Spalte. Steht nach den Kurzformen oben. */
+.wb-tform-fhead,
+.wb-tform-fbody,
+.wb-tform-ffoot {
+  padding-right: max(var(--wb-space-6), 100% - 880px - var(--wb-space-6));
+}
+
+.wb-tform-fnotice {
+  margin-right: max(var(--wb-space-6), 100% - 880px - var(--wb-space-6));
+}
+
+/* Rückfrage „Änderungen verwerfen?“ über dem Formular (4.9; Glas über .wb-glass der Karte, look.confirmClass). */
+.wb-tform-fconfirm {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--wb-scrim);
+}
+
+.wb-tform-confirm__box {
+  width: min(440px, calc(100% - 48px));
+}
+
+.wb-tform-confirm__title {
+  margin: 0 0 var(--wb-space-1);
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.wb-tform-confirm__text {
+  margin: 0 0 14px;
+  color: var(--wb-text-2);
+}
+
+.wb-tform-confirm__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--wb-space-2);
+  margin-top: var(--wb-space-4);
+}
+
+/* Unter 760 px Formularbreite eine Spalte: Beschriftung über dem Feld (4.8, Zoom 200 %). */
+@container wb-tform (max-width: 759px) {
+  .wb-tform-ffield {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-tform-ffield > *,
+  .wb-tform-ffield > .wb-tform-ffield__label {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .wb-tform-ffield__label {
+    line-height: var(--wb-lh-label);
+  }
+
+  fieldset.wb-tform-ffield,
+  .wb-tform-fdays {
+    padding-left: 0;
+  }
+
+  fieldset.wb-tform-ffield > legend,
+  .wb-tform-fdays > legend {
+    position: static;
+    width: auto;
+    margin-bottom: var(--wb-space-1);
+  }
+
+  .wb-tform-fdays > legend {
+    flex-basis: 100%;
+  }
+
+  .wb-tform-fgroup .wb-tform-fpreview {
+    padding-left: 0;
+  }
+}
+
+/* Auf niedriger Fläche (Zoom 200 %, kleines Fenster) rollen Kopf und Körper zusammen, der Tastenhinweis entfällt; der Fuß
+   mit „Speichern“ bleibt unten stehen. */
+@container wb-tformh (max-height: 479px) {
+  .wb-tform-fpanel {
+    overflow-y: auto;
+    scrollbar-color: var(--wb-field-border) transparent;
+    scrollbar-width: thin;
+  }
+
+  .wb-tform-fbody {
+    flex: none;
+    overflow: visible;
+  }
+
+  .wb-tform-fhead__keys {
+    display: none;
+  }
+
+  .wb-tform-ffoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+}
+
+/* ---------- Kontrastmodus (8): bei den Regeln des Bereichs ---------- */
+
+@media (forced-colors: active) {
+  .wb-trow[aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .wb-trow[aria-selected="true"]::before {
+    display: none;
+  }
+
+  .wb-trow[aria-selected="true"] * {
+    border-color: currentColor;
+    color: inherit;
+  }
+
+  .wb-tmark,
+  .wb-tmark--review {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  /* In der gewählten Zeile ohne eigenen Grund: sonst stünde HighlightText auf Canvas (unlesbar). */
+  .wb-trow[aria-selected="true"] .wb-tmark {
+    background: transparent;
+  }
+
+  /* „im Auftrag“ wie ein Treffer (mark) des Systems. */
+  .wb-tmark--hit {
+    border-color: MarkText;
+    background: Mark;
+    color: MarkText;
+    forced-color-adjust: none;
+  }
+
+  .wb-trow[aria-selected="true"] .wb-tmark--hit {
+    border-color: HighlightText;
+    background: transparent;
+    color: HighlightText;
+  }
+
+  .wb-trow__dot {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .wb-trow[aria-selected="true"] .wb-trow__dot {
+    background: HighlightText;
+  }
+
+  .wb-tarea__notice {
+    border-color: CanvasText;
+  }
+
+  .wb-tarea__skel::before,
+  .wb-tarea__skel::after {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  /* Strich bei „bitte prüfen“ als Rand (Schatten fallen weg), „Löschen“ mit Rand, Kasten Fehler mit Rand. */
+  .wb-tarea__prompt--review {
+    border-left: 3px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .wb-tarea__danger {
+    border-color: CanvasText;
+  }
+
+  .wb-tarea .wb-callout--error {
+    border-color: CanvasText;
+  }
+
+  /* Gewählte Wochentage und Kontrollkästchen in Systemfarben (die eigene Füllung fiele sonst weg). */
+  .wb-tform-fday:has(> input:checked) {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .wb-tform-fcheck > input[type="checkbox"] {
+    border-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  /* mit forced-color-adjust: none bliebe der Ring --wb-focus (Farbe des Farbsatzes, nicht des Kontrastdesigns): Systemfarbe. */
+  .wb-tform-fcheck > input[type="checkbox"]:focus-visible,
+  .wb-tform-fday:has(> input:focus-visible) {
+    outline-color: CanvasText;
+  }
+
+  .wb-tform-fcheck > input[type="checkbox"]:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  .wb-tform-fcheck > input[type="checkbox"]:checked::after {
+    color: HighlightText;
+  }
+
+  .wb-tform-fchip.wb-chip[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+
+  .wb-tform-finput[aria-invalid="true"],
+  .wb-tform-ftext[aria-invalid="true"],
+  .wb-tform-fselect[aria-invalid="true"] {
+    border-color: CanvasText;
+    border-width: 2px;
+  }
+
+  /* Achse und Striche CanvasText, „jetzt“, laufender Balken und Ringe Highlight; Symbole bleiben (die
+     Bedeutung tragen Symbol, Tooltip und der Satz der Karte). */
+  .wb-plan {
+    border-color: CanvasText;
+  }
+
+  .wb-plan__track,
+  .wb-plan__run::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .wb-plan__now,
+  .wb-plan__bar::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .wb-plan__ring::before,
+  .wb-plan__ring--n {
+    border-color: Highlight;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .wb-plan__ring--n {
+    color: CanvasText;
+  }
+
+  /* forced-color-adjust erbt – ohne diese Rücksetzung stünden Uhrzeiten, „jetzt“, Beschriftungen und
+     Symbole (Kinder der Achse) in den Farben des Farbsatzes statt in den Systemfarben. Nur die gezeichneten Formen behalten none. */
+  .wb-plan__hours,
+  .wb-plan__nowl,
+  .wb-plan__marks {
+    forced-color-adjust: auto;
+  }
+
+  .wb-plan__run::before,
+  .wb-plan__bar::before,
+  .wb-plan__ring::before,
+  .wb-plan__ring--n,
+  .wb-plan__now {
+    forced-color-adjust: none;
+  }
+
+  .wb-tarea-digest {
+    border-color: CanvasText;
+  }
+}

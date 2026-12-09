@@ -1,0 +1,11 @@
+<!--
+  TasksWindow.xaml – Fenster „Aufgaben“: Behälter für ein WebView2 mit der Seite tasks.html
+  Stand: 2026-11-17
+-->
+<app:SideWindow x:Class="ClaudeCockpit.App.TasksWindow"
+        xmlns:app="clr-namespace:ClaudeCockpit.App"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Aufgaben – Claude Cockpit" Width="1100" Height="760" MinWidth="720" MinHeight="480">
+    <Grid x:Name="WebViewContainer" />
+</app:SideWindow>

@@ -1,0 +1,49 @@
+/* probe.css
+   Zweck: festes Raster (Spalten und Zeilen setzt probe.js nach der Nachricht layout), je Kachel Kopfzeile mit Kennung
+          und Zustand (grün = WebGL, orange = nach Verlust auf DOM zurückgefallen, grau = DOM von Anfang an).
+   Stand: 2026-11-16 */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #101010;
+  color: #c8c8c8;
+  font: 12px "Segoe UI", sans-serif;
+}
+
+#grid {
+  display: grid;
+  height: 100vh;
+  gap: 4px;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #333;
+  background: #1e1e1e;
+}
+
+.head {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  background: #2c2c2c;
+}
+
+.tile[data-state="webgl"] .head { background: #1f4d2b; }
+.tile[data-state^="dom ("] .head { background: #6b3b10; }
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  padding: 2px;
+}

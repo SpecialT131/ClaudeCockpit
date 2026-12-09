@@ -1,0 +1,30 @@
+<!--
+  ForegroundProbe
+  Zweck: misst, ob ein Fenster eines anderen Prozesses über Weg (b) – AllowSetForegroundWindow(pid) und die registrierte
+         Fensternachricht „ClaudeCockpit.Central.v1“ mit Code 1 („nach vorn“, das Ziel aktiviert sich selbst wie
+         SideWindow.BringToFront) – zuverlässig nach vorn kommt und wann Weg (a) – der Sender ruft selbst
+         ShowWindowAsync(SW_RESTORE) (nur bei „minimiert“) und SetForegroundWindow auf – nach der Wartezeit übernehmen muss. Zwei Rollen in einer exe (Argument „role“ mit zwei Bindestrichen davor, Wert
+         „target“ oder „sender“; in einem XML-Kommentar nicht schreibbar): das Ziel steht für ein Cockpit, der Sender für
+         die Zentrale. Unabhängig vom Cockpit: keine Verweise auf ClaudeCockpit.App, Core oder Pty, startet weder ein
+         Cockpit noch Claude. Ablauf, Rollen, Befehlszeile und Exit-Codes: Kopf von ProbeOptions.cs und App.xaml.cs.
+  Stand: 2026-11-20
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ForegroundProbe</RootNamespace>
+    <AssemblyName>ForegroundProbe</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+    <SatelliteResourceLanguages>de;en</SatelliteResourceLanguages>
+    <!-- LibraryImport (Quellgenerator), Zeiger auf Strukturen und Rückruffunktionen der Hooks brauchen unsafe-Code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+</Project>

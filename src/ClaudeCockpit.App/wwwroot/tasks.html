@@ -1,0 +1,104 @@
+<!doctype html>
+<!--
+  tasks.html – Seite des Fensters „Aufgaben“
+  Zweck: ein Fenster je Cockpit für alle automatischen Aufgaben des PCs. Oben der Kopf (wb-winhead: Symbol, „Aufgaben“, die
+         Unterzeile „Ausführer: … · nächster Lauf …“ #tk-runner und rechts „Neue Aufgabe“ als gefüllte Hauptaktion), darunter der
+         Hinweis ohne Ausführer (#tk-runner-note, verborgen) und die Hinweiszeile #banners, dann das Panel (wb-winpanel) mit zwei Spalten: links die Aufgaben mit Takt, nächstem
+         Termin und ihren Läufen (Baum #tk-tree, aufklappbar; Warnungen der Aufgaben-Datei #tk-warnings, Leersatz #tk-empty), rechts
+         (.tk-right) das Detail (#tk-detail: Aufgabe, wartender Lauf oder Lauf mit Kopf, Ergebnis als Markdown, Ablehnungen,
+         MCP-Server, „Im Gespräch fortsetzen“ und „Ordner“) und darunter die Knöpfe „Jetzt starten“, „Bearbeiten“, „Pausieren“/
+         „Aktivieren“, „Stoppen“ und abgesetzt „Löschen …“. Der Fuß (wb-winfoot) trägt nur die Tasten als kbd.wb-kbd mit Wort.
+         Die Symbole der Knöpfe und des Kopfs stehen nicht im Markup: tasks-page.js (toolbar) und tasks-main.js setzen sie über
+         icons.js. #tk-form ist der Platz für das Formular,
+         #tk-confirm die eigene Rückfrage vor dem Löschen (nie confirm()). Feste Vorlage; alle Inhalte setzt tasks-page.js
+         als Text ein (tasks-main.js verdrahtet).
+  Stand: 2026-11-30
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Aufgaben – Claude Cockpit</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/markdown-detail.css">
+  <link rel="stylesheet" href="css/tasks.css">
+  <script src="vendor/markdown-it/markdown-it.umd.min.js"></script>
+  <script src="js/prism-setup.js"></script>
+  <script src="vendor/prism/prism-core.min.js"></script>
+  <script src="vendor/prism/prism-clike.min.js"></script>
+  <script src="vendor/prism/prism-markup.min.js"></script>
+  <script src="vendor/prism/prism-css.min.js"></script>
+  <script src="vendor/prism/prism-javascript.min.js"></script>
+  <script src="vendor/prism/prism-typescript.min.js"></script>
+  <script src="vendor/prism/prism-json.min.js"></script>
+  <script src="vendor/prism/prism-csharp.min.js"></script>
+  <script src="vendor/prism/prism-powershell.min.js"></script>
+  <script src="vendor/prism/prism-bash.min.js"></script>
+  <script src="vendor/prism/prism-python.min.js"></script>
+  <script src="vendor/prism/prism-yaml.min.js"></script>
+  <script src="vendor/prism/prism-sql.min.js"></script>
+  <script type="module" src="js/tasks-main.js"></script>
+</head>
+<body>
+  <div class="tk-app" id="app">
+    <header class="tk-head wb-winhead" id="tk-head">
+      <span class="wb-winhead__icon" id="tk-head-icon"></span>
+      <h1 class="wb-winhead__title">Aufgaben</h1>
+      <p class="tk-runner wb-winhead__sub" id="tk-runner" role="status"></p>
+      <div class="wb-winhead__actions">
+        <button class="button button--primary" id="tk-new" type="button">Neue Aufgabe</button>
+      </div>
+    </header>
+    <p class="tk-hint" id="tk-runner-note" hidden></p>
+
+    <div class="banner-stack wb-winnotes" id="banners" aria-live="polite"></div>
+
+    <div class="tk-body wb-winpanel">
+      <section class="tk-left" id="tk-left" aria-label="Aufgaben">
+        <p class="tk-warnings" id="tk-warnings" role="status" hidden></p>
+        <p class="tk-empty" id="tk-empty" hidden>Noch keine Aufgaben. „Neue Aufgabe“ legt die erste an.</p>
+        <div class="tk-list-scroll" id="tk-list-scroll">
+          <ul class="tk-tree" id="tk-tree" role="tree" aria-label="Aufgaben und Läufe"></ul>
+        </div>
+      </section>
+
+      <div class="tk-right">
+        <section class="tk-detail" id="tk-detail" aria-label="Detail" tabindex="0"></section>
+        <div class="tk-actions" role="group" aria-label="Aktionen der gewählten Aufgabe">
+          <button class="button button--primary" id="tk-run-now" type="button">Jetzt starten</button>
+          <button class="button" id="tk-edit" type="button">Bearbeiten</button>
+          <button class="button" id="tk-pause" type="button">Pausieren</button>
+          <button class="button" id="tk-stop" type="button">Stoppen</button>
+          <button class="button button--danger" id="tk-delete" type="button">Löschen …</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="tk-foot wb-winfoot" id="tk-foot">
+      <p class="tk-keys" id="tk-keys" title="↑ ↓ wählen · ← → zu- und aufklappen · Enter öffnet · Entf löscht · Strg+Enter startet jetzt">
+        <span class="tk-key"><kbd class="wb-kbd">↑ ↓</kbd> wählen</span>
+        <span class="tk-key"><kbd class="wb-kbd">← →</kbd> zu- und aufklappen</span>
+        <span class="tk-key"><kbd class="wb-kbd">Enter</kbd> öffnet</span>
+        <span class="tk-key"><kbd class="wb-kbd">Entf</kbd> löscht</span>
+        <span class="tk-key"><kbd class="wb-kbd">Strg+Enter</kbd> startet jetzt</span>
+      </p>
+    </footer>
+
+    <div class="tk-form" id="tk-form" hidden></div>
+
+    <div class="tk-confirm" id="tk-confirm" role="alertdialog" aria-modal="true" aria-labelledby="tk-confirm-title"
+         aria-describedby="tk-confirm-text" hidden>
+      <div class="tk-confirm__box wb-glass">
+        <h2 class="tk-confirm__title" id="tk-confirm-title"></h2>
+        <p class="tk-confirm__text" id="tk-confirm-text"></p>
+        <div class="tk-confirm__buttons">
+          <button class="button button--danger" id="tk-confirm-yes" type="button">Löschen</button>
+          <button class="button button--primary" id="tk-confirm-no" type="button">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,1410 @@
+/*
+  archive.css
+  Zweck: oben der Kopf (wb-winhead: Symbol, „Archiv“, Suchfeld, Projekt, Zeitraum, „Weitere Aktionen“; er darf umbrechen), darunter
+         die Leiste des gepackten Archivs und die Hinweiszeile, dann das Panel (wb-winpanel) mit drei Spalten: links (240–300 px)
+         Treffer bzw. Sitzungen, in der Mitte Kopf, Werkzeugleiste (Filter, „3 von 12“, Vorige/Nächste, Zurück) und Strang, rechts
+         (180–230 px) die Dateien; unten die Fußzeile (wb-winfoot). Das DOM bauen
+         archive-page.js, archive-list.js und archive-strand.js. archive.html lädt tokens, cockpit, files und diese Datei.
+  Stand: 2026-12-03
+*/
+
+html:not([data-theme]) .ar-app {
+  visibility: hidden;
+}
+
+.ar-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+}
+
+/* ---------- Kopf ---------- */
+
+/* .wb-winhead (cockpit.css) liefert Grund, Abstand und Titel; nur dieser Kopf darf umbrechen (der eigene Zeitraum passt bei 720 px
+   Mindestbreite nicht in eine Zeile): Höhe nach Inhalt, mindestens 48 px, Innenabstand oben und unten 8 px für die zweite Zeile. */
+.ar-head {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--wb-winhead-height);
+  padding-block: 8px;
+  row-gap: 8px;
+}
+
+/* „Nur lesen“ (Zentrale) ist die Unterzeile des Kopfs: kürzt, ohne eine zweite Kopfzeile; der volle Text steht im title. */
+.ar-readonly {
+  flex: 1 1 160px;
+}
+
+.ar-search {
+  display: flex;
+  flex: 1 1 360px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ar-searchbox {
+  position: relative;
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  max-width: 480px;
+  min-width: 160px;
+}
+
+.ar-searchbox__icon,
+.ar-select__chevron {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  color: var(--wb-text-3);
+  pointer-events: none;
+}
+
+.ar-searchbox__icon {
+  left: 10px;
+}
+
+.ar-searchbox .wb-kbd {
+  position: absolute;
+  right: 8px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.ar-search__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--wb-control-height);
+  padding: 0 72px 0 32px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+}
+
+.ar-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ar-select__chevron {
+  right: 10px;
+}
+
+.ar-select__control,
+.ar-date {
+  box-sizing: border-box;
+  height: var(--wb-control-height);
+  padding: 0 10px;
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: inherit;
+  font-size: var(--wb-fs-body);
+}
+
+/* Eigenes Aussehen statt des Pfeils des Systems: das Symbol dahinter ist ein eigenes Element (pointer-events: none). */
+.ar-select__control {
+  appearance: none;
+  max-width: 280px;
+  min-width: 0;
+  padding-right: 30px;
+  cursor: pointer;
+}
+
+.ar-range-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--wb-text-2);
+}
+
+.ar-range-custom[hidden] {
+  display: none;
+}
+
+.ar-menu-button {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--wb-control-height);
+  min-width: var(--wb-control-height);
+  padding: 0;
+}
+
+.ar-search__input:focus-visible,
+.ar-select__control:focus-visible,
+.ar-date:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Leiste des gepackten Archivs ---------- */
+
+.ar-packed {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  box-sizing: border-box;
+  min-height: var(--wb-control-height-compact);
+  margin: 0 10px 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+}
+
+.ar-packed__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ar-packed[hidden] {
+  display: none;
+}
+
+/* Knöpfe in Textform (Links zu Agenten, „Zurück zum laufenden Archiv“, Rohdaten). */
+.ar-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-info);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ar-link:hover {
+  color: var(--wb-text);
+}
+
+/* Platz für das Symbol vor dem Wort eines Textknopfs („Zurück zum laufenden Archiv“, „Ordner wählen …“). */
+.ar-link__icon {
+  display: inline-grid;
+  margin-right: 6px;
+  text-decoration: none;
+  vertical-align: -2px;
+}
+
+.ar-link__icon:empty {
+  display: none;
+}
+
+.ar-link:focus-visible,
+.ar-row__button:focus-visible,
+.ar-item__toggle:focus-visible,
+.ar-group__toggle:focus-visible,
+.ar-file__button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Drei Spalten ---------- */
+
+/* Das Panel (.wb-winpanel) trägt Rand, Radius und Grund; darunter steht gleich der Fuß, deshalb ohne unteren Außenabstand. Die Seiten-
+   spalten wachsen zuerst bis 300 und 230 px (Grid „maximiert“ vor den fr-Spuren): erst die Regel für schmale Fenster unten lässt der Mitte
+   bei der Mindestbreite 720 mehr als 154 px. */
+.ar-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(180px, 230px);
+}
+
+.ar-left,
+.ar-main,
+.ar-files {
+  min-height: 0;
+  min-width: 0;
+}
+
+.ar-left {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--wb-line);
+}
+
+/* Unter 900 px Fensterbreite feste Mindestbreiten der Seitenspalten: der Mitte bleiben bei 720 px (innen 704, Panel 684) 264 px. */
+@media (max-width: 900px) {
+  .ar-body {
+    grid-template-columns: 240px minmax(0, 1fr) 180px;
+  }
+}
+
+.ar-hint {
+  flex: none;
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  border-bottom: 1px solid var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+  color: var(--wb-warn);
+}
+
+.ar-hint[hidden] {
+  display: none;
+}
+
+/* Hinweis „zu wenig Platz“: Symbol warn, Satz, Knopf „Ordner wählen …“; bricht in der linken Spalte um. */
+.ar-hint--folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-half) var(--space-1);
+}
+
+.ar-hint__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  height: 20px;
+}
+
+.ar-hint__icon:empty {
+  display: none;
+}
+
+.ar-hint__text {
+  flex: 1 1 160px;
+  min-width: 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ar-list-status {
+  flex: none;
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  color: var(--wb-text-3);
+}
+
+.ar-list-status:empty {
+  display: none;
+}
+
+.ar-list-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  padding: 4px 8px 8px;
+}
+
+.ar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-list[hidden] {
+  display: none;
+}
+
+.ar-list-heading {
+  margin: var(--space-1) var(--space-1) var(--space-half);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+}
+
+.ar-row + .ar-row {
+  margin-top: 2px;
+}
+
+.ar-row__button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 10px 6px 14px;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ar-row__button:hover {
+  background: var(--wb-panel-hover);
+}
+
+.ar-row[data-selected="true"] > .ar-row__button {
+  background: var(--wb-selected);
+}
+
+/* Gewählt: Strich von 3 px in der Akzentfarbe links (nicht nur Farbe); im Kontrastmodus Umriss (unten). */
+.ar-row[data-selected="true"] > .ar-row__button::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+}
+
+.ar-row__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-half) var(--space-1);
+  min-width: 0;
+}
+
+.ar-row__count {
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-mono);
+  font-weight: 600;
+}
+
+.ar-row__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ar-row__desc {
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.ar-row__meta {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.ar-row__snippet {
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Arten der Fundstellen: Symbol 12 px und Wort, Wörter nie versteckt. */
+.ar-row__kinds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.ar-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.ar-kind__icon {
+  display: inline-grid;
+}
+
+.ar-more,
+.ar-standard {
+  margin: var(--space-1);
+}
+
+.ar-more[hidden],
+.ar-standard[hidden] {
+  display: none;
+}
+
+/* ---------- Mitte: Kopf, Werkzeugleiste, Strang ---------- */
+
+.ar-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.ar-agent {
+  flex: none;
+  padding: var(--space-1) var(--space-2) 0;
+}
+
+.ar-agent:empty {
+  display: none;
+}
+
+.ar-family {
+  color: var(--wb-text-3);
+  overflow-wrap: anywhere;
+}
+
+.ar-family__current {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.ar-children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-1);
+  margin-top: var(--space-half);
+}
+
+.ar-children[hidden] {
+  display: none;
+}
+
+.ar-agent__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin-top: var(--space-half);
+}
+
+.ar-agent__name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ar-agent__type {
+  color: var(--wb-text-3);
+}
+
+.ar-agent__desc,
+.ar-agent__meta {
+  margin: var(--space-half) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.ar-agent__meta {
+  color: var(--wb-text-3);
+}
+
+/* Zustand: Symbol 12 px und Wort in der Zustandsfarbe (nie nur Farbe). */
+.ar-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ar-state__icon {
+  display: inline-grid;
+}
+
+.ar-state--done { color: var(--wb-state-done); }
+.ar-state--error { color: var(--wb-error); }
+.ar-state--stopped { color: var(--wb-state-ended); }
+.ar-state--unknown { color: var(--wb-state-idle); }
+
+/* Werkzeugzeile: unter 900 px Breite der Mitte bricht sie um (flex-wrap). Die Filter sind ein Segment (.wb-seg in cockpit.css). */
+.ar-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-2) var(--wb-space-4);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+/* In der Mindestbreite bricht das Segment um, statt über die Spalte „Dateien“ zu ragen. */
+.ar-filters {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--wb-control-height);
+}
+
+/* Knöpfe erben keine Schrift, und .wb-seg__opt setzt weder Schrift noch Mauszeiger (wie .aw-view in agent-window.css). */
+.ar-filter {
+  font: inherit;
+  cursor: pointer;
+}
+
+.ar-filter[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.ar-filter:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.ar-counter {
+  margin-left: auto;
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-mono);
+}
+
+/* Vorige/nächste Fundstelle: Symbol allein, 28 × 28 (Name und title bleiben). */
+.ar-step {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.ar-step__icon,
+.ar-back__icon {
+  display: inline-grid;
+}
+
+.ar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+}
+
+.ar-empty {
+  margin: var(--space-2);
+  color: var(--wb-text-3);
+}
+
+.ar-empty[hidden] {
+  display: none;
+}
+
+.ar-strand {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2) var(--space-3);
+  overflow: auto;
+  overflow-anchor: none;
+  list-style: none;
+}
+
+.ar-strand[hidden] {
+  display: none;
+}
+
+/* Zeilen des Strangs wie die Zeilen links: Radius 6, überfahren --wb-panel-hover, gewählt --wb-selected mit Strich 3 px. */
+.ar-item {
+  position: relative;
+  margin: 0 0 var(--wb-space-1);
+  border-radius: var(--wb-radius-control);
+}
+
+.ar-item[data-selected="true"] {
+  background: var(--wb-selected);
+}
+
+.ar-item[data-selected="true"]::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--wb-accent);
+}
+
+.ar-item__head {
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  min-height: var(--wb-row-height);
+  padding: 2px var(--wb-space-1);
+  border-radius: var(--wb-radius-control);
+  cursor: pointer;
+}
+
+.ar-item__head:hover {
+  background: var(--wb-panel-hover);
+}
+
+/* Der Kopf liegt über dem Grund der Zeile: „gewählt“ bleibt auch unter der Maus sichtbar. */
+.ar-item[data-selected="true"] > .ar-item__head:hover {
+  background: transparent;
+}
+
+.ar-item__toggle,
+.ar-group__toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 var(--wb-space-1);
+  border: 0;
+  border-radius: var(--wb-radius-chip);
+  background: transparent;
+  color: var(--wb-text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ar-group__icon {
+  display: inline-grid;
+}
+
+.ar-item__time {
+  flex: none;
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-caption);
+}
+
+.ar-item__symbol {
+  flex: none;
+  display: inline-grid;
+  color: var(--wb-text-2);
+}
+
+/* Wort der Art, nur wo der Kopf es nicht sagt; caption wie die Fundstellen links, nie versteckt. */
+.ar-item__kind {
+  flex: none;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+/* Kopf ohne den Umschalter; im Fluss des Kopfs wie zuvor. */
+.ar-item__info {
+  display: contents;
+}
+
+/* Workflow-Lauf: Phasen mit den Agenten als Links, unter dem Kopf des Eintrags. */
+.ar-run {
+  margin: 0 0 var(--space-half) 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-run__phase {
+  overflow-wrap: anywhere;
+}
+
+.ar-run__title {
+  color: var(--wb-text-3);
+}
+
+.ar-window-more {
+  margin-top: 2px;
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+}
+
+.ar-item__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ar-item__preview {
+  min-width: 0;
+  color: var(--wb-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ar-item--prompt .ar-item__label,
+.ar-item--result .ar-item__label {
+  font-weight: 600;
+}
+
+.ar-item--muted .ar-item__label {
+  color: var(--wb-text-2);
+}
+
+.ar-item--error :is(.ar-item__symbol, .ar-item__kind, .ar-item__label) {
+  color: var(--wb-error);
+}
+
+/* abgelehnt: Warnfarbe statt Fehlerfarbe (das Wort „abgelehnt“ steht im Kopf). */
+.ar-item--rejected :is(.ar-item__symbol, .ar-item__kind, .ar-item__label) {
+  color: var(--wb-warn);
+}
+
+.ar-item__body {
+  margin: 0 0 var(--space-1) 28px;
+  padding: var(--space-half) var(--space-1);
+  border-left: 1px solid var(--wb-line);
+}
+
+.ar-item__body[hidden] {
+  display: none;
+}
+
+.ar-field + .ar-field,
+.ar-field + .ar-raw {
+  margin-top: var(--space-1);
+}
+
+.ar-field__label {
+  display: block;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+.ar-field__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--wb-fs-reading);
+}
+
+.ar-field__pre,
+.ar-raw__lines,
+.ar-diff {
+  margin: 2px 0 0;
+  padding: var(--space-half) var(--space-1);
+  overflow-x: auto;
+  border-radius: var(--wb-radius-control);
+  background: var(--term-background);
+  color: var(--term-foreground);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ar-raw__lines[hidden] {
+  display: none;
+}
+
+.ar-field__path {
+  font-family: var(--wb-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.ar-window-hint {
+  color: var(--wb-text-3);
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+}
+
+.ar-diff__line--add { background: var(--wb-diff-add-bg); color: var(--wb-diff-add); }
+.ar-diff__line--del { background: var(--wb-diff-del-bg); color: var(--wb-diff-del); }
+.ar-diff__line--hunk { background: var(--wb-diff-hunk-bg); color: var(--wb-diff-hunk); }
+.ar-diff__line--dim { color: var(--wb-text-3); }
+
+.ar-raw {
+  margin-top: var(--space-1);
+}
+
+.ar-group__head {
+  padding: 2px var(--space-half);
+  color: var(--wb-text-2);
+}
+
+.ar-group__items {
+  margin: 0 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.ar-group__items[hidden] {
+  display: none;
+}
+
+/* Fundstellen: alle markiert, die aktuelle mit Rahmen. */
+mark.ar-mark {
+  border-radius: 2px;
+  background: var(--wb-match);
+  color: var(--wb-text);
+}
+
+/* Eingeklappte Einträge: Zahl der Fundstellen und markierter Begriff in der Vorschau, im Stil der Marken. */
+.ar-item__hits {
+  flex: none;
+  color: var(--wb-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ar-item__hit {
+  border-radius: 2px;
+  background: var(--wb-match);
+  color: var(--wb-text);
+}
+
+mark.ar-mark--active {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: 1px;
+  font-weight: 600;
+}
+
+/* ---------- Rechts: Dateien (5.5) ---------- */
+
+.ar-files {
+  overflow: auto;
+  padding: 0 var(--space-1) var(--space-2);
+  border-left: 1px solid var(--wb-line);
+}
+
+/* Spaltenkopf 40 px. */
+.ar-files__title {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+
+.ar-files__title,
+.ar-files__heading {
+  margin: 0 0 var(--space-half);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+}
+
+.ar-files__heading {
+  margin-top: var(--space-2);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--wb-line);
+}
+
+.ar-files__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-files__empty {
+  margin: 0;
+  color: var(--wb-text-3);
+}
+
+.ar-file__button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
+  width: 100%;
+  padding: 2px var(--space-half);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ar-file__button:hover,
+.ar-file[data-menu-open="true"] > .ar-file__button {
+  background: var(--wb-panel-hover);
+}
+
+.ar-file__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ar-file__dir {
+  flex-basis: 100%;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+  overflow-wrap: anywhere;
+}
+
+.ar-file__stats {
+  font-family: var(--wb-font-mono);
+  color: var(--wb-text-2);
+}
+
+.ar-file__times {
+  color: var(--wb-text-2);
+}
+
+/* ---------- Fußzeile ---------- */
+
+/* Fuß (.wb-winfoot in cockpit.css: 32 px, caption, tabellarische Ziffern). Die Teile stehen als Spans mit „ · “ dazwischen, deshalb
+   Fließtext statt Flex und Höhe nach Inhalt (lange Warnungen brechen um): 8 + 16 + 8 = 32 px bei einer Zeile. */
+.ar-foot {
+  display: block;
+  height: auto;
+  min-height: 32px;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+
+.ar-foot__warn {
+  color: var(--wb-warn);
+  font-weight: 600;
+}
+
+/* ---------- Dialoge: Packen, gepackte Archive, Ablageorte ---------- */
+
+/* Deckende Ebene wie „Öffnen mit …“ (files.css): fest über der Seite, ändert keine Größe, fängt jeden Klick daneben ab. */
+.ar-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  background: var(--wb-scrim);
+}
+
+.ar-dialog[hidden] {
+  display: none;
+}
+
+.ar-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: var(--wb-space-5) var(--wb-space-6);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: 0 8px 24px var(--wb-shadow-color);
+  font-size: var(--wb-fs-reading);
+}
+
+.ar-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ar-dialog__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ar-dialog__text,
+.ar-dialog__hint {
+  margin: 0;
+  color: var(--wb-text-2);
+  line-height: 20px;
+}
+
+.ar-dialog__hint {
+  color: var(--wb-text-3);
+}
+
+.ar-dialog__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ar-dialog__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.ar-dialog__label {
+  color: var(--wb-text-3);
+}
+
+.ar-dialog__input {
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font: inherit;
+}
+
+.ar-dialog__input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.ar-dialog__status,
+.ar-dialog__progress,
+.ar-dialog__line {
+  margin: 0;
+  min-height: 20px;
+  color: var(--wb-text);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ar-dialog__status[hidden],
+.ar-dialog__progress[hidden],
+.ar-dialog__result[hidden] {
+  display: none;
+}
+
+.ar-dialog__status--warn,
+.ar-dialog__warn {
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-warn-bg);
+  color: var(--wb-warn);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ar-dialog__result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.ar-dialog__zips {
+  margin: 0;
+  padding-left: var(--space-2);
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.ar-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.ar-dialog__button:disabled {
+  color: var(--wb-text-3);
+  cursor: default;
+}
+
+.ar-dialog__primary:not(:disabled) {
+  border-color: var(--wb-accent);
+}
+
+.ar-dialog__button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.ar-dialog__list,
+.ar-dialog__locations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+/* Eintrag eines gepackten Archivs: ganze Breite, Name oben, Zeitraum · Größe · Ort darunter. */
+.ar-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ar-entry:hover {
+  background: var(--wb-control-hover);
+}
+
+.ar-entry:active {
+  background: var(--wb-control-pressed);
+}
+
+.ar-entry:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.ar-entry__name,
+.ar-entry__meta {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ar-entry__meta {
+  color: var(--wb-text-2);
+}
+
+/* Ort: Beschriftung und Pfad, darunter Größe und freier Platz, rechts die Knöpfe. */
+.ar-loc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-half) var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+}
+
+.ar-loc__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.ar-loc__label {
+  color: var(--wb-text-2);
+  font-weight: 600;
+}
+
+.ar-loc__folder,
+.ar-loc__meta {
+  overflow-wrap: anywhere;
+}
+
+.ar-loc__actions {
+  display: flex;
+  gap: var(--space-half);
+}
+
+/* Zustand je Ort: Symbol + Wort + Farbe, darunter über die ganze Breite; „läuft“ mit dem Haken in
+   --wb-state-done, Warnungen (angehalten, zu wenig Platz, ungültig) ganz in --wb-warn, „nur lesend“ mit ⓘ in --wb-info, sonst gedimmt. */
+.ar-loc__state {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: flex-start;
+  gap: var(--space-half);
+  min-width: 0;
+  color: var(--wb-text-2);
+}
+
+.ar-loc__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  height: 20px;
+  color: var(--wb-text-3);
+}
+
+.ar-loc__icon:empty {
+  display: none;
+}
+
+.ar-loc__state[data-state="running"] .ar-loc__icon {
+  color: var(--wb-state-done);
+}
+
+.ar-loc__state[data-state="former"] .ar-loc__icon {
+  color: var(--wb-info);
+}
+
+.ar-loc__state[data-warn="true"],
+.ar-loc__state[data-warn="true"] .ar-loc__icon {
+  color: var(--wb-warn);
+}
+
+.ar-loc__meta {
+  min-width: 0;
+  line-height: 20px;
+}
+
+.ar-loc__room {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--wb-warn);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Abschnitte des Dialogs „Ablageorte“ und Frage beim Ordnerwechsel ---------- */
+
+/* Liste und Frage sind zwei Schritte desselben Kastens; der jeweils andere ist verborgen. */
+.ar-dialog__step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ar-dialog__step[hidden],
+.ar-ask[hidden] {
+  display: none;
+}
+
+.ar-locs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.ar-locs + .ar-locs {
+  margin-top: var(--space-1);
+}
+
+/* Kopf: Überschrift, „ⓘ“, Zusatz; der Knopf „Projekt hinzufügen …“ rechts. Bricht im schmalen Fenster um. */
+.ar-locs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-half) var(--space-1);
+  min-height: 28px;
+}
+
+.ar-locs__title {
+  margin: 0;
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-reading);
+  font-weight: 600;
+}
+
+.ar-locs__note {
+  color: var(--wb-text-3);
+}
+
+.ar-locs__action {
+  display: flex;
+  margin-left: auto;
+}
+
+/* „ⓘ“: echter Knopf mit Symbol info (24 × 24), aufgeklappt mit Grund wie ein gedrückter Knopf; der Satz steht darunter. */
+.ar-info {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-info);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ar-info:hover {
+  background: var(--wb-control-hover);
+}
+
+.ar-info[aria-expanded="true"] {
+  border-color: var(--wb-control-line);
+  background: var(--wb-control);
+}
+
+.ar-info:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.ar-locs__explain {
+  margin: 0;
+  color: var(--wb-text-2);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ar-locs__explain[hidden] {
+  display: none;
+}
+
+.ar-locs__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.ar-locs__none {
+  margin: 0;
+  color: var(--wb-text-3);
+}
+
+/* Titel, Satz, „Bisher“/„Neu“, Knöpfe „Ja“ (Akzentrahmen), „Nein“, „Abbrechen“, darunter der Zusatz zu „Nein“. */
+.ar-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ar-ask__title {
+  margin: 0;
+  color: var(--wb-text);
+  font-size: var(--wb-fs-reading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ar-ask__text {
+  margin: 0;
+  color: var(--wb-text);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ar-ask__where {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  color: var(--wb-text-2);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.ar-ask__where[hidden] {
+  display: none;
+}
+
+.ar-ask__actions {
+  justify-content: flex-start;
+}
+
+/* ---------- Kontrastmodus ---------- */
+
+@media (forced-colors: active) {
+  mark.ar-mark,
+  .ar-item__hit {
+    background: Mark;
+    color: MarkText;
+  }
+
+  mark.ar-mark--active {
+    outline-color: Highlight;
+  }
+
+  .ar-row[data-selected="true"] > .ar-row__button {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .ar-row[data-selected="true"] > .ar-row__button::before {
+    background: Highlight;
+  }
+
+  .ar-item[data-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .ar-item[data-selected="true"]::before {
+    background: Highlight;
+  }
+}

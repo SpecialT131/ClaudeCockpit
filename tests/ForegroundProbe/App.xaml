@@ -1,0 +1,12 @@
+<!--
+  App.xaml – Anwendung des Prüfprogramms X1 (ForegroundProbe)
+  Zweck: ohne StartupUri; App.xaml.cs liest die Befehlszeile, startet die Rolle (Ziel oder Sender) und beendet sich danach.
+  Stand: 2026-11-20
+-->
+<Application x:Class="ForegroundProbe.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+    </Application.Resources>
+</Application>

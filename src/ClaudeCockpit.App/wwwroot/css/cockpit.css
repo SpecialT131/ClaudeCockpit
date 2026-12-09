@@ -1,0 +1,2620 @@
+/*
+  cockpit.css – Aufbau und Gestaltung des Hauptfensters
+  Zweck: Zeile .workspace über der Statusleiste;
+         Hinweisleiste, Suchleiste und Ende-Anzeige überlagern den Terminalbereich und ändern seine Größe nie. Nur Variablen aus tokens.css, keine Farbwerte (PageMarkupTests).
+  Stand: 2026-12-04
+*/
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-body);
+  line-height: 1.4;
+}
+
+/* Vor dem Handschlag: durchsichtig, damit der Hintergrund des Hosts gilt (tokens.css). */
+html:not([data-theme]) body {
+  background: transparent;
+}
+
+html:not([data-theme]) .app {
+  visibility: hidden;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.visually-hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Arbeitsfläche: Terminalbereich, Ziehgriff, Seitenleiste ---------- */
+
+.workspace {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ---------- Terminalbereich ---------- */
+
+.terminal-area {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--term-background);
+}
+
+/* Reiterleiste: immer über
+   dem Terminal, auch ohne offene Datei. Höhe = --view-tabs-height, das Terminal beginnt darunter. Grund --wb-bg; die Linie unten
+   (--wb-panel-line) ist ein box-shadow innen (kein Rand): der gewählte Reiter malt darüber und geht in Terminal bzw. Vorschau über,
+   und nichts ragt senkrecht über. Überlauf ohne Bildlaufleiste (sie verdeckte in 32 px die Namen); gerollt wird
+   mit dem Mausrad oder den Pfeilen an den überlaufenden Kanten (.view-tabs__arrow, view-tabs.js), der gewählte Reiter rückt
+   waagerecht in den Blick, „Terminal“ bleibt angeheftet. Reiter und Abzeichen: preview-pane.css. */
+.view-tabs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--view-tabs-height);
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 var(--space-1);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  background: var(--wb-bg);
+  box-shadow: inset 0 -1px 0 var(--wb-panel-line);
+}
+
+/* Pfeile an den überlaufenden Kanten: 24 × 24, angeheftet neben „Terminal“ bzw. den Balken (view-tabs.js setzt
+   --view-tabs-left-inset und --view-tabs-right-inset auf deren Breite), ohne eigene Breite im Fluss (negativer Rand = 24 px Breite + 2 px gap der Leiste), damit
+   ihr Erscheinen die Reiter um keinen Pixel verschiebt. Nie in der Tab-Folge (tabindex -1); verborgen, solange die Kante nicht überläuft. */
+.view-tabs__arrow {
+  position: sticky;
+  z-index: 2;
+  flex: none;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-bg);
+  color: var(--wb-text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.view-tabs__arrow--left {
+  left: calc(var(--view-tabs-left-inset, 0px) - var(--space-1));
+  margin-right: -26px;
+}
+
+.view-tabs__arrow--right {
+  right: calc(var(--view-tabs-right-inset, 0px) - var(--space-1));
+  margin-left: -26px;
+}
+
+.view-tabs__arrow:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+/* Nutzungsbalken: „Woche“ und „Kontext“
+   rechts in der Reiterleiste, angeheftet wie „Terminal“ links (eigene Fläche über den Reitern, Ausgleich des Innenabstands der
+   Leiste). Je Balken Beschriftung (Beschriftung --wb-text-2), Spur 48 × 4 mit Füllung (--usage-percent; Farbe nach data-level:
+   --wb-state-done, ab 80 % --wb-warn, ab 95 % --wb-error, der Kontext sonst --wb-accent) und Wert in Bahnschrift 12 mit
+   tabellarischen Ziffern; bei „warn“ und „high“ dazu ein Zeichen (!, !!) – die Stufe steht damit nie nur in der Farbe. Ohne
+   Angabe (data-nodata) fehlt die Spur, der Wert heißt „keine Angabe“. Bei wenig Platz bleiben nur die Zahlen. Keine Animation und kein Übergang. Im Kontrastmodus Systemfarben. */
+.usage-bars {
+  position: sticky;
+  right: calc(-1 * var(--space-1));
+  z-index: 1;
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: stretch;
+  margin-left: auto;
+  padding-left: var(--space-half);
+  background: var(--wb-bg);
+  box-shadow: inset 0 -1px 0 var(--wb-panel-line);
+}
+
+.usage-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control) var(--wb-radius-control) 0 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: 400 12px/16px var(--wb-font-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.usage-bar:hover {
+  background: var(--wb-control-hover);
+}
+
+.usage-bar:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.usage-bar__label {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--wb-text-2);
+}
+
+.usage-bar__track {
+  flex: none;
+  width: 48px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--wb-track);
+}
+
+.usage-bar__fill {
+  display: block;
+  width: var(--usage-percent, 0%);
+  height: 100%;
+  border-radius: 2px;
+  background: var(--wb-state-done);
+}
+
+.usage-bar[data-bar="context"] .usage-bar__fill {
+  background: var(--wb-accent);
+}
+
+.usage-bar[data-level="warn"] .usage-bar__fill {
+  background: var(--wb-warn);
+}
+
+.usage-bar[data-level="high"] .usage-bar__fill {
+  background: var(--wb-error);
+}
+
+.usage-bar__mark {
+  font-weight: 700;
+}
+
+.usage-bar[data-level="warn"] .usage-bar__mark {
+  color: var(--wb-warn);
+}
+
+.usage-bar[data-level="high"] .usage-bar__mark {
+  color: var(--wb-error);
+}
+
+.usage-bar__mark:empty {
+  display: none;
+}
+
+.usage-bar__value {
+  min-width: 3ch;
+  text-align: right;
+  color: var(--wb-text);
+  font: 400 12px/16px var(--wb-font-head);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-bar[data-nodata] .usage-bar__value {
+  min-width: 0;
+  text-align: left;
+  color: var(--wb-text-3);
+  font: 400 12px/16px var(--wb-font-small);
+}
+
+/* Reicht der Platz in der Leiste nicht, setzt usage-bars.js die Klasse --compact; die
+   Fensterbreite unter 800 px gilt zusätzlich als Untergrenze. Ohne Angabe bleibt die Beschriftung stehen: das Wort „keine
+   Angabe“ allein sagte nicht, welcher Balken gemeint ist. */
+.usage-bars--compact .usage-bar:not([data-nodata]) .usage-bar__label,
+.usage-bars--compact .usage-bar__track {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .usage-bar:not([data-nodata]) .usage-bar__label,
+  .usage-bar__track {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .usage-bar__track {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    forced-color-adjust: none;
+  }
+
+  .usage-bar__fill,
+  .usage-bar[data-bar="context"] .usage-bar__fill,
+  .usage-bar[data-level="warn"] .usage-bar__fill,
+  .usage-bar[data-level="high"] .usage-bar__fill {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .usage-bar:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* Das Terminal beginnt unter der Reiterleiste und ändert seine Größe durch Reiter nie (13.4): Öffnen, Wechseln und
+   Schließen ändern nur die Vorschau-Ebene darüber. Eigene Stapelebene: die z-index-Werte von xterm.js (bis 11, z. B.
+   die Bildlaufleiste) bleiben darin, die Vorschau (z-index 8) deckt das ganze Terminal. Nie display/visibility. */
+.terminal-host {
+  position: absolute;
+  inset: var(--view-tabs-height) 0 0 0;
+  isolation: isolate;
+  box-sizing: content-box;
+  padding: var(--term-padding);
+}
+
+/* Vorschau als deckende Ebene über dem Terminal: unter Schublade (9) und Überlagerungen (10).
+   Das Terminal darunter läuft weiter und folgt Fenster und Seitenleiste. Inhalt: preview-pane.css. */
+.preview-layer {
+  position: absolute;
+  top: var(--view-tabs-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  background: var(--term-background);
+  color: var(--wb-text);
+}
+
+/* ---------- Schaltflächen ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-control);
+  color: var(--wb-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--wb-control-hover);
+}
+
+.button:active {
+  background: var(--wb-control-pressed);
+}
+
+/* Akzentfarbe statt Fokusfarbe: sonst sähe „Neu starten“ fokussiert aus, obwohl der Fokus im Terminal liegt. Die Fokusfarbe steht nur bei :focus-visible (PageMarkupTests). */
+.button--primary {
+  border-color: var(--wb-accent);
+}
+
+/* Hauptaktion gefüllt: an einer Stelle für alle Seiten des Cockpits – Hinweise, Ende-Anzeige, Dialoge,
+   Rückfragen, Kopf der Nebenfenster. Höhe und Innenabstand setzt jeder Ort selbst. Die Zentrale (data-surface="central") sieht
+   .button--primary unverändert. Überfahren: --wb-accent-hover (kein Filter); im Kontrastmodus Highlight/HighlightText. */
+:root[data-surface="cockpit"] .button--primary {
+  border-color: var(--wb-accent);
+  background: var(--wb-accent);
+  color: var(--wb-on-accent);
+  font-weight: 600;
+}
+
+:root[data-surface="cockpit"] .button--primary:hover,
+:root[data-surface="cockpit"] .button--primary:active {
+  background: var(--wb-accent-hover);
+}
+
+/* Gesperrt: die Füllung bleibt (tasks.css setzt sonst unter der Maus den Grund gewöhnlicher Knöpfe unter --wb-on-accent). */
+:root[data-surface="cockpit"] .button--primary[aria-disabled="true"]:hover,
+:root[data-surface="cockpit"] .button--primary[aria-disabled="true"]:active {
+  background: var(--wb-accent);
+}
+
+/* Zerstörende Handlung (Löschen …): Textfarbe Fehler, sonst ein gewöhnlicher Knopf; wie in der Zentrale. */
+:root[data-surface="cockpit"] .button--danger {
+  color: var(--wb-error);
+}
+
+@media (forced-colors: active) {
+  :root[data-surface="cockpit"] .button--primary {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  :root[data-surface="cockpit"] .button--primary:hover,
+  :root[data-surface="cockpit"] .button--primary:active,
+  :root[data-surface="cockpit"] .button--primary[aria-disabled="true"]:hover,
+  :root[data-surface="cockpit"] .button--primary[aria-disabled="true"]:active {
+    background: Highlight;
+  }
+}
+
+.button__icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* Branch-Symbol: ⎇ (U+2387) fehlt Segoe UI Variable und Cascadia Mono, das
+   Ersatzzeichen las sich wie „⌐“. Das SVG folgt Schriftgröße und Farbe der Zeile (currentColor, auch im
+   Kontrastmodus) – Statusleiste, Kopf der git-Liste, Kachel und Kopf der Detailansicht. */
+.branch-icon {
+  display: inline-block;
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.2em;
+}
+
+/* Im Knopf der Statusleiste steht es allein in .status-symbol (Abstand zum Text: gap des Knopfs). */
+.status-symbol > .branch-icon {
+  display: block;
+  margin-inline-end: 0;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--wb-control-hover);
+}
+
+.icon-button:active {
+  background: var(--wb-control-pressed);
+}
+
+.button:focus-visible,
+.icon-button:focus-visible,
+.search-bar__input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- Überlagerungen oben: Suchleiste, Hinweisleiste ---------- */
+
+.overlay-top {
+  position: absolute;
+  top: calc(var(--view-tabs-height) + var(--space-1));
+  left: var(--space-2);
+  right: var(--space-3);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  pointer-events: none;
+}
+
+.overlay-top > * {
+  pointer-events: auto;
+}
+
+.banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.banner-stack:empty {
+  display: none;
+}
+
+/* Hauptfenster: höchstens 560 px breit; in den Nebenfenstern steht der Stapel in voller Breite. */
+.overlay-top > .banner-stack {
+  max-width: var(--overlay-width);
+  pointer-events: none;
+}
+
+/* Der Stapel selbst fängt keine Maus: neben dem rechtsbündigen Knopf „‹n› weitere“ bliebe sonst eine tote Fläche über dem Terminal
+   (Klicks, Markieren, Mausrad, auch in Claudes Vollbild). pointer-events erbt – die Kinder (Karten, Knopf) brauchen das ausdrückliche auto. */
+.overlay-top > .banner-stack > * {
+  pointer-events: auto;
+}
+
+/* Karte: deckend, Rand --wb-card-line (Fehler: --wb-error-line), Radius 10, Schatten --wb-shadow-2, kein Glas
+   über dem Terminal. Innenabstand 8 6 8 12; Knöpfe 28 px, der Text 20/28 mit 4 px Luft, damit eine Zeile 28 px hoch ist. Die
+   Zeilen der Zentrale (.wb-toast) überschreiben Rand, Fläche, Abstand und Schrift in central.css. */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 8px 6px 8px 12px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: 10px;
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: var(--wb-shadow-2);
+  font-size: var(--wb-fs-reading);
+  line-height: 20px;
+}
+
+/* Eine Zeile, die der gefaltete Stapel verbirgt (banner-bar.js); display: flex stünde sonst über [hidden]. */
+.banner[hidden] {
+  display: none;
+}
+
+.banner[data-level="error"] {
+  border-color: var(--wb-error-line);
+}
+
+.banner__symbol {
+  flex: none;
+  margin-top: 6px;
+  color: var(--wb-info);
+}
+
+.banner__label {
+  flex: none;
+  color: var(--wb-text);
+}
+
+.banner[data-level="warn"] .banner__symbol {
+  color: var(--wb-warn);
+}
+
+.banner[data-level="error"] .banner__symbol {
+  color: var(--wb-error);
+}
+
+.banner__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Luft über und unter dem Text (Zeile 28 px): nur im Cockpit – die Zeilen der Zentrale (.wb-toast) behalten ihre Höhe. */
+.banner:not(.wb-toast) .banner__text {
+  flex: 1 1 260px;
+  padding-block: 4px;
+}
+
+/* Umbruch der Karte im Cockpit: Der Text bleibt mindestens ≈ 260 px breit; reichen die Aktionen nicht daneben, stehen sie
+   in einer zweiten Zeile rechtsbündig, ✕ bleibt oben rechts (absolut; die Reihenfolge im DOM und damit die Fokusreihenfolge bleibt). Die
+   Zeilen der Zentrale (.wb-toast) behalten ihren Aufbau. */
+.banner:not(.wb-toast) {
+  position: relative;
+  flex-wrap: wrap;
+  padding-right: 40px;
+}
+
+.banner:not(.wb-toast) .banner__text + .banner__action {
+  margin-inline-start: auto;
+}
+
+/* Zwei oder mehr Aktionen bleiben zusammen: der Text nimmt die ganze erste Zeile, die Aktionen stehen gemeinsam rechts darunter. Die Breite lässt
+   Platz für das Symbol (16 px, .wb-icon) und den Abstand davor, damit der Text neben dem Symbol bleibt. */
+.banner:not(.wb-toast):has(.banner__action + .banner__action) .banner__text {
+  flex-basis: calc(100% - 16px - var(--space-1));
+}
+
+.banner:not(.wb-toast) .banner__close {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+}
+
+/* Aktionen: 28 px; die erste gefüllt (.button--primary), „Nicht mehr fragen“ und „Ausblenden“ als Textknopf
+   (.button--text); „Anzeigen“ und „In der Zentrale“ sind Aktionen wie jede andere und schrumpfen nicht. */
+.banner__action {
+  flex: none;
+  height: 28px;
+}
+
+.banner__action.button--text {
+  border-color: transparent;
+  background: transparent;
+  color: var(--wb-accent-text);
+}
+
+.banner__action.button--text:hover {
+  background: var(--wb-control-hover);
+}
+
+/* „Hinweis schließen“: 28 × 28 (die Fläche kommt von .icon-button, ✕ überfährt --wb-control-hover). */
+.banner__close {
+  width: 28px;
+  height: 28px;
+  color: var(--wb-text-2);
+}
+
+/* „‹n› weitere“ / „Weniger“ unter dem sichtbaren Hinweis: 24 px, deckend wie die Karte, rechtsbündig; das Symbol steht dahinter. */
+.banner__more {
+  align-self: flex-end;
+  gap: var(--space-half);
+  height: 24px;
+  border-color: var(--wb-card-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-raised);
+  color: var(--wb-text-2);
+  box-shadow: var(--wb-shadow-2);
+  font-size: var(--wb-fs-body);
+}
+
+.banner__more:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.banner__more-text {
+  white-space: nowrap;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-half);
+  padding: var(--space-half);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  box-shadow: 0 8px 24px var(--wb-shadow-color);
+  font-size: var(--wb-fs-reading);
+}
+
+.search-bar__input {
+  width: 240px;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-bg);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-reading);
+}
+
+.search-bar__input::placeholder {
+  color: var(--wb-text-3);
+  opacity: 1;
+}
+
+.search-bar__count {
+  min-width: 88px;
+  padding: 0 var(--space-half);
+  color: var(--wb-text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Suchleiste des Terminals: deckende Karte (Radius 10, --wb-raised, Rand --wb-card-line, Schatten
+   --wb-shadow-2), Feld 28 px mit Lupe, Zähler als Beschriftung mit gleich breiten Ziffern, Knöpfe 28 × 28. Nur #search-bar: die Suche
+   der Vorschau-Reiter und der Zentrale (.search-bar.preview__find) behält ihre Gestalt. Die Leiste ist bewusst 38 px hoch (Feld 28 +
+   2 × 4 Innenabstand + 2 Rand), --search-bar-height bleibt bewusst 34 px: sie überlagert das Terminal und hängt an keinem
+   Token; das Token gilt nur für die Suchzeilen von Vorschau und Nutzung. */
+#search-bar {
+  gap: var(--wb-space-1);
+  padding: var(--wb-space-1);
+  border-color: var(--wb-card-line);
+  border-radius: 10px;
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: var(--wb-shadow-2);
+}
+
+#search-bar .search-bar__field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+#search-bar .search-bar__lead {
+  position: absolute;
+  left: var(--wb-space-2);
+  display: inline-flex;
+  color: var(--wb-text-3);
+  pointer-events: none;
+}
+
+#search-bar .search-bar__input {
+  width: 240px;
+  height: 28px;
+  padding: 0 var(--wb-space-2) 0 30px;
+  border-color: var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-field);
+  color: var(--wb-text);
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-body);
+}
+
+#search-bar .search-bar__input::placeholder {
+  color: var(--wb-text-3);
+}
+
+#search-bar .search-bar__count {
+  min-width: 88px;
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-small);
+  font-size: var(--wb-fs-caption);
+  line-height: var(--wb-lh-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+#search-bar .icon-button {
+  width: 28px;
+  height: 28px;
+  color: var(--wb-text-2);
+}
+
+#search-bar .icon-button:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+/* ---------- Ende-Anzeige ---------- */
+
+/* Karte: deckend (--wb-raised, Radius 10, Rand --wb-card-line, Schatten --wb-shadow-2), unten
+   mittig, höchstens 48em; Innenabstand 8 8 8 14. Links das Zustandsfeld 28 × 28, damit das Quadrat von „beendet“ allein nicht wie ein
+   Kontrollkästchen aussieht. Zustand immer mit Symbol, Wort und Farbe. */
+.exit-panel {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-2);
+  z-index: 10;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(calc(100% - 2 * var(--space-2)), 48em);
+  box-sizing: border-box;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: 10px;
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: var(--wb-shadow-2);
+  font-size: var(--wb-fs-reading);
+}
+
+.exit-panel__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-space-3);
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Zustandsfeld: Grund 14 % und Rand 38 % der Zustandsfarbe (currentColor über color-mix); ein Browser ohne color-mix verwirft die
+   zweite Angabe und behält den neutralen Grund und Rand davor. */
+.exit-panel__state {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border: 1px solid var(--wb-card-line);
+  border-color: color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: 8px;
+  background: var(--wb-card);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: var(--wb-state-ended);
+}
+
+.exit-panel[data-level="error"] .exit-panel__state {
+  color: var(--wb-error);
+}
+
+#exit-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Satz nach /bg: eigene Zeile unter Zustand und Knöpfen (im DOM dazwischen, damit ein Bildschirmleser
+   ihn nach „Claude beendet“ liest; nicht fokussierbar, die Tab-Folge bleibt). Die Anzeige wird dafür so breit wie ihr
+   Inhalt, höchstens 48em und nie breiter als das Terminal; der Satz bricht darin um. Text in der Textfarbe der Anzeige
+   (kein neues Farbpaar). Der Satz ist eine Beschriftung in --wb-text-2. */
+.exit-panel:has(> .exit-panel__note:not([hidden])) {
+  flex-wrap: wrap;
+  row-gap: var(--space-half);
+  width: max-content;
+  max-width: min(calc(100% - 2 * var(--space-2)), 48em);
+}
+
+.exit-panel__note {
+  order: 1;
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-bottom: var(--space-half);
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-small);
+  font-size: var(--wb-fs-caption);
+  line-height: var(--wb-lh-caption);
+}
+
+.exit-panel__actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+/* Knöpfe 28 px mit Symbol vor dem Wort; „Neu starten“ gefüllt wie die Hauptaktion der Hinweise. */
+.exit-panel__actions .button {
+  height: 28px;
+  gap: var(--wb-space-2);
+}
+
+.exit-panel__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+/* ---------- Detailansicht in der Karte der Schublade ---------- */
+
+/* Kind der Karte direkt nach #sidebar-panel-agents: Breite = Karte, Höhe = der Rest unter dem Kopf. Rand, Rundung und Schatten trägt
+   die Karte, die Detailansicht nur den Grund. Den Inhalt gestaltet agents.css (auch im Agentenfenster, deshalb steht die Lage
+   nur hier). Sie liegt nicht mehr über dem Terminal: kein z-index, kein .overlay-top-Ausweichen. */
+.sidebar__card > .agent-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--wb-panel);
+}
+
+@media (forced-colors: active) {
+  .sidebar__card > .agent-detail {
+    background: Canvas;
+  }
+}
+
+/* Offen und Reiter „Agenten“: die Detailansicht steht statt der Kachelliste (die Kacheln bleiben im DOM, nur verborgen). Auf einem anderen
+   Reiter ist die Detailansicht verborgen, bleibt aber offen: zurück auf „Agenten“ zeigt sie wieder. */
+.sidebar[data-detail="open"] #sidebar-panel-agents {
+  display: none;
+}
+
+.sidebar:not([data-tab="agents"]) .agent-detail {
+  display: none;
+}
+
+/* Aktiver Vorschau-Reiter: Die Hinweise liegen unter seiner Kopfzeile und, ist seine
+   Suche offen, auch unter ihr – sie verdecken weder Reiterleiste noch Kopfzeile noch Suchfeld (die Suchleiste des
+   Terminals ist dann zu, main.js). Bei aktivem „Terminal“ bleibt die Lage unter der Reiterleiste. */
+.terminal-area:has(> .preview-layer:not([hidden])) .overlay-top {
+  top: calc(var(--view-tabs-height) + var(--preview-head-height) + var(--space-1));
+}
+
+.terminal-area:has(> .preview-layer:not([hidden]) > .preview:not([hidden]) > .preview__find:not([hidden])) .overlay-top {
+  top: calc(var(--view-tabs-height) + var(--preview-head-height) + var(--space-1) + var(--search-bar-height) + var(--space-1));
+}
+
+/* ---------- Seitenleiste ---------- */
+
+/* Die Schublade ist ein Rahmen aus --wb-bg mit 8 px Innenabstand (--wb-card-gap) und trägt eine
+   Karte (.sidebar__card); die äußere Breite bleibt --sidebar-width mit border-box. */
+.sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width);
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--wb-card-gap);
+  background: var(--wb-bg);
+  color: var(--wb-text);
+}
+
+.sidebar__card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--wb-panel);
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  overflow: hidden;
+}
+
+@media (forced-colors: active) {
+  .sidebar__card {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Kopf der Schublade: 40 px, Linie unten --wb-line; er ist Container „sidebar-head“, damit die Reiter
+   nach seiner Breite (nicht der des Fensters) zwischen Symbol mit Wort und nur Symbol wechseln. */
+.sidebar__head {
+  container: sidebar-head / inline-size;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--wb-space-2);
+  height: var(--sidebar-head-height);
+  box-sizing: border-box;
+  padding: 0 var(--wb-space-2) 0 var(--wb-space-1);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+/* Die Reiter füllen die Höhe des Kopfs; der gewählte überdeckt mit seinem Strich die untere Linie (margin-bottom: -1px). */
+.sidebar__tabs {
+  flex: 1 1 auto;
+  align-self: stretch;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Kein overflow am Reiter selbst (Strich und Fokusring bleiben ganz): Nur das Wort des gewählten Reiters darf kürzen. */
+.sidebar__tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--wb-text-2);
+  font: 400 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sidebar__tab:hover {
+  background: var(--wb-panel-hover);
+}
+
+.sidebar__tab[aria-selected="true"] {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--wb-text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+}
+
+.sidebar__tab-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar__tab[aria-selected="true"] .sidebar__tab-icon {
+  color: var(--wb-accent-text);
+}
+
+.sidebar__tab-count {
+  flex: none;
+}
+
+.sidebar__tab[aria-selected="true"] .sidebar__tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar__tab:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Zu schmal: nicht gewählte Reiter zeigen nur ihr Symbol. Wort und Zahl bleiben sichtbar versteckt (nicht display: none), damit
+   der Name des Reiters für Bildschirmleser bleibt; der Punkt „neu“ bleibt sichtbar. ohne Abzeichen 520 px, mit sichtbarem Abzeichen 580 px – breiter als der Container der breitesten
+   Schublade (570 px), mit Abzeichen zeigen nicht gewählte Reiter in der Schublade also immer nur ihr Symbol. */
+@container sidebar-head (max-width: 519px) {
+  .sidebar__tab[aria-selected="false"] .sidebar__tab-label,
+  .sidebar__tab[aria-selected="false"] .sidebar__tab-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Mit sichtbarem Abzeichen: dieselben Deklarationen wie im Block darüber – beide gleich halten. */
+@container sidebar-head (max-width: 579px) {
+  .sidebar__head:has(> .sidebar__waiting:not([hidden])) .sidebar__tab[aria-selected="false"] .sidebar__tab-label,
+  .sidebar__head:has(> .sidebar__waiting:not([hidden])) .sidebar__tab[aria-selected="false"] .sidebar__tab-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Kleinste Breiten: auch die Zahl des gewählten Reiters ist sichtbar versteckt – sonst ragt
+   „Agenten 12“ neben dem Abzeichen „12“ in den Nachbarreiter. Name und Tooltip
+   („Agenten · n aktiv“, „Artefakte n“) behalten die Zahl. Schwelle 320 px: übrige Reiter, Abzeichen „12“, Einklappen und Abstände 222,5 px
+   + gewählter Reiter ohne Wort mit Zahl ≈ 72 px = 294,5 px + 16, auf 10 aufgerundet. */
+@container sidebar-head (max-width: 319px) {
+  .sidebar__tab[aria-selected="true"] .sidebar__tab-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Abzeichen „wartet“ (.wb-badge aus den Grundklassen): Symbol und Zahl in einem aria-hidden-Teil,
+   der gesprochene Text „n warten“ daneben (dazu title und aria-label in sidebar.js). */
+.sidebar__waiting {
+  flex: none;
+  font-family: var(--wb-font-text);
+  font-size: var(--wb-fs-label);
+  line-height: var(--wb-lh-label);
+}
+
+.sidebar__waiting-shown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* „Einklappen“: 28 × 28, Chevron als Symbol (setIcon in sidebar.js). */
+#sidebar-close {
+  width: var(--wb-control-height-compact);
+  height: var(--wb-control-height-compact);
+  border-radius: var(--wb-radius-control);
+  color: var(--wb-text-2);
+}
+
+#sidebar-close:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+#sidebar-close .button__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+@media (forced-colors: active) {
+  .sidebar__tab[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.sidebar__panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-1);
+}
+
+/* Leere Liste der Agenten: Symbol 32 px in --wb-text-3, Titel in der Kopfschrift 16 600, Satz wie bisher. */
+.sidebar__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wb-space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-1);
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-reading);
+  text-align: center;
+}
+
+.sidebar__empty-title {
+  margin: 0;
+  color: var(--wb-text);
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-subtitle);
+  font-weight: 600;
+  line-height: var(--wb-lh-subtitle);
+}
+
+.sidebar__empty-text {
+  margin: 0;
+  color: var(--wb-text-2);
+}
+
+/* Griff: keine eigene Layoutbreite, liegt genau über den linken 8 px der Leiste (dem Spalt vor der Karte);
+   z-index über den Überlagerungen und xterm.js (Bildlaufleiste z-index 11). Die Linie ist 2 px breit, mittig und
+   hält oben und unten --wb-card-gap Abstand. */
+.sidebar-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--sidebar-width) - var(--sidebar-handle-width));
+  z-index: 20;
+  width: var(--sidebar-handle-width);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-handle::before {
+  content: '';
+  position: absolute;
+  top: var(--wb-card-gap);
+  bottom: var(--wb-card-gap);
+  left: 50%;
+  width: var(--focus-ring-width);
+  transform: translateX(-50%);
+  background: transparent;
+}
+
+.sidebar-handle:hover::before {
+  background: var(--wb-accent);
+}
+
+/* Sichtbarer Fokus als Linie in der Fokusfarbe statt eines Rahmens um die schmale Trefferfläche. */
+.sidebar-handle:focus-visible {
+  outline: none;
+}
+
+.sidebar-handle:focus-visible::before {
+  background: var(--wb-focus);
+}
+
+/* Windows-Kontrastmodus: Chromium ersetzt Hintergründe durch Systemfarben, die Linie bliebe unsichtbar. Systemfarbe
+   Highlight, forced-color-adjust hält sie davon ab, wieder ersetzt zu werden. Die übrigen Fokuslinien sind Outlines
+   und bleiben im Kontrastmodus sichtbar. */
+@media (forced-colors: active) {
+  .sidebar-handle:focus-visible::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+/* Ziehlinie: zeigt die künftige Breite, ohne das Layout zu ändern; Lage und Höhe setzt sidebar.js. */
+.sidebar-guide {
+  position: fixed;
+  z-index: 30;
+  width: 2px;
+  background: var(--wb-accent);
+  pointer-events: none;
+}
+
+/* ---------- Statusleiste ---------- */
+
+/* drei Gruppen – Zustand links (Hooks, Git, Claude, ConPTY),
+   Werkzeuge (Modell, Diktat ‖ Suchen, Agenten) und Fenster (Aufgaben, Archiv, Agentenfenster, Zentrale, Rahmen ‖ ⚙) rechts,
+   getrennt durch .status-sep. Grund --wb-bg, Linie oben --wb-panel-line, Knöpfe 24 px (--wb-control-height-bar) in der Leiste
+   von 28 px (--status-bar-height bleibt: das Terminal ändert seine Größe nicht). Symbole kommen aus ICONS (icons.js, setIcon). */
+.status-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--status-bar-height);
+  padding: 0 var(--space-half) 0 12px;
+  border-top: 1px solid var(--wb-panel-line);
+  background: var(--wb-bg);
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+  white-space: nowrap;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+/* Trenner zwischen den Gruppen (aria-hidden): 1 × 16 px, senkrecht mittig. */
+.status-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--wb-line);
+}
+
+/* Die Knöpfe der Fenstergruppe zeigen nie ihr Wort: 24 × 24 mit dem Symbol; das Wort bleibt sichtbar versteckt (wie
+   .visually-hidden, nicht display: none) Name für Bildschirmleser, der Tooltip beginnt mit dem Wort. */
+.status-button--tasks .status-value,
+.status-button--archive .status-value,
+.status-button--agent-window .status-value,
+.status-button--central .status-value,
+.status-button--frame .status-value {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.status-bar .status-button--tasks,
+.status-bar .status-button--archive,
+.status-bar .status-button--agent-window,
+.status-bar .status-button--central,
+.status-bar .status-button--frame,
+.status-bar #status-settings {
+  position: relative;
+  justify-content: center;
+  width: var(--wb-control-height-bar);
+  padding: 0;
+}
+
+/* Der Branch kürzt in jeder Stufe nach 34 Zeichen mit „…“ wie der Pfad. Steht vor den Container-Abfragen, damit unter 724 px die 14 Zeichen gelten. */
+.status-button--git .status-value {
+  max-width: 34ch;
+}
+
+/* Stufe B: „Suchen“ und „Seitenleiste“ nur noch als Symbol, die Marke .wb-count fällt weg; das Wort
+   bleibt Name und Tooltip. Darüber (Stufe A) stehen beide mit Wort. */
+@container (max-width: 1469px) {
+  #search-open .button__label,
+  #sidebar-toggle .button__label,
+  #sidebar-toggle .wb-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #search-open,
+  #sidebar-toggle {
+    position: relative;
+    justify-content: center;
+    width: var(--wb-control-height-bar);
+    padding: 0;
+  }
+}
+
+/* Stufe C: Normalzustände weichen, Abweichungen bleiben mit Symbol und Wort: Pfad und ConPTY ohne Fehler ganz (sonst
+   Bruchstücke wie „C..“), bei „Hooks aktiv“ das Wort (Symbol und Tooltip bleiben; „Hooks warten“ und „Hooks aus“ behalten ihr Wort),
+   Modellname und Branch kürzen mit „…“ (der Tooltip nennt sie ganz). */
+@container (max-width: 1349px) {
+  .status-item--path[data-state="ok"],
+  .status-item--conpty[data-state="ok"] {
+    display: none;
+  }
+
+  #status-hooks[data-state="ok"] .status-value {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #status-model {
+    flex: 0 1 auto;
+    min-width: 48px;
+  }
+
+  .status-bar .status-button--git {
+    flex: 0 1 auto;
+    min-width: 48px;
+  }
+}
+
+/* Unter 724 px (drei Spalten im Nebeneinander): der Branch höchstens 14 Zeichen, der Modellname höchstens 110 px. Darüber schrumpft der
+   Modellname in Stufe C nur über flex mit „…“ wie der Branch: der Effort bleibt sichtbar, solange Platz ist; der
+   Tooltip nennt ihn ganz. */
+@container (max-width: 723px) {
+  .status-button--git .status-value {
+    max-width: 14ch;
+  }
+
+  .status-bar #status-model .status-value {
+    max-width: 110px;
+  }
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+/* Schmales Fenster: zuerst kürzt der Claude-Pfad, dann die ConPTY-Angabe (beide mit „…“, der Tooltip nennt den vollen
+   Text); Hook-Zustand, Schalter und Knöpfe schrumpfen nicht. Der Pfad bekommt nur Platz, der übrig ist (Basis 0, wächst
+   bis zu seiner vollen Breite, der Rest geht an den Abstand); so entsteht ein Fehlbetrag erst, wenn alles andere nicht
+   mehr passt, und den trägt die ConPTY-Angabe. overflow: hidden schneidet die Beschriftung „Claude“ ab, statt sie über
+   den Nachbarn laufen zu lassen. */
+.status-item--path {
+  flex: 1000 1 0;
+  max-width: max-content;
+  overflow: hidden;
+}
+
+.status-item--path .status-label {
+  flex: none;
+}
+
+/* Der Pfad in Cascadia Mono 12, gedimmt, nach 34 Zeichen mit „…“ (der volle Pfad steht im Tooltip). */
+.status-item--path .status-value--mono {
+  max-width: 34ch;
+  color: var(--wb-text-3);
+  font-size: 12px;
+}
+
+.status-item--conpty {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.status-item--conpty .status-value {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.status-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--wb-text-2);
+}
+
+.status-value--mono {
+  font-family: var(--wb-font-mono);
+}
+
+.status-symbol:empty {
+  display: none;
+}
+
+.status-item[data-state="error"],
+.status-item[data-state="error"] .status-value {
+  color: var(--wb-error);
+  font-weight: 600;
+}
+
+/* „Claude nicht gefunden“ statt „Claude Claude nicht gefunden“. */
+.status-item[data-state="error"] .status-label {
+  display: none;
+}
+
+.status-spacer {
+  flex: 1 1 auto;
+}
+
+/* Hook-Zustand: Symbol + Wort, aktiv grün, warten gedimmt, aus in der Warnfarbe. Er schrumpft nicht mit; bei schmalem Fenster kürzen der
+   Claude-Pfad und danach die ConPTY-Angabe. */
+.status-item--hooks {
+  flex: none;
+}
+
+.status-item[data-state="ok"] .status-symbol {
+  color: var(--wb-state-done);
+}
+
+.status-item[data-state="pending"] .status-symbol {
+  color: var(--wb-text-3);
+}
+
+.status-item[data-state="warn"],
+.status-item[data-state="warn"] .status-value {
+  color: var(--wb-warn);
+  font-weight: 600;
+}
+
+/* ---------- Knöpfe der Statusleiste (Schalter für Modell und Effort, Fenstergruppe, Suchen, Agenten, ⚙) ---------- */
+
+/* Durchsichtig, Symbol und Wort --wb-text-2; überfahren --wb-bg-hover und --wb-text; gedrückt (aria-pressed, aria-expanded)
+   --wb-seg-selected mit 2 px Strich unten in --wb-accent; Fokus Ring 2 px (innen: die Leiste schneidet mit overflow: hidden ab). */
+.status-button,
+.status-bar .button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-half);
+  min-width: 0;
+  height: var(--wb-control-height-bar);
+  padding: 0 var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text-2);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.status-button .status-value {
+  color: inherit;
+}
+
+.status-button:hover,
+.status-bar .button:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-text);
+}
+
+.status-button:active,
+.status-bar .button:active {
+  background: var(--wb-seg-selected);
+}
+
+.status-button[aria-pressed="true"],
+.status-button[aria-expanded="true"],
+.status-bar .button[aria-expanded="true"] {
+  background: var(--wb-seg-selected);
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+  color: var(--wb-text);
+}
+
+.status-button:focus-visible,
+.status-bar .button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Symbol im Knopf: der Platz der Symbolschrift (.wb-icon, 16 px); in „Suchen“, „Agenten“ und ⚙ steht es in .button__icon. */
+.status-bar .button__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.status-bar .button__icon:empty {
+  display: none;
+}
+
+/* Modell und Branch: der Wert in Cascadia 12; der Pfeil nach dem Wert 12 px gedimmt. */
+.status-button--git .status-value,
+#status-model .status-value {
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+}
+
+.status-chevron {
+  display: inline-grid;
+  flex: none;
+  color: var(--wb-text-3);
+}
+
+.status-chevron:empty {
+  display: none;
+}
+
+/* Neu eingestellt, von Claude noch nicht gemeldet: kursiv (der Tooltip sagt es in Worten). */
+.status-button[data-state="pending"] .status-value {
+  font-style: italic;
+}
+
+.status-button[data-state="running"] {
+  cursor: progress;
+}
+
+/* „läuft“ während der Tastenfolge: das Symbol dreht sich (1,6 s je Umdrehung, linear), nur bei aktivem Fenster; bei
+   prefers-reduced-motion schaltet die Regel am Ende dieser Datei jede Animation ab. Die Grundklasse .wb-st--running bleibt
+   der Zentrale (ihre Regel dreht auch ohne data-window). */
+:root[data-window="active"] #status-model[data-state="running"] .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+/* Punkt „neue Ergebnisse“ am Symbol des Knopfs „Aufgaben“: Akzentfarbe mit Ring in der Farbe der Leiste;
+   die Zahl steht im Sprechtext und im Titel (status-bar.js). */
+.status-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  flex: none;
+  color: var(--wb-accent);
+  font-size: 10px;
+  line-height: 1;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2px var(--wb-bg);
+}
+
+.status-alert {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--wb-warn);
+  line-height: 1;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2px var(--wb-bg);
+}
+
+/* Gesperrt (aria-disabled, bleibt per Tab erreichbar): gedimmt, der Grund steht im Tooltip. */
+.status-button--agent-window[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Auswahl: fest über der Statusleiste, überlagert das Terminal und ändert seine Größe nie. Die rechte Kante
+   setzt model-switch.js aus der Lage der Schaltfläche; eine Größenänderung des Fensters schließt die Auswahl. */
+.model-picker {
+  position: fixed;
+  bottom: calc(var(--status-bar-height) + var(--space-half));
+  right: var(--space-1);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  box-sizing: border-box;
+  min-width: 224px;
+  max-width: 320px;
+  max-height: calc(100vh - var(--status-bar-height) - var(--space-2));
+  overflow-y: auto;
+  padding: var(--space-half);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: 0 8px 24px var(--wb-shadow-color);
+  font-size: var(--wb-fs-reading);
+}
+
+/* Fokus auf der Auswahl selbst nur, wenn alle Einträge gesperrt sind. */
+.model-picker:focus {
+  outline: none;
+}
+
+.model-picker:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+}
+
+.model-picker__reason {
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  color: var(--wb-text-2);
+  white-space: normal;
+}
+
+.model-picker__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.model-picker__heading {
+  padding: var(--space-half) var(--space-1) 2px;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+.model-picker__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 26px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-picker__item:hover:not(:disabled) {
+  background: var(--wb-control-hover);
+}
+
+.model-picker__item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.model-picker__item:disabled {
+  color: var(--wb-text-3);
+  cursor: default;
+}
+
+/* Der Haken zeigt den Zustand (nicht nur die Farbe); er hält seinen Platz, damit die Texte nicht springen. */
+.model-picker__check {
+  flex: none;
+  width: 1em;
+  visibility: hidden;
+}
+
+.model-picker__item[aria-checked="true"] .model-picker__check {
+  visibility: visible;
+}
+
+.model-picker__item[aria-checked="true"] {
+  font-weight: 600;
+}
+
+/* ---------- Diktat-Knopf „Mikrofon ▾“ ---------- */
+
+/* Pfeil und Knopf als ein Bedienelement: der Pfeil (18 × 24) rückt an das Mikrofon heran (Abstand der Leiste minus 2 px). */
+.status-button--voice-menu {
+  justify-content: center;
+  width: 18px;
+  margin-left: calc(2px - var(--space-1));
+  padding: 0;
+}
+
+/* Aufnahme: Grund --wb-error-bg, Symbol „Aufnahme“ und das sichtbare Wort „Aufnahme“ 600 in --wb-error – auch beim
+   Überfahren und Drücken, ohne den Strich des gedrückten Knopfs. Der Zustand steht in Symbol, Wort und aria-pressed, nie nur in der
+   Farbe; keine Animation (sie ist „läuft“ vorbehalten). */
+.status-button--voice[data-state="recording"],
+.status-button--voice[data-state="recording"]:hover,
+.status-button--voice[data-state="recording"]:active {
+  border-color: var(--wb-error);
+  background: var(--wb-error-bg);
+  box-shadow: none;
+  color: var(--wb-error);
+  font-weight: 600;
+}
+
+.status-button--voice[data-state="recording"] .status-value {
+  color: var(--wb-error);
+}
+
+/* Ohne Aufnahme trägt der Knopf kein Wort (der Name „Diktat“ steht verborgen im Knopf). */
+.status-button--voice .status-value:empty {
+  display: none;
+}
+
+/* Gesperrt (aria-disabled, bleibt per Tab erreichbar, der Grund steht im Tooltip): gedimmt wie das Agentenfenster. */
+.status-button--voice[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Menü: Gestalt der Auswahl (.model-picker); der Haken zeigt den Modus und hält seinen Platz. */
+.voice-menu__check {
+  flex: none;
+  width: 1em;
+}
+
+.voice-menu__separator {
+  margin: 2px var(--space-1);
+  border-top: 1px solid var(--wb-line);
+}
+
+/* ---------- Kontextmenü und Einstellungsmenü ---------- */
+
+/* Menü der Seite (context-menu.js hängt es ans Ende von body): gestaltet wie die Auswahl des Schalters, fest über allem
+   außer dem Dialog „Öffnen mit …“ (40) – über der git-Liste (35), aus deren Zeilen es aufgeht, über Griff (20) und
+   Ziehlinie (30) der Seitenleiste und der Schublade (9). left/top setzt context-menu.js (im Fenster gehalten, ≥ 8 px vom
+   Rand); höher als das Fenster rollt es selbst. Überlagert das Terminal und ändert seine Größe nie. */
+.context-menu {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 224px;
+  max-width: 360px;
+  max-height: calc(100vh - 2 * var(--space-1));
+  overflow-y: auto;
+  padding: var(--space-half);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: 0 8px 24px var(--wb-shadow-color);
+  font-size: var(--wb-fs-reading);
+}
+
+/* Fokus auf dem Menü selbst nur nach einem Klick auf seinen Rand. */
+.context-menu:focus {
+  outline: none;
+}
+
+.context-menu:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+}
+
+.context-menu__heading {
+  padding: var(--space-half) var(--space-1) 2px;
+  color: var(--wb-text-3);
+  font-size: var(--wb-fs-body);
+}
+
+/* Trenner als Rahmenlinie: bleibt im Kontrastmodus sichtbar (Rahmen bekommen dort die Textfarbe). */
+.context-menu__separator {
+  height: 0;
+  margin: var(--space-half) var(--space-1);
+  border-top: 1px solid var(--wb-line);
+}
+
+.context-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.context-menu__item:hover {
+  background: var(--wb-control-hover);
+}
+
+.context-menu__item:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.context-menu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Spalte für den Haken nur in Menüs mit Auswahl (data-checks); sie hält ihren Platz, damit die Texte nicht springen.
+   Der Haken zeigt den Zustand (nicht nur die Farbe) und steht nur bei aria-checked="true". */
+.context-menu__check {
+  display: none;
+}
+
+.context-menu[data-checks="true"] .context-menu__check {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  visibility: hidden;
+}
+
+.context-menu__item[aria-checked="true"] .context-menu__check {
+  visibility: visible;
+}
+
+.context-menu__item[aria-checked="true"] {
+  font-weight: 600;
+}
+
+/* Windows-Kontrastmodus: Schatten und Flächen entfallen; der Rand trennt das Menü vom Inhalt, der Fokus in Highlight. */
+@media (forced-colors: active) {
+  .context-menu {
+    border-color: CanvasText;
+  }
+
+  .context-menu__item:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .status-dot {
+    color: Highlight;
+  }
+}
+
+/* ---------- Git-Anzeige ---------- */
+
+/* „⎇ main · 3 ↑1 ↓2“ (⎇ als SVG .branch-icon) nach der ConPTY-Angabe: kürzt sich im schmalen Fenster mit ihr (lange
+   Branch-Namen mit „…“, der Tooltip nennt alles). Gesperrt (git zu alt, Fehler) ohne Fläche beim Überfahren; „git ≥
+   2.45 nötig“ mit Warnsymbol in der Warnfarbe, „Git-Fehler“ mit Fehlersymbol in der Fehlerfarbe – Symbol, Wort und Farbe. */
+.status-button--git {
+  flex: 0 1 auto;
+  max-width: 320px;
+  overflow: hidden;
+}
+
+/* nur der Name des Branch kürzt (max-width am Wert); Zahl und Pfeile schrumpfen nicht. */
+.status-button--git .wb-count,
+.status-git-arrows {
+  flex: none;
+}
+
+.status-git-arrows {
+  font-family: var(--wb-font-mono);
+  font-size: 12px;
+}
+
+.status-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.status-button[aria-disabled="true"]:hover,
+.status-button[aria-disabled="true"]:active {
+  background: transparent;
+}
+
+.status-button--git[data-state="warn"],
+.status-button--git[data-state="warn"] .status-value {
+  color: var(--wb-warn);
+  font-weight: 600;
+}
+
+.status-button--git[data-state="error"],
+.status-button--git[data-state="error"] .status-value {
+  color: var(--wb-error);
+  font-weight: 600;
+}
+
+/* Liste der nicht committeten Dateien: fest über der Statusleiste, linksbündig mit dem Knopf (left setzt git-status.js),
+   überlagert das Terminal und ändert seine Größe nie. Höchstens 60 % der Fensterhöhe, der Inhalt rollt selbst
+   (files.css); im schmalen Fenster nie breiter als das Fenster. Stapelung: Die Liste reicht vom
+   Knopf aus über den linken Rand der Seitenleiste – sie liegt deshalb über Überlagerungen (10), Griff (20) und
+   Ziehlinie (30) der Seitenleiste und unter dem Dialog „Öffnen mit …“ (40, files.css); sonst zeigte die Maus über
+   einem Streifen der Liste den Ziehzeiger, und ein Druck dort schlösse sie und zöge an der Leiste. */
+.git-panel {
+  position: fixed;
+  bottom: calc(var(--status-bar-height) + var(--space-half));
+  left: var(--space-1);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--overlay-width);
+  max-width: min(560px, calc(100vw - var(--space-2)));
+  max-height: 60vh;
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: 0 8px 24px var(--wb-shadow-color);
+  font-size: var(--wb-fs-reading);
+}
+
+/* Fokus auf der Liste selbst nur, wenn sie keine Zeile hat. */
+.git-panel:focus {
+  outline: none;
+}
+
+.git-panel:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+}
+
+
+/* Kontextmenüs und Einstellungsmenü (.context-menu ohne .wb-menu – die Menüs der Zentrale tragen .wb-menu und behalten ihre Regeln in
+   central.css), Auswahl #model-picker mit dem Diktat-Menü #voice-menu und die git-Liste #git-panel sind Glas: .wb-glass trägt Rand, Fläche,
+   Schatten und Unschärfe (Grundklassen unten), hier stehen nur Form, Abstände und Schrift. Jede Regel dieses Blocks gilt nur unter
+   :root[data-surface="cockpit"], damit keine Seite der Zentrale sie trifft. Einträge 32 px, Menü 268 bis 380 px, Hakenspalte 16 px mit
+   dem Haken aus ICONS in --wb-accent-text, Überschriften caption 600 in Normalschreibung, gesperrt halb durchsichtig. Lage, z-index
+   und die Anmeldung bei overlay-watch bleiben unverändert. */
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu),
+:root[data-surface="cockpit"] .model-picker {
+  min-width: 268px;
+  max-width: 380px;
+  padding: var(--wb-space-1);
+  border-radius: var(--wb-radius-menu);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+:root[data-surface="cockpit"] .git-panel {
+  border-radius: var(--wb-radius-menu);
+  font: var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-text);
+}
+
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__item,
+:root[data-surface="cockpit"] .model-picker__item {
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: var(--wb-control-height);
+  height: auto;
+  padding: 0 var(--wb-space-3) 0 10px;
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text);
+  white-space: normal;
+}
+
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__item:hover,
+:root[data-surface="cockpit"] .model-picker__item:hover:not(:disabled) {
+  background: var(--wb-selected);
+}
+
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__item:focus-visible,
+:root[data-surface="cockpit"] .model-picker__item:focus-visible {
+  background: var(--wb-selected);
+  outline: 2px solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+/* Der Haken zeigt die Wahl, nicht die Schriftstärke. */
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__item[aria-checked="true"],
+:root[data-surface="cockpit"] .model-picker__item[aria-checked="true"] {
+  font-weight: 400;
+}
+
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__item[aria-disabled="true"],
+:root[data-surface="cockpit"] .model-picker__item:disabled,
+:root[data-surface="cockpit"] .model-picker__item[aria-disabled="true"] {
+  color: var(--wb-text);
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Hakenspalte: 16 px, der Haken (.wb-icon--small) mittig in --wb-accent-text; die Spalte hält ihren Platz. */
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu)[data-checks="true"] .context-menu__check,
+:root[data-surface="cockpit"] .model-picker__check,
+:root[data-surface="cockpit"] .voice-menu__check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--wb-accent-text);
+}
+
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__heading,
+:root[data-surface="cockpit"] .model-picker__heading {
+  padding: var(--wb-space-2) var(--wb-space-3) var(--wb-space-1) 10px;
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Mit Hakenspalte steht die Überschrift bündig mit den Texten der Einträge (10 + 16 + 10 px). */
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu)[data-checks="true"] .context-menu__heading,
+:root[data-surface="cockpit"] .model-picker__heading {
+  padding-left: 36px;
+}
+
+:root[data-surface="cockpit"] .context-menu:not(.wb-menu) .context-menu__separator,
+:root[data-surface="cockpit"] .voice-menu__separator {
+  height: 0;
+  margin: var(--wb-space-1) 6px;
+  border-top: 1px solid var(--wb-line);
+}
+
+/* Grund einer Sperre (Auswahl und Diktat-Menü): caption in --wb-text-2. */
+:root[data-surface="cockpit"] .model-picker__reason {
+  padding: var(--wb-space-1) var(--wb-space-3) var(--wb-space-2) 10px;
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Einblenden in 120 ms (C 4.11) nur als Deckkraft: Die Lage des Menüs bleibt von Anfang an gleich, damit das Register der Überdeckung
+   (overlay-watch.js) sie beim Öffnen richtig misst. Nur bei aktivem Fenster, aus bei prefers-reduced-motion. */
+:root[data-surface="cockpit"][data-window="active"] .context-menu:not(.wb-menu),
+:root[data-surface="cockpit"][data-window="active"] .model-picker,
+:root[data-surface="cockpit"][data-window="active"] .git-panel {
+  transition: opacity 0.12s ease-out;
+}
+
+@starting-style {
+  :root[data-surface="cockpit"][data-window="active"] .context-menu:not(.wb-menu),
+  :root[data-surface="cockpit"][data-window="active"] .model-picker,
+  :root[data-surface="cockpit"][data-window="active"] .git-panel {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-surface="cockpit"] .context-menu:not(.wb-menu),
+  :root[data-surface="cockpit"] .model-picker,
+  :root[data-surface="cockpit"] .git-panel {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---------- Dialog „Cockpit schließen“ bei Hintergrund-Sitzungen ---------- */
+
+/* Wie .editor-choice (files.css): deckende Ebene fest über der ganzen Seite, der Kasten mittig;
+   [hidden] blendet sie aus. Inhalt baut close-background.js. Grund --wb-scrim, Kasten eine
+   Glaskarte (.wb-glass trägt Rand, Fläche, Schatten und Schrift), höchstens 560 px, Radius 12, Innenabstand 20 24; Titel 20/26 in
+   Bahnschrift 600, Sätze 14/22, Knöpfe 32 px, die Hauptaktion zuerst und gefüllt. */
+.close-background {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  /* Ohne feste Zeile wäre die Zeile des Grids auto und max-height: 100% des Kastens wirkungslos – der Kasten wüchse über
+     das Fenster, die Liste rollte nicht. */
+  grid-template-rows: minmax(0, 100%);
+  padding: var(--space-2);
+  background: var(--wb-scrim);
+}
+
+.close-background__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+  width: min(560px, 100%);
+  max-width: 560px;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: var(--wb-space-5) var(--wb-space-6);
+  border-radius: var(--wb-radius-panel);
+  font-size: var(--wb-fs-reading);
+}
+
+.close-background__title {
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.close-background__text,
+.close-background__hint {
+  margin: 0;
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-reading);
+  line-height: var(--wb-lh-reading);
+}
+
+.close-background__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto; /* nur die Liste rollt, die Knöpfe bleiben sichtbar */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.close-background__panel > .close-background__hint {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto; /* viele Sätze ohne „Stoppen“ rollen ebenfalls, die Knöpfe bleiben sichtbar */
+}
+
+.close-background__row {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.close-background__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: var(--wb-space-2);
+}
+
+.close-background__actions .button {
+  height: 32px;
+  padding: 0 var(--wb-space-4);
+}
+
+/* ---------- Reiter „Nutzung“ ----------
+   Deckende Ebene wie die Vorschau (z-index 8, unter Schublade 9 und Überlagerungen 10); nie zugleich mit ihr sichtbar
+   (view-tabs.js). Eigener Rollbereich mit Suchzeile oben (angeheftet), Kopf, fünf Abschnitten und Fuß. Farben nur aus
+   tokens.css; „groß“ und „≈“ stehen als Text, nie nur als Farbe. Hinweise der Hinweisleiste liegen unter der Suchzeile. */
+.usage-layer {
+  position: absolute;
+  top: var(--view-tabs-height);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  background: var(--term-background);
+  color: var(--wb-text);
+}
+
+.terminal-area:has(> .usage-layer:not([hidden])) .overlay-top {
+  top: calc(var(--view-tabs-height) + var(--search-bar-height) + var(--space-1));
+}
+
+.usage-scroll {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: var(--wb-fs-reading);
+  overscroll-behavior: contain;
+  overflow-anchor: none; /* kein Scroll-Anchoring: scrollTop ändert nur das Programm (applyWanted) oder der Nutzer */
+}
+
+.usage-scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.usage-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--search-bar-height);
+  box-sizing: border-box;
+  padding: var(--space-half) 0;
+  background: var(--term-background);
+}
+
+.usage-search__input {
+  flex: 0 1 320px;
+  min-width: 0;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--wb-field-border);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  font: inherit;
+}
+
+.usage-search__input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+/* „Abdocken“ bzw. „Andocken“ mit Symbol: rechts in der Suchzeile, nie umgebrochen. */
+.usage-dock {
+  flex: none;
+  margin-left: auto;
+}
+
+.usage-search__count,
+.usage-fact__detail,
+.usage-note-small,
+.usage-foot__note,
+.usage-empty {
+  color: var(--wb-text-3);
+}
+
+.usage-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-3);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--wb-line);
+}
+
+.usage-fact__value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.usage-note {
+  margin: var(--space-1) 0 0;
+  color: var(--wb-text-3);
+}
+
+/* Überschriften der Nutzung in Bahnschrift, Zahlen der Tabellen in Ziffern gleicher Breite. */
+.usage-section__title {
+  margin: var(--space-2) 0 var(--space-half);
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-reading);
+  font-weight: 600;
+}
+
+.usage-sub {
+  margin: var(--space-1) 0 var(--space-half);
+  color: var(--wb-text-2);
+  font-family: var(--wb-font-head);
+  font-size: var(--wb-fs-body);
+  font-weight: 600;
+}
+
+.usage-table-wrap {
+  overflow-x: auto;
+}
+
+.usage-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+
+.usage-table th {
+  padding: 3px var(--space-1) 3px 0;
+  border-bottom: 1px solid var(--wb-line);
+  color: var(--wb-text-3);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.usage-table td {
+  padding: 3px var(--space-1) 3px 0;
+  border-bottom: 1px solid var(--wb-line);
+  vertical-align: baseline;
+}
+
+.usage-table .usage-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usage-table tr[data-menu-open="true"] td {
+  background: var(--wb-raised);
+}
+
+.usage-file {
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-family: var(--wb-font-mono);
+  font-size: var(--wb-fs-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Auslöser: der Pfad der Zeile hat Vorrang und bricht um; der Auslöser wird mit „…“ gekürzt (voller Pfad im title). */
+.usage-trigger {
+  display: inline-block;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.usage-file:hover {
+  text-decoration: underline;
+}
+
+.usage-file:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: 1px;
+}
+
+.usage-big {
+  border-color: var(--wb-warn-line);
+  background: var(--wb-warn-bg);
+  color: var(--wb-warn);
+}
+
+/* Anteilsbalken wie die Balken der Reiterleiste (6.1.5): Spur --wb-track, Füllung --wb-accent (ein Anteil kennt keine Stufe). */
+.usage-share {
+  display: inline-block;
+  width: 64px;
+  height: 4px;
+  margin-right: var(--space-1);
+  border-radius: 2px;
+  background: var(--wb-track);
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.usage-share__fill {
+  display: block;
+  width: var(--usage-share, 0%);
+  height: 100%;
+  border-radius: 2px;
+  background: var(--wb-accent);
+}
+
+.usage-facts {
+  margin: var(--space-half) 0 0;
+  padding-left: var(--space-3);
+}
+
+.usage-note-small {
+  margin: var(--space-half) 0 0;
+  font-size: var(--wb-fs-body);
+}
+
+.usage-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--wb-line);
+}
+
+@media (forced-colors: active) {
+  .usage-share {
+    border: 1px solid CanvasText;
+  }
+
+  .usage-share__fill {
+    background: Highlight;
+  }
+
+  .usage-big {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+}
+
+/* == Grundklassen der Werkbank == */
+
+.wb-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  font-family: var(--wb-font-icon);
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.wb-icon--small {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-icon--head {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.wb-icon--large {
+  width: 32px;
+  height: 32px;
+  font-size: 32px;
+}
+
+/* Nur „läuft“ dreht sich (4.11): 1,6 s je Umdrehung, linear. */
+.wb-st--running .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+@keyframes wb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wb-kbd {
+  margin-right: var(--wb-space-1);
+  padding: 1px 6px;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-chip);
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-count {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+  font: 600 var(--wb-fs-caption)/1 var(--wb-font-small);
+  vertical-align: 2px;
+}
+
+.wb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 var(--wb-space-2);
+  border: 1px solid var(--wb-card-line);
+  border-radius: var(--wb-radius-chip);
+  background: var(--wb-card);
+  color: var(--wb-text-2);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  white-space: nowrap;
+}
+
+.wb-chip > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+}
+
+.wb-chip--state {
+  font-weight: 600;
+}
+
+.wb-chip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-glass {
+  border: 1px solid var(--wb-glass-line);
+  background: var(--wb-raised);
+  box-shadow: var(--wb-glass-edge), var(--wb-shadow-2);
+  color: var(--wb-text);
+}
+
+@supports (background: color-mix(in srgb, currentColor 50%, transparent)) {
+  .wb-glass {
+    background: color-mix(in srgb, var(--wb-glass) var(--wb-glass-mix), transparent);
+  }
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .wb-glass {
+    backdrop-filter: blur(var(--wb-blur)) saturate(140%);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .wb-glass {
+    background: var(--wb-raised);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .wb-glass {
+    background: var(--wb-raised);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-st--running .wb-icon--spin {
+    animation: none;
+  }
+}
+
+.wb-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--wb-control-height);
+  padding: 2px;
+  border: 1px solid var(--wb-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-field);
+}
+
+.wb-seg__opt {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--wb-radius-chip);
+  background: transparent;
+  color: var(--wb-text-2);
+  white-space: nowrap;
+}
+
+.wb-seg__opt:hover {
+  background: var(--wb-control-hover);
+  color: var(--wb-text);
+}
+
+.wb-seg__opt[aria-checked="true"],
+.wb-seg__opt[aria-selected="true"] {
+  background: var(--wb-seg-selected);
+  box-shadow: inset 0 -2px 0 var(--wb-accent);
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.wb-seg__opt:focus-visible {
+  outline-offset: -2px;
+}
+
+.wb-seg--full {
+  display: flex;
+  width: 100%;
+}
+
+.wb-seg--full .wb-seg__opt {
+  flex: 1 1 0;
+  text-align: center;
+}
+
+.wb-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--wb-control-height-compact);
+  padding: 0 10px 0 var(--wb-space-2);
+  border: 1px solid var(--wb-badge-line);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-badge);
+  color: var(--wb-on-badge);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.wb-badge:hover {
+  background: color-mix(in srgb, var(--wb-badge) 85%, var(--wb-panel));
+}
+
+.wb-badge__count {
+  display: none;
+}
+
+/* Unter ≈ 1180 px: Abzeichen als Glocke mit Zahl; der Name für Bildschirmleser bleibt (aria-label des Abzeichens). */
+@media (max-width: 1180px) {
+  .wb-badge__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .wb-badge__count {
+    display: inline;
+  }
+}
+
+/* Kopf, Panel, Fuß und Hinweiszeile der Nebenfenster: Archiv, Aufgaben, Vorschau, Nutzung
+   (Köpfe und Panels bauen die Tasks 3, 5, 7; das Agentenfenster behält .aw-head). Kopf 48 px auf dem Fenstergrund, darunter das Panel
+   mit Rand 10 px, Radius 12 und 1 px Rand; der Fuß 32 px. Die Hinweiszeile liegt unter dem Kopf, deckende Karte ohne Schatten. */
+.wb-winhead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: var(--wb-winhead-height);
+  padding: 0 12px 0 16px;
+  background: var(--wb-bg);
+  color: var(--wb-text);
+}
+
+.wb-winhead__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--wb-text-2);
+  font-size: 20px;
+}
+
+.wb-winhead__title {
+  flex: none;
+  margin: 0;
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-subtitle)/var(--wb-lh-subtitle) var(--wb-font-head);
+  white-space: nowrap;
+}
+
+.wb-winhead__sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-winhead__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.wb-winhead__actions > .button {
+  height: var(--wb-control-height);
+}
+
+.wb-winpanel {
+  box-sizing: border-box;
+  margin: 0 10px 10px;
+  overflow: hidden;
+  border: 1px solid var(--wb-panel-line);
+  border-radius: var(--wb-radius-panel);
+  background: var(--wb-panel);
+}
+
+.wb-winfoot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 16px;
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-winnotes {
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 10px 8px;
+  background: var(--wb-bg);
+}
+
+.wb-winnotes:empty {
+  padding: 0;
+}
+
+.wb-winnotes .banner,
+.wb-winnotes .banner__more {
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .wb-glass {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .wb-seg__opt[aria-checked="true"],
+  .wb-seg__opt[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .wb-badge {
+    border: 1px solid ButtonText;
+  }
+
+  .wb-winpanel {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+}
+/* == Ende der Grundklassen == */

@@ -1,0 +1,283 @@
+<!doctype html>
+<!--
+  index.html – Startseite der Cockpit-Oberfläche (https://cockpit.example/index.html)
+  Stand: 2026-12-06
+-->
+<html lang="de" data-surface="cockpit">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Claude Cockpit</title>
+  <link rel="stylesheet" href="vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/cockpit.css">
+  <link rel="stylesheet" href="css/agents.css">
+  <link rel="stylesheet" href="css/messages.css">
+  <link rel="stylesheet" href="css/markdown-detail.css">
+  <link rel="stylesheet" href="css/preview-pane.css">
+  <link rel="stylesheet" href="css/files.css">
+  <link rel="stylesheet" href="css/guide.css">
+  <script src="vendor/xterm/xterm.js"></script>
+  <script src="vendor/xterm/addon-fit.js"></script>
+  <script src="vendor/xterm/addon-webgl.js"></script>
+  <script src="vendor/xterm/addon-unicode11.js"></script>
+  <script src="vendor/xterm/addon-web-links.js"></script>
+  <script src="vendor/xterm/addon-search.js"></script>
+  <script src="vendor/markdown-it/markdown-it.umd.min.js"></script>
+  <script src="js/prism-setup.js"></script>
+  <script src="vendor/prism/prism-core.min.js"></script>
+  <script src="vendor/prism/prism-clike.min.js"></script>
+  <script src="vendor/prism/prism-markup.min.js"></script>
+  <script src="vendor/prism/prism-css.min.js"></script>
+  <script src="vendor/prism/prism-javascript.min.js"></script>
+  <script src="vendor/prism/prism-typescript.min.js"></script>
+  <script src="vendor/prism/prism-json.min.js"></script>
+  <script src="vendor/prism/prism-csharp.min.js"></script>
+  <script src="vendor/prism/prism-powershell.min.js"></script>
+  <script src="vendor/prism/prism-bash.min.js"></script>
+  <script src="vendor/prism/prism-python.min.js"></script>
+  <script src="vendor/prism/prism-yaml.min.js"></script>
+  <script src="vendor/prism/prism-sql.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="workspace" id="workspace">
+      <main class="terminal-area" id="terminal-area" aria-label="Terminal">
+        <div class="view-tabs" id="view-tabs" role="tablist" aria-label="Terminal und offene Dateien" data-t-aria-label="preview.tabs.barLabel">
+          <button type="button" class="view-tab view-tab--terminal view-tab--active" id="view-tab-terminal" role="tab"
+                  aria-selected="true" aria-controls="terminal" tabindex="0"><span class="view-tab__label">Terminal</span><span
+                  class="view-tab__badge" id="view-tab-badge" aria-hidden="true"></span><span class="visually-hidden"
+                  id="view-tab-badge-text"></span></button>
+          <button type="button" class="view-tabs__arrow view-tabs__arrow--left" id="view-tabs-arrow-left" tabindex="-1"
+                  aria-hidden="true" title="Reiter nach links rollen" data-t-title="preview.tabs.arrowLeft" hidden></button>
+          <div class="view-tab view-tab--usage" id="view-tab-usage-root" role="presentation" hidden>
+            <button type="button" class="view-tab__main" id="view-tab-usage" role="tab" aria-selected="false"
+                    aria-controls="usage-layer" tabindex="-1"><span class="view-tab__label" data-t="usage.page.tabLabel">Nutzung</span></button>
+            <button type="button" class="view-tab__close" id="view-tab-usage-close" tabindex="-1" aria-label="Nutzung schließen" data-t-aria-label="usage.page.tabCloseLabel"
+                    title="Schließen (Strg+W)" data-t-title="preview.tabs.closeTitle"></button>
+          </div>
+          <button type="button" class="view-tabs__arrow view-tabs__arrow--right" id="view-tabs-arrow-right" tabindex="-1"
+                  aria-hidden="true" title="Reiter nach rechts rollen" data-t-title="preview.tabs.arrowRight" hidden></button>
+          <div class="wb-guide-slot wb-guide-slot--term" id="guide-term" hidden></div>
+          <div class="usage-bars" id="usage-bars" role="group" aria-label="Nutzung" data-t-aria-label="usage.page.barsLabel"></div>
+        </div>
+        <div class="terminal-host" id="terminal"></div>
+        <section class="preview-layer" id="preview-layer" aria-label="Vorschau" data-t-aria-label="preview.page.layerLabel" hidden></section>
+        <section class="usage-layer" id="usage-layer" aria-label="Nutzung" data-t-aria-label="usage.page.layerLabel" hidden></section>
+
+        <div class="overlay-top">
+          <div class="search-bar" id="search-bar" role="search" aria-label="Im Terminal suchen" data-t-aria-label="search.bar.label" hidden>
+            <label class="visually-hidden" for="search-input" data-t="search.bar.inputLabel">Suchtext</label>
+            <span class="search-bar__field">
+              <span class="search-bar__lead" aria-hidden="true"></span>
+              <input class="search-bar__input" id="search-input" type="text" placeholder="Suchen" data-t-placeholder="search.bar.placeholder" spellcheck="false" autocomplete="off">
+            </span>
+            <span class="search-bar__count" id="search-count" aria-live="polite"></span>
+            <button type="button" class="icon-button" id="search-previous" aria-label="Vorheriger Treffer" title="Zurück (Umschalt+Eingabe)"
+                    data-t-aria-label="search.bar.previousLabel" data-t-title="search.bar.previousTitle">
+              <span class="search-bar__icon" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="icon-button" id="search-next" aria-label="Nächster Treffer" title="Weiter (Eingabe)"
+                    data-t-aria-label="search.bar.nextLabel" data-t-title="search.bar.nextTitle">
+              <span class="search-bar__icon" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="icon-button" id="search-close" aria-label="Suche schließen" title="Schließen (Esc)"
+                    data-t-aria-label="search.bar.closeLabel" data-t-title="search.bar.closeTitle">
+              <span class="search-bar__icon" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="banner-stack" id="banners" aria-live="polite"></div>
+        </div>
+
+        <div class="exit-panel" id="exit-panel" role="status" hidden>
+          <span class="exit-panel__status">
+            <span class="exit-panel__state" id="exit-symbol" aria-hidden="true"></span>
+            <span id="exit-text"></span>
+          </span>
+          <span class="exit-panel__note" id="exit-note" hidden></span>
+          <span class="exit-panel__actions">
+            <button type="button" class="button button--primary" id="exit-restart"><span class="exit-panel__icon" aria-hidden="true"></span><span data-t="cockpit.exit.restart">Neu starten</span></button>
+            <button type="button" class="button" id="exit-close"><span class="exit-panel__icon" aria-hidden="true"></span><span data-t="cockpit.exit.close">Schließen</span></button>
+            <button type="button" class="button" id="exit-central"><span class="exit-panel__icon" aria-hidden="true"></span><span data-t="cockpit.exit.central">Zentrale</span></button>
+          </span>
+        </div>
+
+      </main>
+
+      <div class="sidebar-handle" id="sidebar-handle" role="separator" tabindex="0" aria-orientation="vertical"
+           aria-controls="sidebar" aria-label="Breite der Seitenleiste" data-t-aria-label="cockpit.sidebar.handleLabel" aria-valuemin="300" aria-valuemax="600"
+           aria-valuenow="380" title="Breite ändern: ziehen oder Pfeiltasten" data-t-title="cockpit.sidebar.handleTitle" hidden></div>
+
+      <aside class="sidebar" id="sidebar" aria-label="Seitenleiste" data-t-aria-label="cockpit.sidebar.label" hidden>
+        <div class="sidebar__card">
+          <div class="sidebar__head">
+            <div class="sidebar__tabs" role="tablist" aria-label="Ansichten der Seitenleiste" data-t-aria-label="cockpit.sidebar.viewsLabel">
+              <button type="button" class="sidebar__tab" id="sidebar-tab-agents" role="tab" aria-selected="true"
+                      aria-controls="sidebar-panel-agents" tabindex="0">
+                <span class="sidebar__tab-icon" aria-hidden="true"></span>
+                <span class="sidebar__tab-label" data-t="cockpit.sidebar.tabs.agents">Agenten</span>
+                <span class="wb-count sidebar__tab-count" aria-hidden="true" hidden></span>
+              </button>
+              <button type="button" class="sidebar__tab" id="sidebar-tab-files" role="tab" aria-selected="false"
+                      aria-controls="sidebar-panel-files" tabindex="-1">
+                <span class="sidebar__tab-icon" aria-hidden="true"></span>
+                <span class="sidebar__tab-label" data-t="cockpit.sidebar.tabs.files">Dateien</span>
+              </button>
+              <button type="button" class="sidebar__tab" id="sidebar-tab-messages" role="tab" aria-selected="false"
+                      aria-controls="sidebar-panel-messages" tabindex="-1">
+                <span class="sidebar__tab-icon" aria-hidden="true"></span>
+                <span class="sidebar__tab-label" data-t="cockpit.sidebar.tabs.messages">Nachrichten</span>
+              </button>
+              <button type="button" class="sidebar__tab" id="sidebar-tab-artifacts" role="tab" aria-selected="false"
+                      aria-controls="sidebar-panel-artifacts" tabindex="-1">
+                <span class="sidebar__tab-icon" aria-hidden="true"></span>
+                <span class="sidebar__tab-label" data-t="artifacts.list.tabLabel">Artefakte</span>
+                <span class="wb-count sidebar__tab-count" hidden></span>
+                <span class="sidebar__dot" aria-hidden="true" hidden></span>
+                <span class="visually-hidden sidebar__tab-new"></span>
+              </button>
+            </div>
+            <span class="sidebar__waiting wb-badge" id="sidebar-waiting" role="status" hidden></span>
+            <button type="button" class="icon-button" id="sidebar-close" aria-label="Seitenleiste einklappen" title="Einklappen"
+                    data-t-aria-label="cockpit.sidebar.closeLabel" data-t-title="cockpit.sidebar.closeTitle">
+              <span class="button__icon" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="sidebar__panel" id="sidebar-panel-agents" role="tabpanel" aria-labelledby="sidebar-tab-agents"></div>
+          <section class="agent-detail" id="agent-detail" aria-label="Detailansicht" data-t-aria-label="cockpit.sidebar.detailLabel" data-pointer-focus="take" hidden></section>
+          <div class="sidebar__panel files-panel" id="sidebar-panel-files" role="tabpanel" aria-labelledby="sidebar-tab-files" hidden></div>
+          <div class="sidebar__panel messages-panel" id="sidebar-panel-messages" role="tabpanel" aria-labelledby="sidebar-tab-messages" hidden></div>
+          <div class="sidebar__panel artifacts-panel" id="sidebar-panel-artifacts" role="tabpanel" aria-labelledby="sidebar-tab-artifacts" hidden></div>
+        </div>
+      </aside>
+
+      <div class="sidebar-guide" id="sidebar-guide" aria-hidden="true" hidden></div>
+    </div>
+
+    <footer class="status-bar" id="status-bar" aria-label="Statusleiste" data-t-aria-label="statusBar.bar">
+      <span class="status-item status-item--hooks" id="status-hooks" data-state="pending">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" data-t="statusBar.hooks.pending.text">Hooks warten</span>
+      </span>
+      <button type="button" class="status-button status-button--git" id="status-git" aria-haspopup="dialog"
+              aria-expanded="false" aria-controls="git-panel" hidden>
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value"></span>
+        <span class="wb-count" aria-hidden="true" hidden></span>
+        <span class="status-git-arrows" aria-hidden="true" hidden></span>
+      </button>
+      <span class="status-item status-item--path" id="status-claude">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-label">Claude</span>
+        <span class="status-value status-value--mono"></span>
+      </span>
+      <span class="status-item status-item--conpty" id="status-conpty">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value"></span>
+      </span>
+      <span class="status-spacer wb-guide-slot wb-guide-slot--offer" id="guide-offer"></span>
+      <button type="button" class="status-button" id="status-model" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="model-picker">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value">–</span>
+        <span class="status-chevron" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="status-button status-button--voice" id="status-voice" aria-pressed="false" hidden>
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" aria-hidden="true"></span>
+        <span class="visually-hidden" data-t="statusBar.labels.dictation">Diktat</span>
+      </button>
+      <button type="button" class="status-button status-button--voice-menu" id="status-voice-menu" aria-haspopup="menu"
+              aria-expanded="false" aria-controls="voice-menu" aria-label="Diktat-Knopf: Modus und Einschalten" data-t-aria-label="statusBar.titles.dictationMenu" hidden>
+        <span class="status-symbol" aria-hidden="true"></span>
+      </button>
+      <span class="status-sep" aria-hidden="true"></span>
+      <button type="button" class="button" id="search-open" title="Suchen im Terminal" data-t-title="statusBar.titles.search"
+              aria-expanded="false" aria-controls="search-bar">
+        <span class="button__icon" aria-hidden="true"></span>
+        <span class="button__label" data-t="statusBar.labels.search">Suchen</span>
+      </button>
+      <button type="button" class="button" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="false" title="Seitenleiste ein- oder ausklappen: Agenten, Dateien, Nachrichten, Artefakte" data-t-title="statusBar.titles.sidebar">
+        <span class="button__icon" aria-hidden="true"></span>
+        <span class="button__label" data-t="statusBar.labels.sidebar">Seitenleiste</span>
+        <span class="wb-count" aria-hidden="true" hidden></span>
+      </button>
+      <span class="status-sep" aria-hidden="true"></span>
+      <button type="button" class="status-button status-button--tasks" id="status-tasks" aria-pressed="false">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" data-t="statusBar.labels.tasks">Aufgaben</span>
+        <span class="status-dot" aria-hidden="true" hidden></span>
+        <span class="status-dot-text visually-hidden"></span>
+      </button>
+      <button type="button" class="status-button status-button--archive" id="status-archive" aria-pressed="false">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" data-t="statusBar.labels.archive">Archiv</span>
+        <span class="status-alert" aria-hidden="true" hidden></span>
+        <span class="status-alert-text visually-hidden"></span>
+      </button>
+      <button type="button" class="status-button status-button--agent-window" id="status-agent-window" aria-pressed="false">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" data-t="statusBar.labels.agentWindow">Agentenfenster</span>
+      </button>
+      <button type="button" class="status-button status-button--central" id="status-central">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" data-t="statusBar.labels.central">Zentrale</span>
+      </button>
+      <button type="button" class="status-button status-button--frame" id="status-frame" hidden>
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value" data-t="statusBar.frame.release.text">Lösen</span>
+      </button>
+      <span class="status-sep" aria-hidden="true"></span>
+      <button type="button" class="button" id="status-settings" aria-haspopup="menu" aria-expanded="false"
+              aria-controls="settings-menu" title="Einstellungen" aria-label="Einstellungen"
+              data-t-title="statusBar.titles.settings" data-t-aria-label="statusBar.titles.settings">
+        <span class="button__icon" aria-hidden="true"></span>
+      </button>
+    </footer>
+
+    <div class="visually-hidden" id="guide-live" role="status"></div>
+    <div id="guide-host"></div>
+
+    <div class="model-picker wb-glass" id="model-picker" role="menu" aria-label="Modell und Effort für diese Sitzung" data-t-aria-label="model.menu.label"
+         aria-describedby="model-picker-reason" tabindex="-1" data-pointer-focus="take" hidden>
+      <p class="model-picker__reason" id="model-picker-reason" hidden></p>
+      <div class="model-picker__group" role="group" aria-labelledby="model-picker-effort">
+        <div class="model-picker__heading" id="model-picker-effort" role="presentation" data-t="model.menu.effortHeading">Effort (nur diese Sitzung)</div>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="effort" data-value="low"><span class="model-picker__check" aria-hidden="true"></span>low</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="effort" data-value="medium"><span class="model-picker__check" aria-hidden="true"></span>medium</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="effort" data-value="high"><span class="model-picker__check" aria-hidden="true"></span>high</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="effort" data-value="xhigh"><span class="model-picker__check" aria-hidden="true"></span>xhigh</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="effort" data-value="max"><span class="model-picker__check" aria-hidden="true"></span>max</button>
+      </div>
+      <div class="model-picker__group" role="group" aria-labelledby="model-picker-model">
+        <div class="model-picker__heading" id="model-picker-model" role="presentation" data-t="model.menu.modelHeading">Modell (nur diese Sitzung)</div>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="model" data-value="default" title="Claudes Standardmodell (Default)" data-t-title="model.menu.defaultTitle"><span class="model-picker__check" aria-hidden="true"></span><span data-t="model.family.default">Standard</span></button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="model" data-value="opus"><span class="model-picker__check" aria-hidden="true"></span>Opus</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="model" data-value="sonnet"><span class="model-picker__check" aria-hidden="true"></span>Sonnet</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="model" data-value="haiku"><span class="model-picker__check" aria-hidden="true"></span>Haiku</button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-kind="model" data-value="fable"><span class="model-picker__check" aria-hidden="true"></span>Fable</button>
+      </div>
+    </div>
+
+    <div class="model-picker voice-menu wb-glass" id="voice-menu" role="menu" aria-label="Diktat-Knopf" data-t-aria-label="voice.menu.label" tabindex="-1"
+         data-pointer-focus="take" hidden>
+      <div class="model-picker__group" role="group" aria-label="Modus des Knopfs" data-t-aria-label="voice.menu.modeLabel">
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="true" tabindex="-1" data-mode="hold"><span class="voice-menu__check" aria-hidden="true"></span><span data-t="voice.ui.hold">Halten zum Sprechen</span></button>
+        <button type="button" class="model-picker__item" role="menuitemradio" aria-checked="false" tabindex="-1" data-mode="toggle"><span class="voice-menu__check" aria-hidden="true"></span><span data-t="voice.ui.toggle">Klick an, Klick aus</span></button>
+      </div>
+      <div class="voice-menu__separator" role="separator"></div>
+      <button type="button" class="model-picker__item" role="menuitem" tabindex="-1" data-action="enable" aria-describedby="voice-menu-reason" data-t="voice.ui.enable">Diktat einschalten (/voice hold)</button>
+      <p class="model-picker__reason" id="voice-menu-reason" hidden></p>
+    </div>
+
+    <div class="git-panel wb-glass" id="git-panel" role="dialog" aria-label="Nicht committete Dateien" data-t-aria-label="files.git.panelLabel" tabindex="-1"
+         data-pointer-focus="take" hidden></div>
+
+    <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" data-pointer-focus="take" hidden></div>
+
+    <div class="close-background" id="close-background" role="dialog" aria-modal="true" data-pointer-focus="take" hidden></div>
+  </div>
+</body>
+</html>
