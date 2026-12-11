@@ -1,5 +1,5 @@
 // CockpitConfig.cs
-// Stand: 2026-12-05
+// Stand: 2026-12-11
 using System.Collections.ObjectModel;
 
 namespace ClaudeCockpit.Core.Config;
@@ -253,6 +253,35 @@ public sealed record CockpitConfig
     /// <c>notifications.windows</c> und <c>notifications.onlyWhenUnfocused</c>. Wirkt sofort; nicht in der Host-Nachricht
     /// <c>config</c>.</summary>
     public bool NotificationsTasks { get; init; } = true;
+
+    // ---- Wechsel-Automatik
+
+    /// <summary>JSON <c>sessionSwitch.projects</c>: Projekte mit Einträgen der Wechsel-Automatik (Standard leer = überall aus).
+    /// Gespeichert als <see cref="ValueList{T}"/> (Vergleich nach Inhalt).</summary>
+    public IReadOnlyList<SessionSwitchProject> SessionSwitchProjects { get; init => field = new ValueList<SessionSwitchProject>(value); } = new ValueList<SessionSwitchProject>([]);
+
+    /// <summary><c>false</c> nur, wenn die Liste <c>sessionSwitch.projects</c> in der Datei ungültig war; dann schreibt das Cockpit sie nicht.</summary>
+    public bool SessionSwitchProjectsValid { get; init; } = true;
+
+    /// <summary>JSON <c>sessionSwitch.prompt</c>: Folge-Prompt (<c>SessionSwitchPrompt.IsValid</c>) oder <c>null</c> („weiter“ bzw. „continue“ nach Sprache).</summary>
+    public string? SessionSwitchPrompt { get; init; }
+
+    /// <summary>JSON <c>sessionSwitch.maxInRow</c>: höchstens so viele Wechsel in Folge ohne Eingabe des Nutzers, 1–20.</summary>
+    public int SessionSwitchMaxInRow { get; init; } = 3;
+
+    /// <summary>JSON <c>sessionSwitch.minMinutes</c>: Mindestabstand zwischen zwei Wechseln in Minuten, 1–1440.</summary>
+    public int SessionSwitchMinMinutes { get; init; } = 30;
+
+    /// <summary>JSON <c>sessionSwitch.countdownSeconds</c>: Ankündigung vor dem Wechsel in Sekunden, 0–60 (0 = ohne).</summary>
+    public int SessionSwitchCountdownSeconds { get; init; } = 10;
+
+    /// <summary>JSON <c>sessionSwitch.quietSeconds</c>: Ruhe in Sekunden vor dem Wechsel, 2–60.</summary>
+    public int SessionSwitchQuietSeconds { get; init; } = 5;
+
+    public int SessionSwitchReportPercent { get; init; } = 30;
+
+    /// <summary>JSON <c>notifications.sessionSwitch</c>: Toast bei Pause und Fehler des Sitzungswechsels.</summary>
+    public bool NotificationsSessionSwitch { get; init; } = true;
 
     // ---- Aufgaben für Claude
 

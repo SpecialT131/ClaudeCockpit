@@ -3,7 +3,7 @@
 //        ein Ersatzzeichen, das in Statusleiste und git-Liste wie ein winziges „⌐“ aussah. branchIcon() liefert dafür ein Symbol aus fester Form: Stamm mit zwei
 //        Knoten und ein abzweigender Ast mit drittem Knoten. Es steht in der Statusleiste (#status-git), im Kopf der
 //        git-Liste, auf der Kachel eines Agenten im eigenen Worktree (.tile__branch) und im Kopf der Detailansicht.
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 // Stamm von Knoten zu Knoten, Ast vom rechten Knoten in einem Bogen zum Stamm (16 × 16).
@@ -58,6 +58,7 @@ export const ICONS = Object.freeze({
   sent: '\uEA3A', added: '\uE710', deleted: '\uE74D', renamed: '\uE8AC', typechange: '\uE8AB', artifactDoc: '\uE70B',
   read: '\uE890', linked: '\uE71B', all: '\uE8A9',
   lightbulb: '\uE82F',
+  sessionSwitch: '\uE8EE',
   pause: '\uE769', budget: '\uE8C7', calendar: '\uE787', unlock: '\uE785', explorer: '\uE838', editor: '\uE8E5',
 });
 

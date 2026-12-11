@@ -1,12 +1,5 @@
 // FakeClaude.cs – Test-Helfer für picker-sequence.js und model-switch.js: Claudes Bildschirme und ein falsches Claude
-// Zweck: ein Skript (JavaScript als Text) vor den Prüfungen von PickerSequenceTests und ModelSwitchTests: Bildschirme
-//        bauen (row, screen, promptBox, effortMenu, modelMenu, confirm, modelConfirm, Ergebniszeilen, Freigabedialog
-//        PERMISSION, Zitate der Rückfragen im Gesprächstext: quoteModel, quoteEffort, QUOTE_MODEL_EDGE), das falsche Claude (fakeClaude: Menüs wie Claude Code 2.1.309, die Rückfrage „Switch model?“ wie
-//        2.1.310, Abweichungen als Optionen, Haupt- und Alternativbildschirm; violations meldet jede verbotene Taste),
-//        die Folge im Takt (drive) und Bildschirme aus den Messungen mit Claude Code 2.1.309 und 2.1.310 samt Nachspielen (replay).
-//        Erwartet die Exporte von picker-sequence.js als globale Namen (JsModule.Load("picker-sequence.js", …)).
-//        Seit 2026-12-03 die Fußzeile der Rückfragen von Claude Code 2.1.335 (CONFIRM_FOOTER_335, Option confirmFooter).
-// Stand: 2026-12-09
+// Stand: 2026-12-10
 namespace ClaudeCockpit.App.JsTests;
 
 internal static class FakeClaude
@@ -516,6 +509,24 @@ internal static class FakeClaude
               if (hit) { current = hit[2]; pending = []; }
             },
           };
+        }
+
+        // ---- Sitzungswechsel (Plan Unendlich-Sitzung Teil 1, Task 9): Vorlagen aus den Rohdaten der Messung M3/M5 (Abzüge
+        // screen-C1-1-getippt und screen-C1-2-vor-enter, Claude Code 2.1.337, 316 Spalten): Vorschlagszeile
+        // „  ❯ /clear“ mit der Beschreibung ab Spalte 59, direkt über der oberen Linie; Eingabezeile „❯ /clear“; Statuszeile
+        // „  ctx 51,9k/1M (13%) | git: -“ und Fußzeile „  ⏸ manual mode on · 1 shell, 1 monitor“ unter der Box. Die Rohdateien
+        // liegen nicht im Repository, die Tests lesen keine Dateien. **Annahme** (nicht in den Rohdaten): alles, was die Tests
+        // zusätzlich bauen – zweite markierte Zeile der Liste, Vim-Hinweiszeile, umbrochene Eingabe, Dialog statt Box. ----
+        const SW_LIST_CLEAR = '  ❯ /clear' + sp(49) + 'Start a new session with empty context; loops carry over, and the old one stays in /resume';
+        const SW_LIST_CLEAR_ALL = '  ❯ /clear-all' + sp(45) + 'Annahme: zweite markierte Zeile';
+        const SW_CTX = '  ctx 51,9k/1M (13%) | git: -';
+        const SW_FOOT = '  ⏸ manual mode on · 1 shell, 1 monitor';
+        const SW_TALK = ['● OK', '', '✻ Churned for 1s · done 11:16 · 1 shell, 1 monitor still running', ''];
+        // Bildschirm mit Eingabebox wie in der Messung: `typed` in der Eingabezeile (marks = Zellmarken ab Spalte 2), `list` über
+        // der oberen Linie, `lines` = Zeilen der Eingabe (statt typed, z. B. umbrochen), `below` = Zeilen unter der Fußzeile.
+        function swScreen(typed = '', { list = [], marks = '', lines = null, below = [] } = {}) {
+          const input = lines || [['❯' + (typed ? ' ' + typed : ''), '  ' + marks]];
+          return screen([...SW_TALK, ...list, RULE, ...input, RULE, SW_CTX, SW_FOOT, ...below], { alternate: true, cols: 160 });
         }
 
         """;

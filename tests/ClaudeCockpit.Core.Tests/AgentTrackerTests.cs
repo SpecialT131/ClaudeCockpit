@@ -1,7 +1,7 @@
 // AgentTrackerTests.cs – Lebenszyklus von Subagenten über Hooks + Protokolldateien
 //                        AgentTracker.Usage – Kontext aus UsageSignal und
 //                        /context des Hauptprotokolls, SetMainSession beim Wechsel der Hauptsitzung.
-// Stand: 2026-11-10
+// Stand: 2026-12-10
 using ClaudeCockpit.Core.Agents;
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Usage;
@@ -216,5 +216,18 @@ public sealed class AgentTrackerTests : IDisposable
         Assert.Equal(1_000, _tracker.Usage.Snapshot().Context.Tokens);
         _tracker.Usage.ApplyStatusLine(Line(Session, 99_000, t0.AddSeconds(3)));
         Assert.Equal(1_000, _tracker.Usage.Snapshot().Context.Tokens);
+    }
+
+    [Fact]
+    public void RunningMainAgentCount_zählt_laufende_Agenten_der_Hauptsitzung()
+    {
+        Assert.Equal(0, _tracker.RunningMainAgentCount);
+        _tracker.Apply(T.Hook("SubagentStart", new { session_id = Session, transcript_path = _main, agent_id = "a1", agent_type = "Explore" }));
+        _tracker.Apply(T.Hook("SubagentStart", new { session_id = Session, transcript_path = _main, agent_id = "a2", agent_type = "Explore" }));
+        Assert.Equal(2, _tracker.RunningMainAgentCount);
+        _tracker.Apply(T.Hook("SubagentStop", new { session_id = Session, agent_id = "a1", last_assistant_message = "Fertig." }));
+        Assert.Equal(1, _tracker.RunningMainAgentCount);
+        _tracker.Apply(T.Bg("SubagentStart", new { session_id = "bg-1", agent_id = "b1", agent_type = "Explore" }));
+        Assert.Equal(1, _tracker.RunningMainAgentCount);
     }
 }

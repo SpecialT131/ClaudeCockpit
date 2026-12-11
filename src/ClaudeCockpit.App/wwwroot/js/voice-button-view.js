@@ -5,7 +5,7 @@
 //        (voice-button-mode an den Host; config.voice.buttonMode → applyConfig) und tippt auf Wunsch „/voice hold“, Enter erst
 //        nach der Prüfung des Echos.
 //        Muster: model-switch.js (Sperre, Auswahl, Fokus, Register der Überdeckung); die Regeln stehen in voice-button.js.
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 import {
   DETECT_MS, ENABLE_TEXT_KEYS, ENABLE_TICK_MS, FIRST_REPEAT_MS, REPEAT_MS, SPACE_KEY, VOICE_TEXTS, canEnable, cleanupKeys,
@@ -81,7 +81,7 @@ function seconds(ms) {
  *        [role="menuitemradio"] (data-mode hold|toggle, darin .voice-menu__check) und [role="menuitem"] (data-action enable)
  * @param {{ getTerminal: () => object | null, bridge: { log: (level: string, text: string) => void,
  *           send: (type: string, fields: object) => void }, showBanner: (level: string, text: string) => void,
- *           focusTerminal: (trigger?: Event) => void, switchRunning?: () => boolean, now: () => number,
+ *           focusTerminal: (trigger?: Event) => void, switchRunning?: () => boolean, sessionSwitchRunning?: () => boolean, now: () => number,
  *           schedule: (fn: () => void, ms: number) => unknown, cancel: (id: unknown) => void, doc?: Document, win?: Window,
  *           overlays?: { track: Function, changed: Function, anyOpen?: Function } | null }} deps
  * @returns {{ applyConfig(voice: object | undefined): void, setSessionState(message: object | null): void,
@@ -94,6 +94,8 @@ export function createVoiceButton(elements, deps) {
   const win = deps.win ?? window;
   const overlays = deps.overlays ?? null;
   const switchRunning = () => typeof deps.switchRunning === 'function' && deps.switchRunning() === true;
+  // Der Sitzungswechsel tippt gerade `/clear` oder den Folge-Prompt.
+  const sessionSwitchRunning = () => typeof deps.sessionSwitchRunning === 'function' && deps.sessionSwitchRunning() === true;
   const face = button.querySelector('.status-value');
   const faceSymbol = button.querySelector('.status-symbol');
   const modeItems = Array.from(menu.querySelectorAll('[role="menuitemradio"]'));
@@ -163,7 +165,7 @@ export function createVoiceButton(elements, deps) {
   }
 
   function lockOf(prompt, footer = 'none') {
-    return voiceLock({ sessionState, prompt, claudeRunning, switchRunning: switchRunning(), overlayOpen: overlayOpen(), footer });
+    return voiceLock({ sessionState, prompt, claudeRunning, switchRunning: switchRunning(), sessionSwitchRunning: sessionSwitchRunning(), overlayOpen: overlayOpen(), footer });
   }
 
   function currentLock() {
@@ -649,7 +651,7 @@ export function createVoiceButton(elements, deps) {
 
   // Sperre während des Einschaltens: session-state (Freigabe, Frage, Claude arbeitet, Claude beendet) und der Schalter.
   function enableBlock() {
-    return voiceLock({ sessionState, prompt: ANY_PROMPT, claudeRunning, switchRunning: switchRunning(), overlayOpen: false });
+    return voiceLock({ sessionState, prompt: ANY_PROMPT, claudeRunning, switchRunning: switchRunning(), sessionSwitchRunning: sessionSwitchRunning(), overlayOpen: false });
   }
 
   function enableStep() {

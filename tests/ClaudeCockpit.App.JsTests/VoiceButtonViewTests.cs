@@ -15,7 +15,7 @@
 //        solange Claudes Diktat noch zu sehen ist, kein verschachteltes Ende bei synchronem lostpointercapture,
 //        „nicht bereit“ nach der Erkennungsphase. Das falsche Claude kennt dafür dropFirst (die ersten
 //        Zeichen kommen nicht an) und list (Vorschlagsliste unter der Box, solange die Eingabe mit „/“ beginnt).
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class VoiceButtonViewTests
@@ -280,6 +280,7 @@ public sealed class VoiceButtonViewTests
         // ---- Knopf ----
         const logs = [], banners = [], messages = [], focusTriggers = [];
         let switchBusy = false;
+        let sessionSwitchBusy = false; // der Sitzungswechsel tippt gerade (Plan Unendlich-Sitzung Teil 1, Task 10)
         let focusLost = 0;
         const overlayChanges = [];
         const watch = createOverlayWatch(() => { overlayChanges.push(clock); });
@@ -292,6 +293,7 @@ public sealed class VoiceButtonViewTests
             showBanner: (level, text) => banners.push([level, text]),
             focusTerminal: t => { focusTriggers.push(t ? t.type : 'ohne'); term.focus(); },
             switchRunning: () => switchBusy,
+            sessionSwitchRunning: () => sessionSwitchBusy,
             now: () => clock, schedule, cancel, doc, win, overlays: watch,
           });
         const READY = { model: 'Sonnet 5.5', modelId: 'claude-sonnet-5-5', effort: 'high', permissionMode: 'default', ready: true, notReady: null, hooks: 'ok' };
@@ -540,6 +542,36 @@ public sealed class VoiceButtonViewTests
         advance(33);
         eq(count('down'), before + MAX_KEYS_PER_TICK + 1, 'danach wieder eine je Takt: der Rückstand verfällt');
         mouseUp(ui.button);
+        """);
+
+    // Solange der Sitzungswechsel `/clear` oder den Folge-Prompt tippt, startet der
+    // Knopf nicht (auch „Diktat einschalten“ nicht); ohne Lauf bleibt er frei.
+    [Fact]
+    public void Ohne_Lauf_bleibt_der_Knopf_frei() => Check("""
+        state();
+        dispatch(ui.button, 'mouseenter');
+        eq(ui.button.getAttribute('aria-disabled'), null, 'ohne Sitzungswechsel frei');
+        mouseDown(ui.button);
+        eq([count('down'), vb.isRunning()], [1, true], 'startet');
+        mouseUp(ui.button);
+        """);
+
+    [Fact]
+    public void Sitzungswechsel_sperrt_den_Knopf() => Check("""
+        state();
+        sessionSwitchBusy = true;
+        dispatch(ui.button, 'mouseenter');
+        eq([ui.button.getAttribute('aria-disabled'), ui.button.getAttribute('title')],
+           ['true', 'Diktat gesperrt: Der Sitzungswechsel tippt gerade.'], 'gesperrt mit Grund im Tooltip');
+        mouseDown(ui.button);
+        mouseUp(ui.button);
+        ui.button.focus();
+        press('Enter');
+        keyClick(ui.button);
+        eq([wire, vb.isRunning()], [[], false], 'Maus und Tastatur: nichts gesendet');
+        sessionSwitchBusy = false;
+        dispatch(ui.button, 'mouseenter');
+        eq(ui.button.getAttribute('aria-disabled'), null, 'frei, sobald der Lauf endet');
         """);
 
     [Fact]

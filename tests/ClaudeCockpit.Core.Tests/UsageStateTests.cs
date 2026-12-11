@@ -1,5 +1,5 @@
 // UsageStateTests.cs – Werte der Balken „Woche“ und „Kontext“
-// Stand: 2026-11-10
+// Stand: 2026-12-10
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Usage;
 using TokenUsage = ClaudeCockpit.Core.Transcripts.Usage;
@@ -204,5 +204,20 @@ public sealed class UsageStateTests
         var snap = _state.Snapshot();
         Assert.True(snap.Forwarding);
         Assert.Equal("Quelle", snap.ForwardingNote);
+    }
+
+    [Fact]
+    public void MainUsedPercent_gehört_zur_Hauptsitzung()
+    {
+        _state.SetMainSession("s1");
+        Assert.Null(_state.MainUsedPercent);
+        _state.ApplyStatusLine(Report(T0, session: "s1") with { ContextPercent = 41 });
+        Assert.Equal(41, _state.MainUsedPercent);
+        _state.ApplyStatusLine(Report(T0.AddSeconds(1), session: "s2") with { ContextPercent = 77 });
+        Assert.Equal(41, _state.MainUsedPercent);
+        _state.ApplyStatusLine(Report(T0.AddSeconds(2), session: "s1", origin: Foreign) with { ContextPercent = 66 });
+        Assert.Equal(41, _state.MainUsedPercent);
+        _state.SetMainSession("s2");
+        Assert.Null(_state.MainUsedPercent);
     }
 }

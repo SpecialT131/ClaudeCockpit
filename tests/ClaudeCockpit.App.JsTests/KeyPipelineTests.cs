@@ -13,7 +13,7 @@
 //        Künstliche Tasten: encodeTyped (Schritte 4–5 als Funktion), syntheticKeyEvent und isInputKey;
 //        die Tasten der Schalter-Folge gehen denselben Weg wie getippte (CheckTyped mit picker-sequence.js).
 //        Gehaltene künstliche Tasten: encodeHeldKey wie eine echte gehaltene Leertaste.
-// Stand: 2026-11-19
+// Stand: 2026-12-10
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class KeyPipelineTests
@@ -201,6 +201,20 @@ public sealed class KeyPipelineTests
         Assert.DoesNotContain("phase === 'down')", body.Replace("const first = phase === 'down' &&", ""));
         Assert.True(body.IndexOf("const first", StringComparison.Ordinal) < body.IndexOf("encodeHeldKey(k", StringComparison.Ordinal),
             "first muss vor encodeHeldKey berechnet werden (es füllt heldKeys)");
+    }
+
+    // typeText tippt Text für den Sitzungswechsel wie sendKeys mit Herkunft 'synthetic'
+    // (onUserInput meldet ihn nicht). terminal.js ist ohne Fenster nicht ladbar; dieser Quelltext-Test sperrt die Form des Aufrufs.
+    [Fact]
+    public void typeText_meldet_keine_Eingabe()
+    {
+        var src = File.ReadAllText(Path.Combine(JsModule.Root, "terminal.js"));
+        var start = src.IndexOf("typeText(text) {", StringComparison.Ordinal);
+        Assert.True(start > 0, "typeText nicht gefunden");
+        var body = src.Substring(start, src.IndexOf("holdKey(k, phase) {", start, StringComparison.Ordinal) - start);
+        Assert.Contains("withOrigin('synthetic'", body);
+        Assert.Contains("term.input(text, true)", body);
+        Assert.Contains("typeof text !== 'string' || text === ''", body);
     }
 
     [Fact]

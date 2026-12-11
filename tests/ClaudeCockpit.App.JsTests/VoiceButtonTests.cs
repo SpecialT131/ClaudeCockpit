@@ -5,7 +5,7 @@
 //        die Tests lesen keine Dateien. cursorAtPromptStart. Seit der
 //        „Diktat einschalten“ zweistufig,
 //        Sperre, solange Claudes Diktat noch zu sehen ist, schärferer Fall „listening…“ in der Box.
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class VoiceButtonTests
@@ -133,6 +133,8 @@ public sealed class VoiceButtonTests
         eq(lock({ sessionState: { ...ok, ready: false, notReady: '' } }), 'Claude ist nicht bereit.', 'Freigabe/Frage ohne Grund');
         eq(lock({ prompt: { found: false } }), 'Claudes Eingabezeile ist nicht zu sehen.', 'keine Eingabezeile');
         eq(lock({ switchRunning: true }), 'Der Schalter für Modell und Effort tippt gerade.', 'Schalter läuft');
+        eq(lock({ sessionSwitchRunning: true }), 'Der Sitzungswechsel tippt gerade.', 'Sitzungswechsel läuft (Task 10)');
+        eq(lock({ sessionSwitchRunning: false }), null, 'ohne Sitzungswechsel frei');
         eq(typeof lock({ overlayOpen: true }), 'string', 'Overlay offen');
         eq(lock({ prompt: readPrompt(screen(promptBox('abc'))) }), null, 'getippter Text sperrt nicht');
         // Schluss-Review K1: Zeigt Claude sein Diktat noch (etwa „Transcribing…“ kurz nach dem Loslassen), startet der Knopf nicht.
@@ -273,6 +275,7 @@ public sealed class VoiceButtonTests
         const empty = readPrompt(screen(promptBox('')));
         const lock = f => voiceLock({ sessionState: ok, prompt: empty, claudeRunning: true, switchRunning: false, overlayOpen: false, ...f });
         eq(lock({ switchRunning: true }), 'The model and effort switch is typing.', 'Schalter läuft');
+        eq(lock({ sessionSwitchRunning: true }), 'The session switch is typing.', 'Sitzungswechsel läuft');
         eq(lock({ overlayOpen: true }), 'A menu or dialog is open.', 'Menü offen');
         for (const f of ['warming', 'listening', 'transcribing']) eq(lock({ footer: f }), 'Claude\'s dictation is still running.', 'Diktat zu sehen: ' + f);
         eq(lock({ claudeRunning: false, sessionState: undefined }), 'Claude is not running.', 'Grund des Schalters englisch');

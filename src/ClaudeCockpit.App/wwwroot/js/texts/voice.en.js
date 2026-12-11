@@ -1,5 +1,5 @@
 // voice.en.js – englische Texte des Diktat-Knopfs (Knopf „🎤“, Menü „▾“, Hinweise)
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 export default Object.freeze({
   ui: Object.freeze({
@@ -26,6 +26,7 @@ export default Object.freeze({
   }),
   lock: Object.freeze({
     switchRunning: 'The model and effort switch is typing.',
+    sessionSwitchRunning: 'The session switch is typing.',
     overlayOpen: 'A menu or dialog is open.',
     dictationRunning: "Claude's dictation is still running.",
     running: 'Dictation is running.',

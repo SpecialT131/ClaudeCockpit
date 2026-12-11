@@ -1,5 +1,5 @@
 // voice.de.js – deutsche Texte des Diktat-Knopfs (Knopf „🎤“, Menü „▾“, Hinweise)
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 export default Object.freeze({
   // VOICE_TEXTS in voice-button.js (Schlüsselfolge gepinnt) und Menü in index.html.
@@ -30,6 +30,7 @@ export default Object.freeze({
   // Sperre (voiceLock) und Grund im Menü.
   lock: Object.freeze({
     switchRunning: 'Der Schalter für Modell und Effort tippt gerade.',
+    sessionSwitchRunning: 'Der Sitzungswechsel tippt gerade.',
     overlayOpen: 'Ein Menü oder Dialog ist offen.',
     dictationRunning: 'Claudes Diktat läuft noch.',
     running: 'Das Diktat läuft gerade.',

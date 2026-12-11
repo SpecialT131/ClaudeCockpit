@@ -4,7 +4,7 @@
 //        Wahl tippt die Folge aus picker-sequence.js über die Terminal-API in Claudes Eingabe (/effort bzw. /model,
 //        Pfeile, s) und liest nach jedem Takt Claudes Bildschirm. Erfolg: Der Wert aus Claudes Ergebniszeile steht
 //        vorläufig in der Statusleiste, bis session-state ihn meldet (settlePending). Sonst ein Hinweis „warn“.
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 import {
   MODEL_FAMILIES, SWITCH_TICK_MS, matchesFamily, readPrompt, settlePending, startSwitch, stepSwitch, stopIfNotReady,
@@ -28,7 +28,7 @@ const ANY_PROMPT = Object.freeze({ found: true, typed: '' });
  *           showBanner: (level: string, text: string) => void, focusTerminal: (trigger?: Event) => void, now: () => number,
  *           schedule: (fn: () => void, ms: number) => unknown, cancel: (id: unknown) => void,
  *           doc?: Document, win?: Window, overlays?: { track: Function, changed: Function } | null,
- *           otherRunning?: () => boolean }} deps
+ *           otherRunning?: () => boolean, sessionSwitchRunning?: () => boolean }} deps
  */
 export function createModelSwitch(elements, deps) {
   const { button, hooks, picker, reason } = elements;
@@ -37,6 +37,8 @@ export function createModelSwitch(elements, deps) {
   const win = deps.win ?? window;
   // Diktat-Knopf hält gerade die Leertaste: dann tippt der Schalter nicht.
   const otherRunning = () => typeof deps.otherRunning === 'function' && deps.otherRunning() === true;
+  // Der Sitzungswechsel tippt gerade `/clear` oder den Folge-Prompt: dann tippt der Schalter nicht.
+  const sessionSwitchRunning = () => typeof deps.sessionSwitchRunning === 'function' && deps.sessionSwitchRunning() === true;
   const items = Array.from(picker.querySelectorAll('[role="menuitemradio"]'));
   const keyOf = item => `${item.dataset.kind}:${item.dataset.value}`;
 
@@ -54,6 +56,7 @@ export function createModelSwitch(elements, deps) {
     const base = { sessionState, claudeRunning, running: run !== null };
     const early = switchLock({ ...base, prompt: ANY_PROMPT });
     if (early !== null) return early;
+    if (sessionSwitchRunning()) return modelTexts.lock.sessionSwitchRunning;
     if (otherRunning()) return modelTexts.lock.otherRunning;
     return switchLock({ ...base, prompt: visiblePrompt() });
   }

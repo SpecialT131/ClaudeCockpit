@@ -10,7 +10,7 @@
 //        Host nur mit http oder https.
 //        task-set-active mit wahlweisem changedAt (sonst verworfen),
 //        Durchlauf Datei mit Bruchteilen → tasks-state → task-set-active → SetActive (nicht veraltet), task-allow mit runId.
-// Stand: 2026-12-09
+// Stand: 2026-12-10
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClaudeCockpit.Core.AutoTasks;
@@ -65,7 +65,7 @@ public sealed class TasksWindowMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(133, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(135, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
     }
 
     [Fact]

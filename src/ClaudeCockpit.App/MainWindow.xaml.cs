@@ -1,6 +1,6 @@
 // MainWindow.xaml.cs – Hauptfenster: verbindet WebView2 (WebViewHost), Bridge (WebViewBridgeSink, MessageRouter),
 //                      Sitzungssteuerung (TerminalSessionController über PtyLauncher) und die Plattformteile
-// Stand: 2026-12-06
+// Stand: 2026-12-11
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -189,6 +189,7 @@ public partial class MainWindow : Window, IRouterWindow
         _themeSaves = new ConfigSaveQueue(SaveTheme, OnThemeSaved);
         _artifactsInAppSaves = new ConfigSaveQueue(SaveArtifactsInApp, OnArtifactsInAppSaved);   // Menü ⚙
         _voiceButtonModeSaves = new ConfigSaveQueue(SaveVoiceButtonMode, OnVoiceButtonModeSaved);   // Diktat-Knopf
+        InitSessionSwitch();   // Wechsel-Automatik: Automat, Worker, Speicherschlange
         _termSchemeSaves = new ConfigSaveQueue(SaveTermScheme, OnTermSchemeSaved);               // Menü ⚙
         _focusViewSaves = new ConfigSaveQueue(SaveFocusView, OnFocusViewSaved);
         _focusViewHintSaves = new ConfigSaveQueue(SaveFocusViewHint, OnFocusViewHintSaved);
@@ -710,6 +711,7 @@ public partial class MainWindow : Window, IRouterWindow
         sink.Send(HostMessages.ArtifactView(_artifactSession.Status));   // ebenso den Stand der Anzeige claude.ai (Stufe B)
         ShowArchiveBanners(_archive.Status);   // was vor dem Laden der Seite anstand (einmal je Sitzung)
         SendArchiveAlert();                    // letzter Grund des Warnsymbols
+        OnSessionSwitchPageLoaded();   // Wechsel-Automatik: Popup zu, Zustand an die Seite
         _controller?.ReplayEnd();
     }
 
@@ -747,11 +749,14 @@ public partial class MainWindow : Window, IRouterWindow
                 RefreshMainStatus();   // (f): Zustand, Abzeichen, Fortschritt, Titel, Statusdatei
                 meter.Enter(AgentTickPart.Automation);
                 RunAutomation();       // (g): Automatik des Agentenfensters mit denselben _counts; eigener try
+                meter.Enter(AgentTickPart.SessionSwitch);   // eigener Teil im Meter
+                RunSessionSwitch();    // (h): Wechsel-Automatik nach RefreshMainStatus
             }
             else
             {
                 meter.Enter(AgentTickPart.State);
                 UpdateCockpitStatus();   // Statusdatei auch ohne geladene Seite: SessionStart, Statuszeile
+                RunSessionSwitch();      // ohne Seite nur: Popup offen endet
             }
         }
         catch (Exception ex)
@@ -910,6 +915,7 @@ public partial class MainWindow : Window, IRouterWindow
             var active = _counts?.Active ?? 0;
             var status = _mainStatus.Compute(mainWorking, attention, active);
             _lastStatus = status;
+            _switchBusy.Note(status.State, DateTimeOffset.Now);   // LastBusyAt der Wechsel-Automatik
 
             var badge = _config.TaskbarBadge ? TaskbarBadge.From(status, active) : null;
             int? progress = _config.TaskbarProgress ? status.Progress : null;
@@ -1080,6 +1086,7 @@ public partial class MainWindow : Window, IRouterWindow
             if (previous.DevTools != _config.DevTools)
                 sink.Send(HostMessages.Banner("info", CockpitTexts.Current.DevToolsRestart));
         }
+        OnSessionSwitchConfigChanged();   // Wechsel-Automatik: Configure, Ordnerprüfung nach Wechsel
     }
 
     /// <summary>Titelleiste (sobald das Fenster ein Handle hat) und Hintergrund nach theme (WindowTheme) auf das aktuelle
@@ -1572,6 +1579,7 @@ public partial class MainWindow : Window, IRouterWindow
         _artifactBackfill?.Dispose();   // ebenso ≤ 2 s; wirft nie
         _artifactCatalog?.Dispose();    // ebenso ≤ 2 s; den Store schließt sein Thread selbst; wirft nie
         _taskRunner?.Dispose();   // meist schon in OnClosing; sonst hier (mehrfach aufrufbar, wirft nie)
+        OnSessionSwitchClosed();  // Wechsel-Automatik: Worker der Ordnerprüfung freigeben
         _watcher.Dispose();
         _log.Info("Hauptfenster geschlossen.");
         // Claude ist beendet (bzw. nach 3 s abgeschossen); sein SessionEnd hat den Tracker erreicht. Ohne Warten.

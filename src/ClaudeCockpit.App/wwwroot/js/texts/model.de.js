@@ -1,5 +1,5 @@
 // model.de.js – deutsche Texte der Modellwahl (Schalter für Modell und Effort, nur für diese Sitzung)
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 export default Object.freeze({
   // Festes Markup der Auswahl (index.html, #model-picker).
@@ -32,6 +32,7 @@ export default Object.freeze({
     noPrompt: 'Claudes Eingabezeile ist nicht zu sehen.',
     promptNotEmpty: 'Eingabezeile nicht leer.',
     otherRunning: 'Das Diktat läuft gerade.',
+    sessionSwitchRunning: 'Der Sitzungswechsel tippt gerade.',
   }),
   // Gründe einer Folge (Schlüssel = REASONS in picker-sequence.js).
   reasons: Object.freeze({

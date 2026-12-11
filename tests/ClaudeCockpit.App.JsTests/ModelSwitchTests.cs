@@ -11,7 +11,9 @@
 //        Meldung an das Register der Überdeckung (CheckRegister mit
 //        OverlayWatchTests.FakeRegister: einmal angemeldet, changed() bei Öffnen und Schließen, danach nichts „offen“).
 //        Sperre, solange der Diktat-Knopf die Leertaste hält (otherRunning), und isRunning().
-// Stand: 2026-12-06
+//        gegenseitige Sperre mit dem Sitzungswechsel (sessionSwitchRunning; der Schalter
+//        startet nicht, solange der Wechsel tippt, und meldet seinerseits sessionSwitchBusy).
+// Stand: 2026-12-11
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class ModelSwitchTests
@@ -161,6 +163,7 @@ public sealed class ModelSwitchTests
         let terminalFocus = 0;
         const focusTriggers = []; // Art des Auslösers je focusTerminal (Fix 7, Runde 2)
         let voiceBusy = false; // Diktat-Knopf hält gerade die Leertaste (Plan Mikrofon-Knopf, Task 4)
+        let sessionSwitchBusy = false; // der Sitzungswechsel tippt gerade (Plan Unendlich-Sitzung Teil 1, Task 10)
         const sw = createModelSwitch(
           { button: ui.button, hooks: ui.hooks, picker: ui.picker, reason: ui.reason },
           {
@@ -171,6 +174,7 @@ public sealed class ModelSwitchTests
             now: () => clock, schedule, cancel, doc, win,
             overlays: globalThis.testOverlays ?? null, // Stufe B (nur CheckRegister)
             otherRunning: () => voiceBusy,
+            sessionSwitchRunning: () => sessionSwitchBusy,
           });
         const READY = { model: 'Sonnet 5.5', modelId: 'claude-sonnet-5-5', effort: 'high', permissionMode: 'default', ready: true, notReady: null, hooks: 'ok' };
         const state = (extra = {}) => sw.setSessionState({ type: 'session-state', ...READY, ...extra });
@@ -617,6 +621,44 @@ public sealed class ModelSwitchTests
         voiceBusy = true;
         click(ui.button);
         eq(ui.reason.textContent, 'Claude arbeitet.', 'der Grund des Trackers geht vor');
+        """);
+
+    // Solange der Sitzungswechsel `/clear` oder den Folge-Prompt tippt, tippt der
+    // Schalter nicht; ohne Lauf bleibt er frei.
+    [Fact]
+    public void Ohne_Lauf_bleibt_der_Schalter_frei() => Check("""
+        state();
+        click(ui.button);
+        eq([ui.reason.hidden, disabledCount()], [true, 0], 'ohne Sitzungswechsel: frei, kein Grund');
+        eq(ui.button.getAttribute('title').split('\n').pop(), 'Klicken: Modell oder Effort nur für diese Sitzung umschalten.', 'Tooltip frei');
+        click(itemOf('effort', 'low'));
+        settle();
+        eq(logs, [['info', 'Schalter: Effort → low, erfolgreich']], 'Folge läuft durch');
+        """);
+
+    [Fact]
+    public void Sitzungswechsel_sperrt_den_Schalter() => Check("""
+        state();
+        sessionSwitchBusy = true;
+        click(ui.button);
+        eq([ui.reason.textContent, disabledCount()], ['Der Sitzungswechsel tippt gerade.', 10], 'gesperrt mit Grund');
+        eq(ui.button.getAttribute('title').split('\n').pop(), 'Der Sitzungswechsel tippt gerade.', 'Tooltip');
+        click(itemOf('effort', 'low'));
+        eq([sent, logs, sw.isRunning()], [[], [], false], 'nichts gesendet, keine Folge');
+        press('Escape');
+        state({ ready: false, notReady: 'working' });
+        click(ui.button);
+        eq(ui.reason.textContent, 'Claude arbeitet.', 'der Grund des Trackers geht vor');
+        press('Escape');
+        state();
+        voiceBusy = true;
+        click(ui.button);
+        eq(ui.reason.textContent, 'Der Sitzungswechsel tippt gerade.', 'der Sitzungswechsel geht vor dem Diktat');
+        press('Escape');
+        voiceBusy = false;
+        sessionSwitchBusy = false;
+        click(ui.button);
+        eq(disabledCount(), 0, 'frei, sobald der Lauf endet');
         """);
 
     [Fact]

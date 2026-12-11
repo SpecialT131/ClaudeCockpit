@@ -1,6 +1,6 @@
 // CentralMessagesTests.cs – die feste Liste der Zentrale (CentralMessages.Accepts), der Parser ihrer Nachrichten (central-*)
 //                           und die Host-Nachrichten central-state und central-messages
-// Stand: 2026-12-08
+// Stand: 2026-12-10
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Bridge;
@@ -86,7 +86,7 @@ public sealed partial class CentralMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(133, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(135, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
         // Die 26 der Seite der Zentrale und central-open der Hauptseite.
         Assert.Equal(27, names.Count(n => n.StartsWith("central-", StringComparison.Ordinal)));
         Assert.DoesNotContain("central-open", Accepted);

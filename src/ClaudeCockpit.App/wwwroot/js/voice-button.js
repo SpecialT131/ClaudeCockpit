@@ -2,7 +2,7 @@
 // Zweck: reine Logik ohne DOM und Uhr (die Zeit kommt als Parameter in Millisekunden): Modus, Takt der Leertasten,
 //        Erkennung von Claudes Diktat auf dem Bildschirm, Abbruch, wenn Claudes Diktat aus ist, Aufräumen der eigenen
 //        Leerzeichen, Sperre und Tasten zum Einschalten. Zeichnen und Senden macht die Seite.
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 import {
   KEYS, SWITCH_TICK_MS, SWITCH_TIMEOUTS, foreignDialog, readPrompt, readSuggestions, rowText, switchLock, textKeys,
 } from './picker-sequence.js';
@@ -80,8 +80,9 @@ export function voiceFooter(screen) {
  * getippter Text sperrt nicht. `footer` = voiceFooter des Bildschirms: Zeigt Claude sein Diktat noch (etwa „Transcribing…“
  * kurz nach dem Loslassen), sperrt der Knopf.
  */
-export function voiceLock({ sessionState, prompt, claudeRunning, switchRunning, overlayOpen, footer }) {
+export function voiceLock({ sessionState, prompt, claudeRunning, switchRunning, sessionSwitchRunning, overlayOpen, footer }) {
   if (switchRunning) return voiceTexts.lock.switchRunning;
+  if (sessionSwitchRunning) return voiceTexts.lock.sessionSwitchRunning; // Sitzungswechsel tippt
   const base = switchLock({
     sessionState, prompt: prompt && prompt.found ? { ...prompt, typed: '' } : prompt, claudeRunning, running: false,
   });

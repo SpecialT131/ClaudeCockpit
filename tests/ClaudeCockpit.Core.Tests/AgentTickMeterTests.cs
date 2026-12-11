@@ -1,9 +1,9 @@
 // AgentTickMeterTests.cs – Messung und Protokollzeile eines langsamen Agenten-Takts (Hänger-Diagnose, 2026-12-01)
 // Zweck: Phasen des Takts (Poll mit Sperre, Läufen, Agenten, Hauptprotokoll, Teams, Rest; Artefakte,
-//        Git, Senden, Ereignisse, Zustand, Automatik, Editor, Fenster), nur Teile ab 5 ms, der Anfang „Agenten-Takt dauerte ‹n› ms“
+//        Git, Senden, Ereignisse, Zustand, Automatik, Sitzungswechsel, Editor, Fenster), nur Teile ab 5 ms, der Anfang „Agenten-Takt dauerte ‹n› ms“
 //        bleibt wörtlich; Schwelle 100 ms, Drossel 60 s, ab 1000 ms ohne Drossel. Dazu die Abschnitte,
 //        die AgentTracker.Poll meldet, und das Warten auf seine Sperre.
-// Stand: 2026-12-01
+// Stand: 2026-12-11
 using ClaudeCockpit.Core.Agents;
 using ClaudeCockpit.Core.Diagnostics;
 
@@ -43,6 +43,7 @@ public sealed class AgentTickMeterTests
         Part(AgentTickPart.Events, 4);
         Part(AgentTickPart.State, 2);
         Part(AgentTickPart.Automation, 0);
+        Part(AgentTickPart.SessionSwitch, 0);
         Part(AgentTickPart.Editor, 0);
         Part(AgentTickPart.Windows, 0);
         Assert.Equal(3806, _meter.End());
@@ -58,8 +59,8 @@ public sealed class AgentTickMeterTests
             Part(part, 10 + (int)part);
         _gcMs = 120.7;
         _meter.End();
-        Assert.Equal("Agenten-Takt dauerte 231 ms (Poll 75: Sperre 10, Läufe 11, Agenten 12, Hauptprotokoll 13, Teams 14, Rest 15; "
-                     + "Artefakte 16; Git 17; Senden 18; Ereignisse 19; Zustand 20; Automatik 21; Editor 22; Fenster 23; GC-Pausen 120).",
+        Assert.Equal("Agenten-Takt dauerte 255 ms (Poll 75: Sperre 10, Läufe 11, Agenten 12, Hauptprotokoll 13, Teams 14, Rest 15; "
+                     + "Artefakte 16; Git 17; Senden 18; Ereignisse 19; Zustand 20; Automatik 21; Sitzungswechsel 22; Editor 23; Fenster 24; GC-Pausen 120).",
                      _meter.Describe());
     }
 

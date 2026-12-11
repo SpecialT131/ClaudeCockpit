@@ -1,5 +1,5 @@
 // ConfigStore.cs – Pfad und Laden von config.json
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 using System.Globalization;
 using System.Security;
 using System.Text;
@@ -7,6 +7,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Files;
+using ClaudeCockpit.Core.SessionSwitch;
+using ClaudeCockpit.Core.StartPage;
 using ClaudeCockpit.Core.Text;
 
 namespace ClaudeCockpit.Core.Config;
@@ -77,6 +79,7 @@ public static class ConfigStore
 
             var r = new ValueReader(root, Path.GetFileName(path));
             var d = CockpitConfig.Default;
+            var switchProjects = r.SessionSwitchProjectList("sessionSwitch.projects", out var switchProjectsValid);
             var config = new CockpitConfig
             {
                 ClaudePath = r.OptionalText("claudePath"),
@@ -138,6 +141,15 @@ public static class ConfigStore
                 TasksEnabled = r.Bool("tasks.enabled", d.TasksEnabled),
                 TasksKeepRuns = r.Int("tasks.keepRuns", d.TasksKeepRuns, CockpitConfig.MinTasksKeepRuns, CockpitConfig.MaxTasksKeepRuns),
                 NotificationsTasks = r.Bool("notifications.tasks", d.NotificationsTasks),
+                SessionSwitchProjects = switchProjects,
+                SessionSwitchProjectsValid = switchProjectsValid,
+                SessionSwitchPrompt = r.SessionSwitchPromptText("sessionSwitch.prompt"),
+                SessionSwitchMaxInRow = r.Int("sessionSwitch.maxInRow", d.SessionSwitchMaxInRow, 1, 20),
+                SessionSwitchMinMinutes = r.Int("sessionSwitch.minMinutes", d.SessionSwitchMinMinutes, 1, 1440),
+                SessionSwitchCountdownSeconds = r.Int("sessionSwitch.countdownSeconds", d.SessionSwitchCountdownSeconds, 0, 60),
+                SessionSwitchQuietSeconds = r.Int("sessionSwitch.quietSeconds", d.SessionSwitchQuietSeconds, 2, 60),
+                SessionSwitchReportPercent = r.Int("sessionSwitch.reportPercent", d.SessionSwitchReportPercent, 1, 95),
+                NotificationsSessionSwitch = r.Bool("notifications.sessionSwitch", d.NotificationsSessionSwitch),
                 TasksMcp = r.Bool("tasks.mcp", d.TasksMcp),
                 StatsMcp = r.Bool("stats.mcp", d.StatsMcp),
                 GuideEnabled = r.Bool("guide.enabled", d.GuideEnabled),
@@ -582,6 +594,64 @@ public static class ConfigStore
             }
             Invalid(key, v, "Liste von Objekten mit nicht leerem path und folder", "die leere Liste");
             return fallback;
+        }
+
+        /// <summary>
+        /// <c>sessionSwitch.projects</c>: JSON-Array aus Objekten mit nicht leerem <c>path</c> (streng über <c>TryGetString</c>),
+        /// optional <c>auto</c>, <c>routine</c>, <c>ownRoutine</c> (nur echte Booleans, fehlt = false) und <c>folder</c>
+        /// (nicht leerer Text). Ein ungültiges Element macht die Liste ungültig: leere Liste, Warnung und
+        /// <paramref name="valid"/> = false. Doppelte Pfade: das erste Element gilt.
+        /// </summary>
+        public IReadOnlyList<SessionSwitchProject> SessionSwitchProjectList(string key, out bool valid)
+        {
+            valid = true;
+            if (!TryFind(key, out var v)) return [];
+            if (v.ValueKind == JsonValueKind.Array)
+            {
+                var items = new List<SessionSwitchProject>(v.GetArrayLength());
+                foreach (var item in v.EnumerateArray())
+                {
+                    string? folder = null;
+                    if (item.ValueKind != JsonValueKind.Object
+                        || !item.TryGet("path", out var p) || !p.TryGetString(out var path) || string.IsNullOrWhiteSpace(path)
+                        || !OptionalFlag(item, "auto", out var auto) || !OptionalFlag(item, "routine", out var routine)
+                        || !OptionalFlag(item, "ownRoutine", out var own)
+                        || (item.TryGet("folder", out var f) && (!f.TryGetString(out folder) || string.IsNullOrWhiteSpace(folder))))
+                    {
+                        items = null;
+                        break;
+                    }
+                    if (!items.Any(x => RecentFolders.SamePath(x.Path, path)))
+                        items.Add(new SessionSwitchProject(path, auto, routine, own, folder));
+                }
+                if (items is not null) return items;
+            }
+            Invalid(key, v, "Liste von Objekten mit nicht leerem path, optional auto, routine, ownRoutine (true oder false) und folder (nicht leerer Text)",
+                "die leere Liste");
+            valid = false;
+            return [];
+        }
+
+        private static bool OptionalFlag(JsonElement item, string name, out bool value)
+        {
+            value = false;
+            if (!item.TryGet(name, out var v)) return true;
+            if (v.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return false;
+            value = v.GetBoolean();
+            return true;
+        }
+
+        /// <summary>
+        /// <c>sessionSwitch.prompt</c>: fehlt oder <c>null</c> → <c>null</c> ohne Warnung; sonst nur ein Text nach
+        /// <c>SessionSwitchPrompt.IsValid</c>, alles andere → <c>null</c> und Warnung (den Text nennt sie nicht).
+        /// </summary>
+        public string? SessionSwitchPromptText(string key)
+        {
+            if (!TryFind(key, out var v) || v.ValueKind == JsonValueKind.Null) return null;
+            if (v.TryGetString(out var s) && SessionSwitchPrompt.IsValid(s)) return s;
+            Warnings.Add($"{fileName}: „{key}“ ist ungültig (erlaubt: null oder ein Text mit 1 bis {SessionSwitchPrompt.MaxLength} Zeichen in einer Zeile ohne Steuerzeichen, "
+                         + "der mit einem Buchstaben oder einer Ziffer beginnt); es gilt der Standardwert null.");
+            return null;
         }
 
 

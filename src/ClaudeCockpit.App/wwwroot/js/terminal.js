@@ -4,7 +4,7 @@
 //        stepFontSize, wantsWebgl, fitAllowed, createFitScheduler, rendererAction, createInputSender, userInputKind und
 //        searchCacheInvalidator sind rein und testbar; die Entscheidungen zu Zwischenablage, Links und OSC liegen rein
 //        in clipboard-keys.js, links.js und osc.js.
-// Stand: 2026-12-06
+// Stand: 2026-12-11
 
 import { MAIN_TERM } from './bridge.js';
 import { xtermThemeFromTokens, searchDecorationsFromTokens, activeMatchColorsFromTokens } from './theme.js';
@@ -405,6 +405,9 @@ export function createTerminal(container, config, bridge, osBuild, getKeymap = (
   // Kitty-Abfrage, Einfügen über den Host) merkt sich withOrigin – term.input und term.paste lösen onData synchron aus.
   const inputListeners = new Set();
   let origin = null;
+  // false, solange die Tastenpipeline Daten sendet, die keine Eingabe sind (reiner Modifier, Loslassen; IsInputKey); der
+  // zweite Parameter der Empfänger (`{ press }`) trägt es weiter, andere Verbraucher (Schalter) ignorieren ihn.
+  let keyPress = true;
   function withOrigin(value, send) {
     const before = origin;
     origin = value;
@@ -419,7 +422,7 @@ export function createTerminal(container, config, bridge, osBuild, getKeymap = (
     if (kind === null) return;
     for (const listener of [...inputListeners]) {
       try {
-        listener(kind);
+        listener(kind, { press: keyPress });
       } catch (err) {
         bridge.log('warn', `Empfänger für Eingaben des Nutzers: ${err && err.name}.`);
       }
@@ -527,7 +530,14 @@ export function createTerminal(container, config, bridge, osBuild, getKeymap = (
       else if (action === 'deselect') term.clearSelection();
       else if (action === 'select-all') term.selectAll();
     },
-    send: (data, userInput) => term.input(data, userInput),
+    send: (data, userInput) => {
+      keyPress = userInput !== false;
+      try {
+        term.input(data, userInput);
+      } finally {
+        keyPress = true;
+      }
+    },
   }));
   term.attachCustomKeyEventHandler(keyHandler);
 
@@ -667,6 +677,16 @@ export function createTerminal(container, config, bridge, osBuild, getKeymap = (
       return true;
     },
     /**
+     * Text tippen: `text` geht wie getippt durch term.input,
+     * mit Herkunft 'synthetic', also ohne dass onUserInput es als Eingabe des Nutzers meldet. false bei leerem oder nicht
+     * textuellem Wert und bei Steuerzeichen (nie Enter oder Esc im Text); sonst true.
+     */
+    typeText(text) {
+      if (typeof text !== 'string' || text === '' || /[\u0000-\u001f\u007f-\u009f]/.test(text)) return false;
+      withOrigin('synthetic', () => term.input(text, true));
+      return true;
+    },
+    /**
      * Gehaltene künstliche Taste: `phase` 'down' = Drücken, bei schon gehaltener
      * Taste eine Wiederholung; 'up' = Loslassen. Gleiche Kodierung (encodeHeldKey → encodeTyped) und Herkunft 'synthetic' wie
      * sendKeys, onUserInput meldet sie also nicht. false = nicht kodierbar (weder Kitty noch win32), nichts gesendet;
@@ -689,7 +709,8 @@ export function createTerminal(container, config, bridge, osBuild, getKeymap = (
     /**
      * Empfänger für Eingaben des Nutzers an Claude (`'key' | 'mouse' | 'paste'`, userInputKind): alles, was über onData
      * bzw. onBinary an den Host geht, außer sendKeys, eigenen Antworten, reiner Mausbewegung und Antworten des
-     * Terminals. Liefert die Abmeldefunktion.
+     * Terminals. Der Empfänger bekommt als zweiten Wert `{ press }`: false bei Daten aus einem reinen Modifier oder dem
+     * Loslassen einer Taste (IsInputKey der Pipeline); nur der Sitzungswechsel wertet es. Liefert die Abmeldefunktion.
      */
     onUserInput(listener) {
       inputListeners.add(listener);

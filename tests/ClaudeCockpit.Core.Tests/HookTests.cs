@@ -1,5 +1,5 @@
 // HookTests.cs
-// Stand: 2026-11-30
+// Stand: 2026-12-10
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -121,6 +121,36 @@ public sealed class HookEventTests
         byte[] raw = [.. Encoding.ASCII.GetBytes("{\"message\":\"a"), 0xED, 0xA0, 0x80, .. Encoding.ASCII.GetBytes("b\"}")];
         var bad = HookEvent.TryParse("Stop", raw, DateTimeOffset.Now)!;
         Assert.Equal("a���b", bad.Message);
+    }
+
+    // ---- Rohe Array-Längen für den Sitzungswechsel
+
+    [Fact]
+    public void Rohe_Länge_unterscheidet_fehlt_und_leer()
+    {
+        Assert.Null(T.Hook("Stop", new { session_id = "s1" }).BackgroundTasksRawCount);
+        Assert.Null(T.Hook("Stop", new { session_id = "s1", background_tasks = "a1" }).BackgroundTasksRawCount);
+        Assert.Equal(0, T.Hook("Stop", new { session_id = "s1", background_tasks = Array.Empty<object>() }).BackgroundTasksRawCount);
+        Assert.Null(T.Hook("Stop", new { session_id = "s1" }).SessionCronsRawCount);
+        Assert.Null(T.Hook("Stop", new { session_id = "s1", session_crons = "a1" }).SessionCronsRawCount);
+        Assert.Equal(0, T.Hook("Stop", new { session_id = "s1", session_crons = Array.Empty<object>() }).SessionCronsRawCount);
+    }
+
+    [Fact]
+    public void Ungültige_Einträge_zählen_roh()
+    {
+        var e = T.Hook("Stop", new { session_id = "s1", background_tasks = new object[] { 1, new { }, new { id = "b1" } } });
+        Assert.Equal(3, e.BackgroundTasksRawCount);
+        Assert.Single(e.BackgroundTasks!);
+        Assert.Equal(2, T.Hook("Stop", new { session_id = "s1", session_crons = new object[] { 1, "x" } }).SessionCronsRawCount);
+    }
+
+    [Fact]
+    public void SessionCrons_für_Stufe_6_unverändert()
+    {
+        var e = T.Hook("Stop", new { session_id = "s1" });
+        Assert.NotNull(e.SessionCrons);
+        Assert.Empty(e.SessionCrons);
     }
 }
 

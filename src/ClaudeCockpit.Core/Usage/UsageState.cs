@@ -1,7 +1,7 @@
 // UsageState.cs – Werte der Balken „Woche“ und „Kontext“
 // Zweck: Führt drei Quellen zusammen: die Statuszeilen-Eingabe (Ratenfenster aus jeder Herkunft, Kontext nur aus der
 //        Hauptsitzung), die Antworten im Hauptprotokoll (Kontext ohne Weiterleitung) und die Ausgabe von /context.
-// Stand: 2026-11-30
+// Stand: 2026-12-10
 using TokenUsage = ClaudeCockpit.Core.Transcripts.Usage;
 
 namespace ClaudeCockpit.Core.Usage;
@@ -17,6 +17,8 @@ public sealed class UsageState
     private long? _tokens, _windowSize;
     private DateTimeOffset? _contextAt;
     private DateTimeOffset? _statusLineAt;   // Received der zuletzt übernommenen Statuszeile mit Kontext
+    private double? _mainUsedPercent;
+    private DateTimeOffset? _percentAt;
     private bool _forwarding;
     private string? _note;
     private long _version;
@@ -25,6 +27,10 @@ public sealed class UsageState
 
     public long Version { get { lock (_gate) return _version; } }
 
+    /// <summary>Kontext der Hauptsitzung in Prozent, wie Claude ihn der Statuszeile meldet (<c>ContextPercent</c>; nur eigene
+    /// Eingaben der Hauptsitzung); null = unbekannt, auch nach einem Wechsel der Hauptsitzung.</summary>
+    public double? MainUsedPercent { get { lock (_gate) return _mainUsedPercent; } }
+
     /// <summary>Kennung der Hauptsitzung; ein Wechsel setzt den Kontext zurück, nicht die Fenster.</summary>
     public void SetMainSession(string? sessionId)
     {
@@ -32,7 +38,7 @@ public sealed class UsageState
         {
             if (_mainSession == sessionId) return;
             _mainSession = sessionId;
-            _tokens = null; _windowSize = null; _contextAt = null; _statusLineAt = null;
+            _tokens = null; _windowSize = null; _contextAt = null; _statusLineAt = null; _mainUsedPercent = null; _percentAt = null;
             _version++;
         }
     }
@@ -57,7 +63,7 @@ public sealed class UsageState
             // derselben Sitzung danach verwirft ihren Kontext dann nicht.
             if (!report.Origin.IsForeign && _mainSession is null && report.SessionId is { } first) _mainSession = first;
             if (!report.Origin.IsForeign && (report.SessionId is null || _mainSession is null || report.SessionId == _mainSession))
-                changed |= ApplyContext(report);
+                changed |= ApplyContext(report) | ApplyPercent(report);
             if (changed) _version++;
         }
     }
@@ -119,6 +125,16 @@ public sealed class UsageState
             changed |= rate.UsedPercent != old.Percent || rate.ResetsAt != old.ResetsAt;
             _windows[rate.Name] = new Window(rate.UsedPercent, rate.ResetsAt, report.Received, first, firstAt);
         }
+        return changed;
+    }
+
+    private bool ApplyPercent(StatusLineReport report)
+    {
+        if (report.ContextPercent is not { } percent) return false;
+        if (report.Received < _percentAt) return false;   // ältere Statuszeile nach einer neueren
+        _percentAt = report.Received;
+        var changed = percent != _mainUsedPercent;
+        _mainUsedPercent = percent;
         return changed;
     }
 

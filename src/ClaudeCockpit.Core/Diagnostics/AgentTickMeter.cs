@@ -1,5 +1,5 @@
 // AgentTickMeter.cs – Phasen eines Agenten-Takts messen, die Protokollzeile eines langsamen Takts und ihre Drossel
-// Stand: 2026-12-01
+// Stand: 2026-12-11
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -44,6 +44,9 @@ public enum AgentTickPart
 
     /// <summary>Automatik des Agentenfensters.</summary>
     Automation,
+
+    /// <summary>Wechsel-Automatik des Hauptfensters (Unendlich-Sitzung: Eingaben bauen, Automat, Wirkungen).</summary>
+    SessionSwitch,
 
     /// <summary>editor.openOnEdit.</summary>
     Editor,
@@ -100,6 +103,7 @@ public sealed class AgentTickMeter
         AgentTickPart.Events => "Ereignisse",
         AgentTickPart.State => "Zustand",
         AgentTickPart.Automation => "Automatik",
+        AgentTickPart.SessionSwitch => "Sitzungswechsel",
         AgentTickPart.Editor => "Editor",
         AgentTickPart.Windows => "Fenster",
         _ => throw new ArgumentOutOfRangeException(nameof(part)),

@@ -1,5 +1,5 @@
 // main.js
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 import { termOf, MAIN_TERM } from './bridge.js';
 import { createPageEntry } from './page-entry.js';
@@ -11,6 +11,7 @@ import { usageTexts } from './texts/usage.js';
 import { artifactsTexts } from './texts/artifacts.js';
 import { modelTexts } from './texts/model.js';
 import { voiceTexts } from './texts/voice.js';
+import { sessionSwitchTexts } from './texts/session-switch.js';
 import { cockpitTexts } from './texts/cockpit.js';
 import { createStartup } from './startup.js';
 import { createTerminal, stepFontSize, wheelZoomStep } from './terminal.js';
@@ -30,6 +31,7 @@ import { createAgentTiles } from './agent-tiles.js';
 import { createAgentDetail } from './agent-detail.js';
 import { createModelSwitch } from './model-switch.js';
 import { createVoiceButton } from './voice-button-view.js';
+import { createSessionSwitch } from './session-switch.js';
 import { focusIsNowhere, installPointerFocusGuard } from './pointer-focus.js';
 import { createTabs, MAX_PREVIEW_TABS, TERMINAL_TAB, USAGE_TAB, seenTurns, terminalBadge } from './view-tabs-policy.js';
 import { createViewTabs } from './view-tabs.js';
@@ -62,7 +64,7 @@ import { VIEW_TEXT } from './artifact-view-policy.js';
 // Ein neues Farbschema frischt die Farben des Terminals auf (gibt es noch keins, liest es sie beim Anlegen). Den
 // Empfänger „message“ meldet page.start() am Ende dieses Moduls an, nach allen bridge.on.
 const page = createPageEntry({
-  texts: { statusBar: statusBarTexts, files: filesTexts, search: searchTexts, preview: previewTexts, usage: usageTexts, artifacts: artifactsTexts, model: modelTexts, voice: voiceTexts, cockpit: cockpitTexts },
+  texts: { statusBar: statusBarTexts, files: filesTexts, search: searchTexts, preview: previewTexts, usage: usageTexts, artifacts: artifactsTexts, model: modelTexts, voice: voiceTexts, sessionSwitch: sessionSwitchTexts, cockpit: cockpitTexts },
   onThemeApplied: () => {
     if (terminal) terminal.refreshTheme();
   },
@@ -837,6 +839,8 @@ function focusTerminal() {
 
 // Diktat-Knopf: entsteht nach dem Schalter; dessen Sperre fragt ihn erst, wenn es ihn gibt.
 let voiceButton = null;
+// Sitzungswechsel: entsteht nach dem Diktat-Knopf; Schalter und Diktat-Knopf fragen ihn erst, wenn es ihn gibt.
+let sessionSwitch = null;
 
 // Schalter für Modell und Effort: Statusleiste und Auswahl; die Folge läuft über die Terminal-API. Er tippt nicht,
 // solange der Diktat-Knopf die Leertaste hält (otherRunning), und umgekehrt (switchRunning unten).
@@ -852,6 +856,7 @@ const modelSwitch = createModelSwitch(
     cancel: id => clearTimeout(id),
     overlays,
     otherRunning: () => voiceButton !== null && voiceButton.isRunning(),
+    sessionSwitchRunning: () => sessionSwitch !== null && sessionSwitch.isRunning(),
   });
 
 // Diktat-Knopf „🎤 ▾“: hält über die Terminal-API (holdKey) eine Leertaste
@@ -865,11 +870,32 @@ voiceButton = createVoiceButton(
     showBanner: (level, text) => bannerBar.show(level, text),
     focusTerminal: focusActiveView,
     switchRunning: () => modelSwitch.isRunning(),
+    sessionSwitchRunning: () => sessionSwitch !== null && sessionSwitch.isRunning(),
     now: () => performance.now(),
     schedule: (fn, ms) => setTimeout(fn, ms),
     cancel: id => clearTimeout(id),
     overlays,
   });
+
+// Sitzungswechsel „Knopf, Popup, Streifen“: tippt `/clear` und den Folge-Prompt nur auf
+// Anweisung des Hosts (session-switch-run) und nur über die Folge der Seite; Zeit in Unix-Millisekunden (Countdown des Hosts).
+sessionSwitch = createSessionSwitch({
+  button: byId('status-switch'),
+  popup: byId('session-switch-popup'),
+  strip: byId('session-switch-strip'),
+  getTerminal: () => terminal,
+  bridge,
+  texts: sessionSwitchTexts,
+  now: () => Date.now(),
+  setInterval: (fn, ms) => setInterval(fn, ms),
+  clearInterval: id => clearInterval(id),
+  otherRunning: () => modelSwitch.isRunning() || voiceButton.isRunning(),
+  focusTerminal: focusActiveView,
+  isHidden: () => document.visibilityState === 'hidden',
+  overlays,
+});
+bridge.on('session-switch', message => sessionSwitch.applyState(message));
+bridge.on('session-switch-run', message => sessionSwitch.applyRun(message));
 
 /**
  * Liegt der Fokus auf einem Bedienelement des Cockpits (nicht im Terminal, nicht „nirgends“: body, entfernt oder

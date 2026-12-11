@@ -1,5 +1,5 @@
 // PageMarkupTests.cs – feste Regeln für index.html und die Stylesheets in css/
-// Stand: 2026-12-08
+// Stand: 2026-12-10
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Tests.Shared;
 
@@ -681,7 +681,7 @@ public sealed partial class PageMarkupTests
             .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)
             .ToList();
         Assert.Equal(["status-hooks", "status-git", "status-claude", "status-conpty", "status-spacer", "status-model", "status-voice",
-            "status-voice-menu", "status-sep", "search-open", "sidebar-toggle", "status-sep", "status-tasks", "status-archive",
+            "status-voice-menu", "status-switch", "status-sep", "search-open", "sidebar-toggle", "status-sep", "status-tasks", "status-archive",
             "status-agent-window", "status-central", "status-frame", "status-sep", "status-settings"], folge);
         foreach (Match sep in Regex.Matches(footer.Groups[1].Value, "<span\\b[^>]*class=\"status-sep\"[^>]*>"))
             Assert.Contains("aria-hidden=\"true\"", sep.Value, StringComparison.Ordinal);
@@ -1026,7 +1026,8 @@ public sealed partial class PageMarkupTests
         Assert.Contains("min-height: var(--wb-winhead-height);", headRule, StringComparison.Ordinal);
         Assert.Contains("grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(180px, 230px);", RuleOf(".ar-body"), StringComparison.Ordinal);
         // unter 900 px feste Seitenspalten, sonst wüchsen sie vor der Mitte auf 300/230 (bei 720 px blieben ihr ≈ 154 px).
-        Assert.Matches(@"@media \(max-width: 900px\) \{\s*\.ar-body \{\s*grid-template-columns: 240px minmax\(0, 1fr\) 180px;", Regex.Replace(StyleSheets().Single(s => s.Name == "archive.css").Css, @"", ""));
+        Assert.Matches(@"@media \(max-width: 900px\) \{\s*\.ar-body \{\s*grid-template-columns: 240px minmax\(0, 1fr\) 180px;", Regex.Replace(StyleSheets().Single(s => s.Name == "archive.css").Css, @"
+", ""));
         Assert.Contains("background: var(--wb-selected);", RuleOf(".ar-row[data-selected=\"true\"] > .ar-row__button"), StringComparison.Ordinal);
         var strip = RuleOf(".ar-row[data-selected=\"true\"] > .ar-row__button::before");
         Assert.Contains("width: 3px;", strip, StringComparison.Ordinal);
@@ -1752,7 +1753,7 @@ public sealed partial class PageMarkupTests
         Assert.True(inner.IndexOf("id=\"sidebar-panel-artifacts\"", StringComparison.Ordinal) > inner.IndexOf("id=\"sidebar-panel-messages\"", StringComparison.Ordinal),
             "Panel „Artefakte“ steht nicht nach dem Panel „Nachrichten“");
         var markup = Regex.Replace(html, "<!--.*?-->", "", RegexOptions.Singleline);
-        Assert.Equal(6, Regex.Matches(markup, "data-pointer-focus=").Count);
+        Assert.Equal(7, Regex.Matches(markup, "data-pointer-focus=").Count);
 
         var agentsCss = html.IndexOf("href=\"css/agents.css\"", StringComparison.Ordinal);
         var messagesCss = html.IndexOf("href=\"css/messages.css\"", StringComparison.Ordinal);
@@ -2076,7 +2077,8 @@ public sealed partial class PageMarkupTests
         Assert.True(model >= 0, "#status-model fehlt");
         Assert.Contains("id=\"status-voice\"", buttons[model + 1], StringComparison.Ordinal);
         Assert.Contains("id=\"status-voice-menu\"", buttons[model + 2], StringComparison.Ordinal);
-        Assert.Contains("id=\"search-open\"", buttons[model + 3], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-switch\"", buttons[model + 3], StringComparison.Ordinal);
+        Assert.Contains("id=\"search-open\"", buttons[model + 4], StringComparison.Ordinal);
 
         // Menü in .app nach der Statusleiste (sie schneidet ab) und nach #model-picker; ● / ○ zeigen den Modus (Symbol und
         // Text, nicht nur Farbe), der Grund einer Sperre von „Diktat einschalten“ steht verborgen bereit.
@@ -2111,6 +2113,59 @@ public sealed partial class PageMarkupTests
             .Single(m => m.Groups[1].Value.Trim() == ".status-button--voice[data-state=\"recording\"] .status-value").Groups[2].Value, StringComparison.Ordinal);
         Assert.Contains("width: 1em;", Rule().Matches(css).Single(m => m.Groups[1].Value.Trim() == ".voice-menu__check").Groups[2].Value, StringComparison.Ordinal);
         Assert.DoesNotContain("status-voice", Read("agents.html"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Statusleiste_hat_den_Knopf_Sitzungswechsel()
+    {
+        // Knopf #status-switch nach dem Pfeil des Diktat-Knopfs, Name nur über data-t
+        // (verborgen), Symbol, Kurzwort und Punkt als leere Plätze (das Symbol setzt setIcon aus ICONS, nie ein Zeichen im Markup);
+        // Streifen und Popup starten hidden, das Popup startet leer (die Teile baut session-switch.js).
+        var html = Read("index.html");
+        var markup = Regex.Replace(html, "<!--.*?-->", "", RegexOptions.Singleline);
+        var button = OpeningTag(markup, "status-switch");
+        foreach (var attr in new[] { "type=\"button\"", "class=\"status-button status-button--switch\"", "aria-haspopup=\"dialog\"",
+                     "aria-expanded=\"false\"", "aria-controls=\"session-switch-popup\"" })
+            Assert.Contains(attr, button, StringComparison.Ordinal);
+        Assert.DoesNotContain("aria-pressed", button, StringComparison.Ordinal);
+        var element = Regex.Match(markup, "<button[^>]*id=\"status-switch\"[^>]*>(.*?)</button>", RegexOptions.Singleline);
+        Assert.True(element.Success, "button#status-switch fehlt");
+        Assert.Matches("<span class=\"status-symbol\" aria-hidden=\"true\"></span>\\s*<span class=\"status-value\"></span>", element.Groups[1].Value);
+        Assert.Matches("<span class=\"status-dot\" aria-hidden=\"true\" hidden></span>\\s*<span class=\"status-dot-text visually-hidden\"></span>", element.Groups[1].Value);
+        Assert.Matches("<span class=\"visually-hidden\" data-t=\"sessionSwitch\\.title\">Sitzungswechsel</span>", element.Groups[1].Value);
+        Assert.DoesNotMatch("[\uE000-\uF8FF]", element.Groups[1].Value);
+        var buttons = Regex.Matches(markup, "<button[^>]*id=\"([\\w-]+)\"").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(buttons.IndexOf("status-voice-menu") + 1, buttons.IndexOf("status-switch"));
+        var popup = OpeningTag(markup, "session-switch-popup");
+        foreach (var attr in new[] { "class=\"model-picker session-switch wb-glass\"", "role=\"dialog\"", "tabindex=\"-1\"", "data-pointer-focus=\"take\"", " hidden" })
+            Assert.Contains(attr, popup, StringComparison.Ordinal);
+        Assert.Matches("<div[^>]*id=\"session-switch-popup\"[^>]*></div>", markup);
+        var strip = OpeningTag(markup, "session-switch-strip");
+        Assert.Contains(" hidden", strip, StringComparison.Ordinal);
+        Assert.True(markup.IndexOf("id=\"session-switch-strip\"", StringComparison.Ordinal) < markup.IndexOf("id=\"status-bar\"", StringComparison.Ordinal),
+            "der Streifen steht nicht vor der Statusleiste");
+        Assert.Contains("data-t=\"sessionSwitch.button.cancel\">Abbrechen</button>", markup, StringComparison.Ordinal);
+        var css = StyleSheets().Single(s => s.Name == "cockpit.css").Css;
+        Assert.Contains(".status-button--switch .status-value:empty", css, StringComparison.Ordinal);
+        Assert.Matches(@"\.session-switch-strip\s*\{[^}]*position:\s*fixed;", css);
+    }
+
+    [Fact]
+    public void Sitzungswechsel_in_main_verdrahtet()
+    {
+        // main.js läuft in keinem Test – Prüfung am Quelltext: Bereich sessionSwitch an createPageEntry, beide Nachrichten des Hosts,
+        // gegenseitige Sperren mit Schalter und Diktat-Knopf (über isRunning()), Zeit in Unix-Millisekunden.
+        var main = Read("js", "main.js");
+        Assert.Contains("import { createSessionSwitch } from './session-switch.js';", main, StringComparison.Ordinal);
+        Assert.Contains("sessionSwitch: sessionSwitchTexts", main, StringComparison.Ordinal);
+        Assert.Contains("button: byId('status-switch'),", main, StringComparison.Ordinal);
+        Assert.Contains("popup: byId('session-switch-popup'),", main, StringComparison.Ordinal);
+        Assert.Contains("strip: byId('session-switch-strip'),", main, StringComparison.Ordinal);
+        Assert.Contains("bridge.on('session-switch', message => sessionSwitch.applyState(message));", main, StringComparison.Ordinal);
+        Assert.Contains("bridge.on('session-switch-run', message => sessionSwitch.applyRun(message));", main, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Matches(main, Regex.Escape("sessionSwitchRunning: () => sessionSwitch !== null && sessionSwitch.isRunning(),")).Count);
+        Assert.Contains("otherRunning: () => modelSwitch.isRunning() || voiceButton.isRunning(),", main, StringComparison.Ordinal);
+        Assert.Contains("now: () => Date.now(),", main, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2371,7 +2426,9 @@ public sealed partial class PageMarkupTests
         Assert.DoesNotContain("data-pointer-focus", OpeningTag(html, "status-central"), StringComparison.Ordinal);
         Assert.DoesNotContain("data-pointer-focus", OpeningTag(html, "exit-panel"), StringComparison.Ordinal);
         var markup = Regex.Replace(html, "<!--.*?-->", "", RegexOptions.Singleline);
-        Assert.Equal(6, Regex.Matches(markup, "data-pointer-focus=").Count);
+        Assert.Contains("data-pointer-focus=\"take\"", OpeningTag(html, "session-switch-popup"), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-pointer-focus", OpeningTag(html, "status-switch"), StringComparison.Ordinal);
+        Assert.Equal(7, Regex.Matches(markup, "data-pointer-focus=").Count);
         Assert.DoesNotContain("data-pointer-focus", Regex.Replace(Read("agents.html"), "<!--.*?-->", "", RegexOptions.Singleline), StringComparison.Ordinal);
     }
 

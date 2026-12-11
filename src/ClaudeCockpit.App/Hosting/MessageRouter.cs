@@ -1,5 +1,5 @@
 // MessageRouter.cs – verteilt die Nachrichten der Oberfläche (JS → Host) an Sitzungssteuerung, Fenster und Plattform
-// Stand: 2026-12-06
+// Stand: 2026-12-11
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
 using ClaudeCockpit.Core.Agents;
@@ -191,6 +191,12 @@ internal interface IRouterWindow
 
     /// <summary>voice-button-mode: neuer Wert von <c>voice.buttonMode</c>, <c>hold</c> oder <c>toggle</c>.</summary>
     void VoiceButtonMode(string mode);
+
+    /// <summary>session-switch-report: Ergebnis eines Laufs der Seite; nur Hauptseite (MainWindow.SessionSwitch.cs).</summary>
+    void SessionSwitchReport(SessionSwitchReportMessage m);
+
+    /// <summary>session-switch-action: Handlung des Nutzers (now, cancel, resume, set, popup); nur Hauptseite.</summary>
+    void SessionSwitchAction(SessionSwitchActionMessage m);
 
     /// <summary>artifacts-project-visible: „Ganzes Projekt“ ist aufgeklappt und zu sehen bzw. nicht
     /// mehr; nur dann liest das Cockpit Claudes Protokolle des Projekts.</summary>
@@ -516,6 +522,12 @@ internal sealed class MessageRouter(
                 break;
             case VoiceButtonModeMessage voiceButtonMode:
                 window.VoiceButtonMode(voiceButtonMode.Mode);
+                break;
+            case SessionSwitchReportMessage switchReport:
+                window.SessionSwitchReport(switchReport);
+                break;
+            case SessionSwitchActionMessage switchAction:
+                window.SessionSwitchAction(switchAction);
                 break;
             case ArtifactsProjectVisibleMessage projectVisible:
                 window.ArtifactsProjectVisible(projectVisible.Visible);

@@ -1,6 +1,6 @@
 // ArtifactWindowMessagesTests.cs – die feste Liste der Nachrichten, die das Fenster der abgedockten Anzeige claude.ai
 //                                  (artifact-window.html) annimmt (ArtifactWindowMessages.Accepts)
-// Stand: 2026-12-04
+// Stand: 2026-12-10
 using ClaudeCockpit.Core.Bridge;
 
 namespace ClaudeCockpit.Core.Tests;
@@ -32,7 +32,7 @@ public sealed class ArtifactWindowMessagesTests
             Assert.Equal(Accepted.Contains(name), ArtifactWindowMessages.Accepts(message));
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(133, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(135, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
 
         // Ausdrücklich: kein Link, kein Öffnen eines anderen Artefakts, kein Abmelden, kein Schließen über die Seite, nichts
         // an Claude.

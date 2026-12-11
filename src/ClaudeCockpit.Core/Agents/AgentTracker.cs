@@ -1,5 +1,5 @@
 // AgentTracker.cs – zentraler Zustand aller Agenten und Workflows einer Cockpit-Sitzung
-// Stand: 2026-12-03
+// Stand: 2026-12-10
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Artifacts;
@@ -88,6 +88,10 @@ public sealed partial class AgentTracker : IDisposable
     /// überall <c>_applyGate</c> → Tracker → <c>UsageState</c>; <c>UsageState</c> ruft nichts zurück, eine Umkehr gibt es
     /// nicht.</summary>
     public UsageState Usage { get; }
+
+    /// <summary>Zahl der laufenden Agenten der Hauptsitzung; dieselbe
+    /// Zählung wie die Prüfung „fertig erst ohne laufende Agenten“ (<c>RunningMainAgents</c>), unter der Sperre.</summary>
+    public int RunningMainAgentCount { get { lock (_gate) return RunningMainAgents(); } }
 
     /// <summary>Aktuelle Hauptsitzung (wie <see cref="TrackerSnapshot.SessionId"/>); nicht im Vertrag.</summary>
     public string? SessionId { get { lock (_gate) return _mainSessionId; } }

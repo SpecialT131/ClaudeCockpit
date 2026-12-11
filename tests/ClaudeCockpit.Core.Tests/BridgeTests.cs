@@ -1,5 +1,5 @@
 // BridgeTests.cs
-// Stand: 2026-12-09
+// Stand: 2026-12-10
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -165,7 +165,7 @@ public sealed partial class BridgeTests
     public void Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll()   // eine Tabelle der Namen (WebMessageParser)
     {
         var types = MessageTypes();
-        Assert.Equal(133, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
+        Assert.Equal(135, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
         foreach (var type in types)
         {
             var name = NameOf(type);
@@ -233,7 +233,7 @@ public sealed partial class BridgeTests
         // Jeder Typ der Liste existiert (Tippfehler in der Liste fielen sonst nicht auf).
         var names = MessageTypes().Select(NameOf).ToHashSet();
         foreach (var n in AgentWindowAccepted) Assert.Contains(n, names);
-        Assert.Equal(133, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
+        Assert.Equal(135, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
     }
 
     [Fact]
@@ -694,6 +694,8 @@ public sealed partial class BridgeTests
         "archive-pack-preview" or "archive-pack" => [("from", "\"2026-10-01\""), ("to", "\"2026-10-31\"")],
         "archive-choose-folder" => [("target", "\"default\"")],
         "archive-folder-answer" => [("id", "1"), ("choice", "\"keep\"")],
+        "session-switch-report" => [("id", "1"), ("result", "\"ok\"")],
+        "session-switch-action" => [("action", "\"now\"")],
         "archive-remove-project" => [("path", APath)],
         "archive-move" => [("from", APath), ("to", APath)],
         "artifact-seen" => [("key", "\"k1\"")],

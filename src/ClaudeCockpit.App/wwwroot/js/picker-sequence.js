@@ -4,7 +4,7 @@
 //        Schritt für Schritt bestimmen. Die DOM-Schicht (model-switch.js) sendet die Tasten über
 //        terminal.sendKeys und liest den Bildschirm über terminal.screenSnapshot. Kein DOM, keine Uhr:
 //        die Zeit kommt als Parameter (Millisekunden).
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 import { notReadyText, sessionTexts } from './texts/session.js';
 import { modelTexts } from './texts/model.js';
@@ -484,7 +484,7 @@ function sessionFooterVisible(screen) {
 }
 
 // Eigenes Menü: Regler, Modellwahl oder Rückfrage erkannt oder eine Zeile mit „Esc to cancel“ und „nur diese Sitzung“.
-function ownMenu(screen) {
+export function ownMenu(screen) {
   return anyMenu(screen) || sessionFooterVisible(screen);
 }
 

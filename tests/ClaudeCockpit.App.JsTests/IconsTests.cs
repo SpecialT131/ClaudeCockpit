@@ -2,7 +2,7 @@
 // Zweck: Die eine Tabelle der Symbole des Cockpits (Entwurf Gestaltung Cockpit, 4.3) hält genau die Liste des Entwurfs,
 //        liegt im privaten Bereich der Symbolschrift, stimmt mit den Tabellen der Zentrale überein und die Zeichen der Symbolschrift stehen nur als Escape-Folgen und nur in
 //        icons.js und den Modulen mit eigener Tabelle.
-// Stand: 2026-12-04
+// Stand: 2026-12-10
 using System.Text.RegularExpressions;
 using Jint;
 
@@ -47,7 +47,9 @@ public sealed class IconsTests
             Object.assign(expected, { all: '' });
             // Erste Anleitung, Task 4: lightbulb (Hinweis-Blase, Anleitung), E82F als Escape-Folge.
             Object.assign(expected, { lightbulb: '' });
-            eq(Object.keys(expected).length, 72, 'Liste hat 72 Namen');
+            // Unendlich-Sitzung Teil 1, Task 10: sessionSwitch (Knopf des Sitzungswechsels), E8EE als Escape-Folge.
+            Object.assign(expected, { sessionSwitch: '\uE8EE' });
+            eq(Object.keys(expected).length, 73, 'Liste hat 73 Namen');
             eq(Object.keys(ICONS).sort(), Object.keys(expected).sort(), 'Namen');
             for (const k of Object.keys(expected)) eq(ICONS[k] === expected[k], true, 'Codepunkt ' + k);
             """);

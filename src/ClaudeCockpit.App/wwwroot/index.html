@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   index.html – Startseite der Cockpit-Oberfläche (https://cockpit.example/index.html)
-  Stand: 2026-12-06
+  Stand: 2026-12-10
 -->
 <html lang="de" data-surface="cockpit">
 <head>
@@ -156,6 +156,12 @@
       <div class="sidebar-guide" id="sidebar-guide" aria-hidden="true" hidden></div>
     </div>
 
+    <div class="session-switch-strip wb-glass" id="session-switch-strip" role="group" aria-label="Sitzungswechsel"
+         data-t-aria-label="sessionSwitch.title" hidden>
+      <span class="session-switch-strip__text"></span>
+      <button type="button" class="button session-switch-strip__cancel" data-t="sessionSwitch.button.cancel">Abbrechen</button>
+    </div>
+
     <footer class="status-bar" id="status-bar" aria-label="Statusleiste" data-t-aria-label="statusBar.bar">
       <span class="status-item status-item--hooks" id="status-hooks" data-state="pending">
         <span class="status-symbol" aria-hidden="true"></span>
@@ -192,6 +198,14 @@
       <button type="button" class="status-button status-button--voice-menu" id="status-voice-menu" aria-haspopup="menu"
               aria-expanded="false" aria-controls="voice-menu" aria-label="Diktat-Knopf: Modus und Einschalten" data-t-aria-label="statusBar.titles.dictationMenu" hidden>
         <span class="status-symbol" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="status-button status-button--switch" id="status-switch" aria-haspopup="dialog" aria-expanded="false"
+              aria-controls="session-switch-popup">
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value"></span>
+        <span class="status-dot" aria-hidden="true" hidden></span>
+        <span class="status-dot-text visually-hidden"></span>
+        <span class="visually-hidden" data-t="sessionSwitch.title">Sitzungswechsel</span>
       </button>
       <span class="status-sep" aria-hidden="true"></span>
       <button type="button" class="button" id="search-open" title="Suchen im Terminal" data-t-title="statusBar.titles.search"
@@ -271,6 +285,9 @@
       <button type="button" class="model-picker__item" role="menuitem" tabindex="-1" data-action="enable" aria-describedby="voice-menu-reason" data-t="voice.ui.enable">Diktat einschalten (/voice hold)</button>
       <p class="model-picker__reason" id="voice-menu-reason" hidden></p>
     </div>
+
+    <div class="model-picker session-switch wb-glass" id="session-switch-popup" role="dialog" aria-label="Sitzungswechsel"
+         data-t-aria-label="sessionSwitch.title" tabindex="-1" data-pointer-focus="take" hidden></div>
 
     <div class="git-panel wb-glass" id="git-panel" role="dialog" aria-label="Nicht committete Dateien" data-t-aria-label="files.git.panelLabel" tabindex="-1"
          data-pointer-focus="take" hidden></div>

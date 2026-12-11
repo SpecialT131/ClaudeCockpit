@@ -2,7 +2,7 @@
   cockpit.css – Aufbau und Gestaltung des Hauptfensters
   Zweck: Zeile .workspace über der Statusleiste;
          Hinweisleiste, Suchleiste und Ende-Anzeige überlagern den Terminalbereich und ändern seine Größe nie. Nur Variablen aus tokens.css, keine Farbwerte (PageMarkupTests).
-  Stand: 2026-12-04
+  Stand: 2026-12-10
 */
 
 [hidden] {
@@ -1623,6 +1623,137 @@ html:not([data-theme]) .app {
 .voice-menu__separator {
   margin: 2px var(--space-1);
   border-top: 1px solid var(--wb-line);
+}
+
+/* ---------- Sitzungswechsel: Knopf, Popup und Streifen ---------- */
+
+/* Knopf: Symbol, dahinter nur bei eingeschalteter Automatik das Kurzwort; der Punkt (.status-dot) steht bei „pausiert“ und „nicht
+   verfügbar“ in der Warnfarbe – der Zustand steht auch in Wort (Tooltip, Sprechtext) und Symbol, nie nur in der Farbe. „läuft“
+   dreht das Symbol nur bei aktivem Fenster. */
+.status-bar .status-button--switch {
+  position: relative;
+}
+
+.status-button--switch .status-value:empty {
+  display: none;
+}
+
+.status-button--switch[data-state="paused"] .status-dot,
+.status-button--switch[data-state="unavailable"] .status-dot {
+  color: var(--wb-warn);
+}
+
+:root[data-window="active"] #status-switch[data-running="true"] .wb-icon--spin {
+  animation: wb-spin 1.6s linear infinite;
+}
+
+/* Popup: Gestalt der Auswahl (.model-picker), nur breiter; Zeilen mit Zustand, Kontext, Bericht, Zähler, Schalter, Knöpfen, Info. */
+.session-switch {
+  width: 380px;
+  max-width: calc(100vw - 2 * var(--space-1));
+  gap: var(--space-half);
+}
+
+.session-switch p {
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  color: var(--wb-text-2);
+  white-space: normal;
+}
+
+.session-switch .session-switch__title {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+.session-switch .session-switch__state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--wb-text);
+}
+
+.session-switch[data-state="paused"] .session-switch__symbol,
+.session-switch[data-state="unavailable"] .session-switch__symbol {
+  color: var(--wb-warn);
+}
+
+.session-switch__symbol {
+  flex: none;
+}
+
+.session-switch .session-switch__invalid {
+  color: var(--wb-warn);
+}
+
+.session-switch__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--wb-radius-control);
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.session-switch__toggle:hover:not(:disabled) {
+  background: var(--wb-control-hover);
+}
+
+.session-switch__toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--wb-focus);
+  outline-offset: -2px;
+}
+
+.session-switch__toggle:disabled {
+  color: var(--wb-text-3);
+  cursor: default;
+}
+
+/* Der Haken zeigt „an“ (aus dem Symbol, nicht nur aus der Farbe) und hält seinen Platz. */
+.session-switch__check {
+  flex: none;
+  width: 1em;
+}
+
+.session-switch__toggle[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.session-switch__actions {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-half) var(--space-1);
+}
+
+.session-switch__actions [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Streifen: Ankündigung mit Countdown über der Statusleiste; überlagert das Terminal und ändert seine Größe nie, nimmt nie
+   den Fokus. */
+.session-switch-strip {
+  position: fixed;
+  left: var(--space-1);
+  bottom: calc(var(--status-bar-height) + var(--space-half));
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  padding: var(--space-half) var(--space-1);
+  border: 1px solid var(--wb-control-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-raised);
+  color: var(--wb-text);
+  box-shadow: 0 8px 24px var(--wb-shadow-color);
+  font-size: var(--wb-fs-reading);
 }
 
 /* ---------- Kontextmenü und Einstellungsmenü ---------- */

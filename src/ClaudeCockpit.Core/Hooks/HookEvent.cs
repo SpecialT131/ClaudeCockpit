@@ -1,6 +1,6 @@
 // HookEvent.cs – ein empfangenes Hook-Ereignis von Claude Code (JSON-Eingabe des Hooks)
 // Zweck: Typisierter Zugriff auf die dokumentierten Felder; Rohdaten bleiben erhalten.
-// Stand: 2026-11-17
+// Stand: 2026-12-10
 using System.Text;
 using System.Text.Json;
 using System.Text.Unicode;
@@ -98,6 +98,18 @@ public sealed class HookEvent
             return tasks;
         }
     }
+
+    /// <summary>Rohe Länge von <c>background_tasks</c>: <c>null</c> =
+    /// Feld fehlt oder ist kein Array, sonst die Zahl aller Einträge, auch kaputter (<see cref="BackgroundTasks"/> bleibt
+    /// unverändert).</summary>
+    public int? BackgroundTasksRawCount => RawArrayLength("background_tasks");
+
+    /// <summary>Rohe Länge von <c>session_crons</c> wie <see cref="BackgroundTasksRawCount"/>
+    /// (<see cref="SessionCrons"/> bleibt unverändert).</summary>
+    public int? SessionCronsRawCount => RawArrayLength("session_crons");
+
+    private int? RawArrayLength(string name) =>
+        Payload.TryGet(name, out var list) && list.ValueKind == JsonValueKind.Array ? list.GetArrayLength() : null;
 
     /// <summary>Höchstzahl der Einträge, die <see cref="SessionCrons"/> liest.</summary>
     public const int MaxSessionCrons = 100;

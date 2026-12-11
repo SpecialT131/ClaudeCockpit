@@ -1,5 +1,5 @@
 // model.en.js – englische Texte der Modellwahl (Schalter für Modell und Effort, nur für diese Sitzung)
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 
 export default Object.freeze({
   menu: Object.freeze({
@@ -28,6 +28,7 @@ export default Object.freeze({
     noPrompt: "Claude's input line is not visible.",
     promptNotEmpty: 'Input line is not empty.',
     otherRunning: 'Dictation is running.',
+    sessionSwitchRunning: 'The session switch is typing.',
   }),
   reasons: Object.freeze({
     target: 'Unknown target.',

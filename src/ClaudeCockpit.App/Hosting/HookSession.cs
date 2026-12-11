@@ -1,5 +1,5 @@
 // HookSession.cs – Cockpit-Hooks einer Sitzung: HookServer mit Token, Sitzungsdatei, AgentTracker
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -17,6 +17,7 @@ using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Logging;
 using ClaudeCockpit.Core.Mcp;
 using ClaudeCockpit.Core.Session;
+using ClaudeCockpit.Core.SessionSwitch;
 using ClaudeCockpit.Core.Texts;
 using ClaudeCockpit.Core.Usage;
 
@@ -53,6 +54,10 @@ internal sealed class HookSession : IAsyncDisposable
     /// <summary>Feeder des Reiters „Nutzung“: lebt wie der Tracker; OnHook reicht
     /// InstructionsLoaded hinein (OfferHook, threadsicher), alles andere tut der UsageReportService.</summary>
     public UsageFeeder UsageFeed { get; } = new(new UsageLedger());
+
+    /// <summary>Fakten aus den Hooks für die Wechsel-Automatik: OnHook füttert sie unter
+    /// _applyGate nach dem Tracker; Leser rufen nur Snapshot() (threadsicher).</summary>
+    public SessionSwitchHookFacts SwitchFacts { get; } = new();
 
     /// <summary>Port des HookServers; null ohne aktive Cockpit-Hooks (der Server ist dann freigegeben).</summary>
     public int? Port => HooksActive ? _port : null;
@@ -552,6 +557,14 @@ internal sealed class HookSession : IAsyncDisposable
             catch (Exception ex)
             {
                 _log.Error($"Tracker: Ereignis {e.EventName} nicht verarbeitet ({ex.GetType().Name})\n{ex.StackTrace}");
+            }
+            try
+            {
+                SwitchFacts.Apply(e, Tracker.SessionId);   // Fakten für die Wechsel-Automatik
+            }
+            catch (Exception ex)
+            {
+                _log.Error($"Sitzungswechsel: Ereignis {e.EventName} nicht verarbeitet ({ex.GetType().Name})");   // de: Protokoll
             }
             try
             {

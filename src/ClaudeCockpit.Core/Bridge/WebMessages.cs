@@ -5,7 +5,7 @@
 //        agent-window-open und agent-window-target tragen optional bzw. immer „frame“ (null oder „background“).
 //        Terminalbezogene Nachrichten tragen die Terminal-Kennung `term`.
 //        Die Link-Regeln stehen in UrlPolicy.cs.
-// Stand: 2026-12-06
+// Stand: 2026-12-10
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Agents;
@@ -788,6 +788,9 @@ public static partial class WebMessageParser
                 // Aktionsknopf der Hinweisleiste; nur bekannte Aktion und Kennung in fester Form.
                 "banner-action" => ReadBannerAction(m),
                 // Knöpfe des Rahmens der Hauptseite; ohne Terminalbezug und ohne Felder.
+                // ohne Terminalbezug; ungültige Felder verwerfen die Nachricht (SessionSwitchMessages.cs).
+                "session-switch-report" => ReadSessionSwitchReport(m),
+                "session-switch-action" => ReadSessionSwitchAction(m),
                 "frame-release" => new FrameReleaseMessage(),
                 "frame-request" => new FrameRequestMessage(),
                 // Seite der Zentrale; ohne Terminalbezug, jedes fehlende oder ungültige Pflichtfeld verwirft.
@@ -970,6 +973,8 @@ public static partial class WebMessageParser
             CentralStatsHintMessage => "central-stats-hint",
             FrameReleaseMessage => "frame-release",   // Hauptseite
             FrameRequestMessage => "frame-request",
+            SessionSwitchReportMessage => "session-switch-report",
+            SessionSwitchActionMessage => "session-switch-action",
             _ => message.GetType().Name,
         };
     }

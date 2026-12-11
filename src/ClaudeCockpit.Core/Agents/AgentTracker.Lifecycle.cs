@@ -1,5 +1,5 @@
 // AgentTracker.Lifecycle.cs – Lebenslauf der Agenten im AgentTracker
-// Stand: 2026-11-20
+// Stand: 2026-12-10
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.AutoTasks;
