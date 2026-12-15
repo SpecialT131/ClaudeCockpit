@@ -1,5 +1,5 @@
 // ArtifactFileScanTests.cs – Bezüge und Sitzungsfakten aus einem Protokoll ab einem Versatz
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using System.Text;
 using System.Text.Json;
 using ClaudeCockpit.Core.Artifacts;
@@ -492,5 +492,23 @@ public sealed class ArtifactFileScanTests
             if (disposing) inner.Dispose();
             base.Dispose(disposing);
         }
+    }
+
+    // ---- Fix „Artefakte nur mit kryptischem Namen“: Werkzeuge des Servers claude-artifacts im Protokoll (toolUseResult = Liste von Textteilen)
+    [Fact]
+    public void Server_publish_files_im_Protokoll_ergibt_Bezug_mit_Titel()
+    {
+        const string shortLink = "https://claude.ai/artifact/KurzLinkKurzLinkKurz01";
+        const string name = "mcp__claude-artifacts__publish_files";
+        var summary = Json(new { seq = 1, slug = Uuid, title = "Beispielbericht", url = shortLink });
+        var parts = new object[] { new { type = "text", text = summary }, new { type = "text", text = "Once this session's watch …" } };
+        // erst eine Nutzerzeile (cwd, erste Zeit) und mehr als FirstTimeLines Füllzeilen: die tool_use-Zeile (ohne Link, ohne
+        // „"Artifact“) kommt dann nur noch über den Vorfilter ServerPrefix durch – wie in echten Protokollen
+        var content = Prompt("Bitte veröffentlichen", "2026-12-04T09:59:00.000Z") + "\n" + Fillers(0, 70) +
+                      Use("p1", new { title = "Beispielbericht", files = new[] { new { @as = "index.html", path = @"C:\x\a.html" } } }, "2026-12-04T10:00:00.000Z", name) + "\n" +
+                      Res("p1", parts, summary, "2026-12-04T10:00:01.000Z") + "\n";
+        var r = Scan(content);
+        var only = Assert.Single(r.Refs);
+        Assert.Equal((ArtifactChange.Created, Uuid, shortLink, "Beispielbericht"), (only.Call.Change, only.Call.Key, only.Call.Url, only.Call.Title));
     }
 }

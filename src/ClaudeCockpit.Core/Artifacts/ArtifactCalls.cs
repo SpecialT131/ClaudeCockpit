@@ -1,5 +1,5 @@
 // ArtifactCalls.cs
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -28,6 +28,16 @@ public static class ArtifactCalls
     /// <summary>Präfix der Werkzeuge von Claude Docs (auch Vorfilter in <see cref="ArtifactFileScan"/>).</summary>
     internal const string DocsPrefix = "mcp__claude_ai_Claude_Docs__";
 
+    /// <summary>Präfix der Werkzeuge des MCP-Servers claude-artifacts (auch Vorfilter in <see cref="ArtifactFileScan"/>).</summary>
+    internal const string ServerPrefix = "mcp__claude-artifacts__";
+
+    private static readonly string[] ServerTools =
+        ["publish_version", "publish_files", "edit_version", "declare_capabilities", "create_from_type", "delete_artifact", "get_artifact",
+         "read_artifact"];
+
+    private static readonly Regex UuidForm = new(@"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\z", RegexOptions.CultureInvariant);
+    private static readonly Regex Untrusted = new(@"^\s*<(untrusted-document[A-Za-z0-9_-]*)>(?<in>.*)</\1>\s*\z", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+
     private static readonly Regex LinkForm = new(@"^https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+\z", RegexOptions.CultureInvariant);
     private static readonly Regex AtLink = new(@" at (https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+)", RegexOptions.CultureInvariant);
     private static readonly Regex AnyLink = new(@"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+", RegexOptions.CultureInvariant);
@@ -38,6 +48,9 @@ public static class ArtifactCalls
     {
         "Artifact", "ArtifactData",
         DocsPrefix + "create", DocsPrefix + "batch", DocsPrefix + "update",
+        ServerPrefix + "publish_version", ServerPrefix + "publish_files", ServerPrefix + "edit_version", ServerPrefix + "declare_capabilities",
+        ServerPrefix + "create_from_type",
+        ServerPrefix + "delete_artifact", ServerPrefix + "get_artifact", ServerPrefix + "read_artifact",
     };
 
     /// <summary>Ob das Werkzeug überhaupt zu beachten ist (genaue Namen, kein Muster).</summary>
@@ -51,7 +64,8 @@ public static class ArtifactCalls
         {
             if (isError || !IsCandidate(toolName)) return null;
             var inp = AsObject(input);
-            var res = ResultObject(result, out var text, out var textIsError);
+            var server = toolName.StartsWith(ServerPrefix, StringComparison.Ordinal);
+            var res = ResultObject(result, out var text, out var textIsError, server);
             if (textIsError) return null;
             resultText ??= text;
             return toolName switch
@@ -59,6 +73,7 @@ public static class ArtifactCalls
                 "Artifact" => InterpretArtifact(toolUseId, inp, res, resultText),
                 "ArtifactData" => InterpretData(toolUseId, inp, res, resultText),
                 DocsPrefix + "create" or DocsPrefix + "update" or DocsPrefix + "batch" => InterpretDocs(toolName, toolUseId, inp, res, resultText),
+                _ when server => InterpretServer(toolName[ServerPrefix.Length..], toolUseId, inp, res, resultText),
                 _ => null,
             };
         }
@@ -143,6 +158,68 @@ public static class ArtifactCalls
     /// <summary>Titel aus <c>file_read.title</c> des Ergebnisses von read; null, wenn er fehlt oder leer ist.</summary>
     private static string? FileReadTitle(JsonElement? res) =>
         res is { } r && Obj(r, "file_read", out var fileRead) ? Str(fileRead, "title") : null;
+
+    /// <summary>Werkzeuge des Servers claude-artifacts (Regeln im Kopf). Link: Ergebnisfeld url, sonst ein Artefakt-Link in input.slug;
+    /// Schlüssel: slug aus dem Ergebnis, sonst aus der Eingabe (nur UUID-Form). Bei create_from_type ist input.slug der Typ und zählt
+    /// weder als Link noch als Schlüssel.</summary>
+    private static ArtifactCall? InterpretServer(string tool, string id, JsonElement? inp, JsonElement? res, string? text)
+    {
+        if (Array.IndexOf(ServerTools, tool) < 0) return null;
+        var fromType = tool == "create_from_type";
+        // create_from_type: input.slug ist der Typ (UUID oder ein als Typ eingerichtetes Artefakt), nie das neue Artefakt
+        var inputSlug = fromType ? null : Str(inp, "slug");
+        string? link = null;
+        var url = Str(res, "url");
+        if (url is not null && LinkForm.IsMatch(url)) link = url;
+        else if (ArtifactLinks.TryNormalize(inputSlug, out var fromInput)) link = fromInput;
+        if (link is null) return null;
+        var slug = Str(res, "slug");
+        if (slug is null || !UuidForm.IsMatch(slug)) slug = inputSlug is not null && UuidForm.IsMatch(inputSlug) ? inputSlug : null;
+        var (key, alias) = Keys(link, slug);
+
+        var title = UnwrapUntrusted(Str(res, "title"));
+        var publishes = tool is "publish_version" or "publish_files" or "edit_version";
+        if (title is null && (publishes || fromType)) title = Str(inp, "title");
+        if (tool == "delete_artifact") return new ArtifactCall(id, key, link, null, null, null, null, ArtifactChange.Deleted, alias);
+
+        var version = publishes || tool is "create_from_type" or "declare_capabilities" ? Version(res, null) : null;
+        switch (tool)
+        {
+            case "get_artifact" or "read_artifact":
+                return new ArtifactCall(id, key, link, title, null, null, null, ArtifactChange.Read, alias);
+            case "edit_version" or "declare_capabilities":
+                return new ArtifactCall(id, key, link, title, null, null, version, ArtifactChange.Updated, alias);
+            case "create_from_type":
+                return new ArtifactCall(id, key, link, title, ArtifactKind.Typed, null, version, ArtifactChange.Created, alias);
+            default:
+            {
+                var change = inputSlug is null ? ArtifactChange.Created : ArtifactChange.Updated;
+                var kind = tool == "publish_version" ? ArtifactKind.Page : FilesKind(inp);
+                return new ArtifactCall(id, key, link, title, kind, null, version, change, alias);
+            }
+        }
+    }
+
+    /// <summary>Seite nur, wenn eine der Dateien als <c>index.html</c> (<c>as</c>) veröffentlicht wird; sonst nicht eindeutig.</summary>
+    private static ArtifactKind? FilesKind(JsonElement? inp)
+    {
+        if (inp is not { } i || !i.TryGetProperty("files", out var files) || files.ValueKind != JsonValueKind.Array) return null;
+        foreach (var f in files.EnumerateArray())
+            if (Str(f, "as") is { } name && name.Equals("index.html", StringComparison.OrdinalIgnoreCase)) return ArtifactKind.Page;
+        return null;
+    }
+
+    /// <summary>Entfernt einen <c>&lt;untrusted-document-…&gt;</c>-Rahmen, der genau den ganzen Wert umschließt; sonst mit Rahmen-Marke: null.</summary>
+    private static string? UnwrapUntrusted(string? value)
+    {
+        if (value is null) return null;
+        if (!value.Contains("untrusted-document", StringComparison.OrdinalIgnoreCase)) return value;
+        var m = Untrusted.Match(value);
+        if (!m.Success) return null;
+        var inner = m.Groups["in"].Value;
+        if (inner.Contains("untrusted-document", StringComparison.OrdinalIgnoreCase)) return null;
+        return string.IsNullOrWhiteSpace(inner) ? null : inner.Trim();
+    }
 
     private static ArtifactCall? InterpretData(string id, JsonElement? inp, JsonElement? res, string? text)
     {
@@ -230,7 +307,7 @@ public static class ArtifactCalls
     }
 
     // Ergebnis als Objekt: ein Objekt direkt, eine Zeichenkette (oder die Textteile einer Inhaltsliste) als JSON-Objekt, sonst nichts. „Error: …“ als Zeichenkette ist ein Fehler.
-    private static JsonElement? ResultObject(JsonElement? result, out string? text, out bool isError)
+    private static JsonElement? ResultObject(JsonElement? result, out string? text, out bool isError, bool lenient = false)
     {
         text = null;
         isError = false;
@@ -240,27 +317,46 @@ public static class ArtifactCalls
         string? s;
         if (r.ValueKind == JsonValueKind.Array)
         {
-            // Claude Docs: Inhaltsliste [{"type":"text","text":"…"}] – die Textteile zusammenfügen
+            // Inhaltsliste [{"type":"text","text":"…"}]: beim Server claude-artifacts (lenient) zuerst der erste Textteil allein als
+            // JSON-Objekt; sonst und bei Claude Docs immer die Textteile zusammenfügen
             var sb = new System.Text.StringBuilder();
+            var first = true;
             foreach (var part in r.EnumerateArray())
-                if (part.ValueKind == JsonValueKind.Object && Str(part, "type") == "text" && Str(part, "text") is { } t) sb.Append(t);
+                if (part.ValueKind == JsonValueKind.Object && Str(part, "type") == "text" && Str(part, "text") is { } t)
+                {
+                    if (first && lenient && FirstObject(t, lenient: true) is { } head) return head;
+                    first = false;
+                    sb.Append(t);
+                }
             s = sb.ToString();
         }
         else if (r.ValueKind == JsonValueKind.String) s = r.GetString();
         else return null;
         if (string.IsNullOrWhiteSpace(s)) return null;
         if (s.TrimStart().StartsWith("Error", StringComparison.Ordinal)) { isError = true; return null; }
-        var trimmed = s.TrimStart();
-        if (trimmed.StartsWith('{'))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(s);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object) return doc.RootElement.Clone();
-            }
-            catch (JsonException) { }
-        }
+        if (FirstObject(s, lenient && r.ValueKind == JsonValueKind.String) is { } obj) return obj;
         text = s;
+        return null;
+    }
+
+    /// <summary>Der Text als JSON-Objekt; mit <paramref name="lenient"/> auch, wenn nach dem ersten Objekt noch Text folgt (read_artifact: JSON, dann HTML).</summary>
+    private static JsonElement? FirstObject(string s, bool lenient)
+    {
+        if (!s.TrimStart().StartsWith('{')) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(s);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object) return doc.RootElement.Clone();
+        }
+        catch (JsonException) { }
+        if (!lenient) return null;
+        try
+        {
+            var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(s.TrimStart()));
+            using var doc = JsonDocument.ParseValue(ref reader);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object) return doc.RootElement.Clone();
+        }
+        catch (JsonException) { }
         return null;
     }
 

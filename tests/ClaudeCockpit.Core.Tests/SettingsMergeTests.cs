@@ -1,5 +1,5 @@
 // SettingsMergeTests.cs
-// Stand: 2026-12-09
+// Stand: 2026-12-15
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -309,7 +309,7 @@ public sealed class SettingsMergeTests
         var post = result["PostToolUse"]!.AsArray();
         Assert.Equal(4, post.Count);
         Assert.True(JsonNode.DeepEquals(original["PostToolUse"]![0], post[0]));
-        Assert.Equal(["Bash", "Agent|Task|Workflow|SendMessage", "Edit|Write|NotebookEdit", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*"], post.Select(g => (string?)g!["matcher"]));
+        Assert.Equal(["Bash", "Agent|Task|Workflow|SendMessage", "Edit|Write|NotebookEdit", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*|mcp__claude-artifacts__.*"], post.Select(g => (string?)g!["matcher"]));
         Assert.True(JsonNode.DeepEquals(cockpit["PostToolUse"], new JsonArray(post[1]!.DeepClone(), post[2]!.DeepClone(), post[3]!.DeepClone())));
 
         foreach (var (evt, groups) in cockpit)

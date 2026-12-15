@@ -1,6 +1,6 @@
 // ArtifactsInTrackerTests.cs – Artefakte im AgentTracker: PostToolUse Artifact aus Hauptsitzung, Agent und Hintergrund-Sitzung,
 //                              Sitzungen nach /clear, Typen aus quickstart, Edit bleibt bei den Workfiles, Nachlesen
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using ClaudeCockpit.Core.Agents;
 using ClaudeCockpit.Core.Artifacts;
 using ClaudeCockpit.Core.Hooks;
@@ -582,5 +582,30 @@ public sealed class ArtifactsInTrackerTests : TrackerTestBase
         _tracker.Apply(StopHook("Noch einmal: " + L("f1")));
         e = Assert.Single(_tracker.Artifacts().Artifacts);
         Assert.Equal((ArtifactChange.Mentioned, _clock.Now, ArtifactWhoKind.Lead), (e.Change, e.At, e.WhoKind));
+    }
+
+    // ---- Fix „Artefakte nur mit kryptischem Namen“: PostToolUse des Servers claude-artifacts (tool_response als Liste, Objekt oder Zeichenkette)
+    [Theory]
+    [InlineData("list")]
+    [InlineData("object")]
+    [InlineData("string")]
+    public void PostToolUse_publish_files_des_Servers_ergibt_Eintrag_mit_Titel(string shape)
+    {
+        const string shortLink = "https://claude.ai/artifact/KurzLinkKurzLinkKurz01";
+        var summary = new { seq = 1, slug = Uuid, title = "Beispielbericht", url = shortLink };
+        object response = shape switch
+        {
+            "list" => new object[] { new { type = "text", text = System.Text.Json.JsonSerializer.Serialize(summary) }, new { type = "text", text = "Once …" } },
+            "object" => summary,
+            _ => System.Text.Json.JsonSerializer.Serialize(summary),
+        };
+        Start(Session);
+        _tracker.Apply(T.Hook("PostToolUse", new
+        {
+            session_id = Session, transcript_path = MainTranscript(Session), tool_name = "mcp__claude-artifacts__publish_files", tool_use_id = "s1",
+            tool_input = new { title = "Beispielbericht", files = new[] { new { @as = "index.html", path = "p" } } }, tool_response = response,
+        }));
+        var e = Assert.Single(_tracker.Artifacts().Artifacts);
+        Assert.Equal((Uuid, "Beispielbericht", ArtifactChange.Created), (e.Key, e.Title, e.Change));
     }
 }

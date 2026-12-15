@@ -1,7 +1,7 @@
 // ArtifactFileScan.cs – liest Bezüge auf Artefakte und die Fakten der Sitzung aus einem Protokoll ab einem Versatz
 // Zweck: Gemeinsamer Leser für das Nachlesen der Stufe A (ArtifactTranscriptReader, immer ab 0) und das Artefakt-Verzeichnis. Liefert je Datei die Bezüge (ArtifactRef: Aufruf, Zeit, Sitzung, Agent, cwd),
 //        die Typen aus quickstart, die Fakten der Sitzung und den Versatz, ab dem der nächste Lauf weiterliest.
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using System.Globalization;
 using System.Text.Json;
 using ClaudeCockpit.Core.Archive;
@@ -184,7 +184,8 @@ public static class ArtifactFileScan
 
         private bool HasToolReference(string json)
         {
-            if (json.Contains("\"Artifact", StringComparison.Ordinal) || json.Contains(ArtifactCalls.DocsPrefix, StringComparison.Ordinal)) return true;
+            if (json.Contains("\"Artifact", StringComparison.Ordinal) || json.Contains(ArtifactCalls.DocsPrefix, StringComparison.Ordinal)
+                || json.Contains(ArtifactCalls.ServerPrefix, StringComparison.Ordinal)) return true;
             foreach (var id in _pending.Keys)
                 if (json.Contains(id, StringComparison.Ordinal)) return true;
             return false;

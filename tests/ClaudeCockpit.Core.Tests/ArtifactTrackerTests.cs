@@ -2,7 +2,7 @@
 //                           Kennung und Linkformen, Titel und Typtitel, Ungesehen-Punkt, Version; seit Stufe B neu angelegte
 //                           Artefakte für die Hinweisleiste (TakeCreated) und Nachschlagen über Kennung oder Link (Lookup); seit
 //                           Stufe C gelesen, geöffnet, verlinkt ohne Punkt und gelöscht als Merkmal (Deleted)
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using System.Text.Json;
 using ClaudeCockpit.Core.Artifacts;
 
@@ -652,5 +652,22 @@ public sealed class ArtifactTrackerTests
         // eine spätere Nennung außerhalb des Fensters gilt wieder
         Assert.True(_t.Apply(Mention("m2"), Old(12)));
         Assert.Equal(ArtifactChange.Mentioned, Assert.Single(Snap().Artifacts).Change);
+    }
+
+    // ---- Fix „Artefakte nur mit kryptischem Namen“: Nennung zuerst (Schlüssel = Link, ohne Titel), danach der Aufruf des Servers claude-artifacts
+    [Fact]
+    public void Nennung_zuerst_dann_Werkzeugaufruf_mit_slug_fuehrt_zu_einem_Eintrag_mit_Titel()
+    {
+        const string shortLink = "https://claude.ai/artifact/KurzLinkKurzLinkKurz01";
+        const string slug = "5e7a1c00-1111-4222-8333-999988887777";
+        Assert.True(_t.Apply(new ArtifactCall("m1", shortLink, shortLink, null, null, null, null, ArtifactChange.Mentioned, null), Live(0)));
+        var call = ArtifactCalls.Interpret("mcp__claude-artifacts__publish_files", "t1",
+            System.Text.Json.JsonDocument.Parse("""{"title":"Beispielbericht","files":[{"as":"index.html","path":"p"}]}""").RootElement,
+            System.Text.Json.JsonDocument.Parse($$"""[{"type":"text","text":"{\"seq\":1,\"slug\":\"{{slug}}\",\"title\":\"Beispielbericht\",\"url\":\"{{shortLink}}\"}"}]""").RootElement,
+            null, false);
+        Assert.NotNull(call);
+        _t.Apply(call!, Live(1));
+        var e = Assert.Single(Snap().Artifacts);
+        Assert.Equal("Beispielbericht", e.Title);
     }
 }

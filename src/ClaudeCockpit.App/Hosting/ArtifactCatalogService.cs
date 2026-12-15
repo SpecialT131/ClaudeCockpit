@@ -1,6 +1,6 @@
 // ArtifactCatalogService.cs – Artefakt-Verzeichnis (catalog.db) im Hintergrund: Live-Bezüge schreiben, „Ganzes Projekt“ aus
 //                             der Datei an die Seite, Claudes Protokolle des Projekts nur bei sichtbarer Gruppe nachführen
-// Stand: 2026-12-06
+// Stand: 2026-12-15
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -496,9 +496,10 @@ internal sealed partial class ArtifactCatalogService : IDisposable
     {
         var store = ArtifactCatalogStore.Open(_databasePath, out var reason, out var upgraded);
         if (reason is not null) PostLog(true, $"Artefakt-Verzeichnis: neu angelegt ({reason}).");
-        // Feste Zeile ohne Daten, genau einmal je Hochstufen (Open meldet es nur beim Heben von Fassung 1 oder 2); INFO, nicht
-        // WARNUNG: ein einmaliges, erwartetes Ereignis.
-        if (upgraded) PostLog(false, "Artefakte: Verzeichnis auf Fassung 3 gehoben – Protokolle werden einmal neu gelesen.");
+        // Feste Zeile ohne Daten, genau einmal je Hochstufen (Open meldet es nur beim Heben einer älteren Fassung, seit „Fix
+        // Artefakt-Namen“ 1 bis 3 auf 4; die Zahl folgt ArtifactCatalogStore.SchemaVersion); INFO, nicht WARNUNG: ein einmaliges,
+        // erwartetes Ereignis.
+        if (upgraded) PostLog(false, "Artefakte: Verzeichnis auf Fassung 4 gehoben – Protokolle werden einmal neu gelesen.");
         return store;
     }
 

@@ -1,5 +1,5 @@
 // ArtifactCatalogScannerTests.cs – Projekt nachführen aus Claudes Protokollen und den Kopien des Archivs
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -304,8 +304,8 @@ public sealed class ArtifactCatalogScannerTests : IDisposable
         Assert.Equal(0L, Value(path, "SELECT count(*) FROM refs;"));
         Assert.Equal(1L, Value(path, "SELECT count(*) FROM files;"));
 
-        using var store = ArtifactCatalogStore.Open(dir, out _);   // Hochstufen auf 3 vergisst den Lesestand
-        Assert.Equal(3L, Value(path, "PRAGMA user_version;"));
+        using var store = ArtifactCatalogStore.Open(dir, out _);   // Hochstufen auf 4 vergisst den Lesestand
+        Assert.Equal(4L, Value(path, "PRAGMA user_version;"));
         Assert.Equal(0L, Value(path, "SELECT count(*) FROM files;"));
 
         var again = ScanWith(store);

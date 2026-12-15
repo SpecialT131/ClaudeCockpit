@@ -1,5 +1,5 @@
 // ArtifactCallsTests.cs
-// Stand: 2026-12-03
+// Stand: 2026-12-15
 using System.Text.Json;
 using ClaudeCockpit.Core.Artifacts;
 
@@ -412,6 +412,17 @@ public sealed class ArtifactCallsTests
     [InlineData("ArtifactData", true)]
     [InlineData("ArtifactComments", false)]
     [InlineData("ArtifactCheck", false)]
+    [InlineData("mcp__claude-artifacts__publish_version", true)]
+    [InlineData("mcp__claude-artifacts__publish_files", true)]
+    [InlineData("mcp__claude-artifacts__edit_version", true)]
+    [InlineData("mcp__claude-artifacts__declare_capabilities", true)]
+    [InlineData("mcp__claude-artifacts__create_from_type", true)]
+    [InlineData("mcp__claude-artifacts__delete_artifact", true)]
+    [InlineData("mcp__claude-artifacts__get_artifact", true)]
+    [InlineData("mcp__claude-artifacts__read_artifact", true)]
+    [InlineData("mcp__claude-artifacts__list_artifacts", false)]
+    [InlineData("mcp__claude-artifacts__guide", false)]
+    [InlineData("mcp__claude-artifacts__publish_files2", false)]
     [InlineData("mcp__claude_ai_Claude_Docs__create", true)]
     [InlineData("mcp__claude_ai_Claude_Docs__batch", true)]
     [InlineData("mcp__claude_ai_Claude_Docs__update", true)]
@@ -421,5 +432,210 @@ public sealed class ArtifactCallsTests
     public void IsCandidate_nach_Werkzeugname(string? name, bool expected)
     {
         Assert.Equal(expected, ArtifactCalls.IsCandidate(name));
+    }
+
+    // ---- Fix „Artefakte nur mit kryptischem Namen“: MCP-Server claude-artifacts (seit ≈ 2026-12-03 statt des Werkzeugs Artifact).
+    //      Formen gemessen in Claudes Protokollen für publish_files, get_artifact, declare_capabilities und delete_artifact (Ergebnis =
+    //      Liste von Textteilen, der erste ist JSON); publish_version und edit_version: Annahme (gleiche Felder); create_from_type und
+    //      read_artifact nach der Werkzeugbeschreibung (create_from_type: slug der Eingabe = Typ; read_artifact: ohne url).
+    //      Kennungen und Links sind erfunden.
+
+    private const string Srv = "mcp__claude-artifacts__";
+    private const string ShortLink = "https://claude.ai/artifact/KurzLinkKurzLinkKurz01";
+    private const string SrvSlug = "5e7a1c00-1111-4222-8333-999988887777";
+
+    private const string TypeSlug = "7f3e2d10-aaaa-4bbb-8ccc-ddddeeeeffff";
+
+    private static string Summary(string title = "Beispielbericht", int seq = 1) =>
+        $$"""{"contract":"0.0.0","history":["1-a"],"read":"owner","seq":{{seq}},"slug":"{{SrvSlug}}","title":"{{title}}","url":"{{ShortLink}}","version":"1-a"}""";
+
+    /// <summary>Zusammenfassung von read_artifact nach der Werkzeugbeschreibung: ohne url.</summary>
+    private static string ReadSummary(string title) =>
+        $$"""{"slug":"{{SrvSlug}}","version":"1-a","title":"{{title}}","total_lines":3}""";
+
+    /// <summary>Ergebnis als Liste von Textteilen, wie Claude es ins Protokoll schreibt.</summary>
+    private static string Parts(string json) =>
+        System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = json }, new { type = "text", text = "Once this session's watch on this artifact connects, …" } });
+
+    [Fact]
+    public void Server_publish_files_neu_mit_Titel_Version_Seite_und_Link()
+    {
+        var c = Run(Srv + "publish_files", """{"title":"Eingabetitel","files":[{"as":"index.html","path":"C:\\x\\a.html"}]}""", Parts(Summary()));
+        Assert.NotNull(c);
+        Assert.Equal(SrvSlug, c!.Key);
+        Assert.Equal(ShortLink, c.AliasKey);
+        Assert.Equal(ShortLink, c.Url);
+        Assert.Equal("Beispielbericht", c.Title);   // Ergebnis vor Eingabe
+        Assert.Equal(1, c.Version);
+        Assert.Equal(ArtifactChange.Created, c.Change);
+        Assert.Equal(ArtifactKind.Page, c.Kind);
+    }
+
+    [Fact]
+    public void Server_publish_files_mit_slug_ist_Updated_und_Titel_aus_der_Eingabe_ohne_Ergebnistitel()
+    {
+        var c = Run(Srv + "publish_files", $$"""{"title":"Neuer Name","slug":"{{SrvSlug}}","base_version":"1-a","files":[{"as":"x.md","path":"p"}]}""",
+            Parts($$"""{"seq":2,"slug":"{{SrvSlug}}","url":"{{ShortLink}}"}"""));
+        Assert.Equal((ArtifactChange.Updated, "Neuer Name", 2, (ArtifactKind?)null), (c!.Change, c.Title, c.Version, c.Kind));
+    }
+
+    [Fact]
+    public void Server_publish_version_neu_ist_Seite_mit_Titel_aus_der_Eingabe()
+    {
+        var c = Run(Srv + "publish_version", """{"title":"Mein Titel","content":"<p>x</p>"}""", Parts($$"""{"seq":1,"slug":"{{SrvSlug}}","url":"{{ShortLink}}"}"""));
+        Assert.Equal((ArtifactChange.Created, ArtifactKind.Page, "Mein Titel"), (c!.Change, c.Kind, c.Title));
+    }
+
+    [Fact]
+    public void Server_edit_version_ist_Updated_und_nimmt_Titel_nur_aus_dem_Ergebnis_oder_der_Umbenennung()
+    {
+        var plain = Run(Srv + "edit_version", $$"""{"slug":"{{SrvSlug}}","base_version":"1-a","edits":[]}""", Parts(Summary("Aus Ergebnis", 3)));
+        Assert.Equal((ArtifactChange.Updated, "Aus Ergebnis", 3), (plain!.Change, plain.Title, plain.Version));
+        var noTitle = Run(Srv + "edit_version", $$"""{"slug":"{{SrvSlug}}","base_version":"1-a","edits":[]}""", Parts($$"""{"seq":3,"slug":"{{SrvSlug}}","url":"{{ShortLink}}"}"""));
+        Assert.Null(noTitle!.Title);
+        var renamed = Run(Srv + "edit_version", $$"""{"slug":"{{SrvSlug}}","title":"Umbenannt","edits":[]}""", Parts($$"""{"seq":3,"slug":"{{SrvSlug}}","url":"{{ShortLink}}"}"""));
+        Assert.Equal("Umbenannt", renamed!.Title);
+    }
+
+    [Fact]
+    public void Server_create_from_type_ist_Created_Typed()
+    {
+        var c = Run(Srv + "create_from_type", $$"""{"slug":"{{TypeSlug}}","title":"Zahlen"}""", Parts(Summary("Zahlen")));
+        Assert.Equal((ArtifactChange.Created, ArtifactKind.Typed, SrvSlug), (c!.Change, c.Kind, c.Key));
+    }
+
+    // Werkzeugbeschreibung: input.slug ist der Typ (UUID), title der Titel des neuen Artefakts; das Ergebnis nennt slug, URL und
+    // Version, einen Titel nicht – der Typ wird nie zum Schlüssel oder Link, der Titel kommt aus der Eingabe
+    [Fact]
+    public void Server_create_from_type_nimmt_nie_den_Typ_als_Schluessel_und_den_Titel_aus_der_Eingabe()
+    {
+        var noSlug = Run(Srv + "create_from_type", $$"""{"slug":"{{TypeSlug}}","title":"Zahlen"}""", Parts($$"""{"url":"{{ShortLink}}","version":"1-a"}"""));
+        Assert.Equal((ShortLink, (string?)null, "Zahlen"), (noSlug!.Key, noSlug.AliasKey, noSlug.Title));
+        var linkAsType = Run(Srv + "create_from_type", $$"""{"slug":"{{TypeLink}}","title":"Zahlen"}""", Parts("""{"version":"1-a"}"""));
+        Assert.Null(linkAsType);
+        var noTitle = Run(Srv + "create_from_type", $$"""{"slug":"{{TypeSlug}}"}""", Parts($$"""{"slug":"{{SrvSlug}}","url":"{{ShortLink}}"}"""));
+        Assert.Equal((SrvSlug, (string?)null), (noTitle!.Key, noTitle.Title));
+    }
+
+    [Fact]
+    public void Server_get_artifact_ist_gelesen_ohne_Version_mit_Titel()
+    {
+        var c = Run(Srv + "get_artifact", $$"""{"slug":"{{SrvSlug}}"}""", Parts(Summary("Sprachen wechseln", 7)));
+        Assert.Equal((ArtifactChange.Read, "Sprachen wechseln", (int?)null, SrvSlug), (c!.Change, c.Title, c.Version, c.Key));
+    }
+
+    [Fact]
+    public void Server_read_artifact_mit_Link_als_slug_ohne_Ergebnislink_und_Titel_im_untrusted_Rahmen()
+    {
+        var summary = $$"""{"slug":"{{SrvSlug}}","title":"<untrusted-document-ab12>Rahmentitel</untrusted-document-ab12>","version":"1-a"}""";
+        var c = Run(Srv + "read_artifact", $$"""{"slug":"{{ShortLink}}?x=1"}""", Parts(summary));
+        Assert.Equal((ArtifactChange.Read, ShortLink, SrvSlug, "Rahmentitel"), (c!.Change, c.Url, c.Key, c.Title));
+    }
+
+    [Theory]
+    [InlineData("davor <untrusted-document-ab12>X</untrusted-document-ab12>")]
+    [InlineData("<untrusted-document-ab12>X</untrusted-document-ab12> danach")]
+    [InlineData("<untrusted-document-ab12>X</untrusted-document-cd34>")]
+    [InlineData("<untrusted-document-ab12>X</untrusted-document-ab12><untrusted-document-ab12>Y</untrusted-document-ab12>")]
+    public void Server_Titel_nur_bei_ganz_umschliessendem_Rahmen_sonst_verworfen(string title)
+    {
+        var c = Run(Srv + "read_artifact", $$"""{"slug":"{{ShortLink}}"}""", Parts(ReadSummary(title)));
+        Assert.NotNull(c);
+        Assert.Null(c!.Title);
+    }
+
+    [Fact]
+    public void Server_read_artifact_mit_Ergebnis_aus_JSON_und_angehaengtem_HTML_in_einem_Teil()
+    {
+        var one = System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = ReadSummary("Einteilig") + "\n<untrusted-document-1><p>Hallo</p></untrusted-document-1>" } });
+        var c = Run(Srv + "read_artifact", $$"""{"slug":"{{ShortLink}}"}""", one);
+        Assert.Equal("Einteilig", c!.Title);
+    }
+
+    // Werkzeugbeschreibung von read_artifact: die Zusammenfassung nennt slug, Version, Titel, … aber keine URL; mit einer UUID als
+    // input.slug fehlt also der Link → kein Eintrag; nichts wird geraten
+    [Fact]
+    public void Server_read_artifact_mit_UUID_ohne_url_im_Ergebnis_ergibt_keinen_Eintrag()
+    {
+        Assert.Null(Run(Srv + "read_artifact", $$"""{"slug":"{{SrvSlug}}"}""", Parts(ReadSummary("Ohne Link"))));
+    }
+
+    [Fact]
+    public void Server_delete_artifact_nur_mit_Link()
+    {
+        var withLink = Run(Srv + "delete_artifact", $$"""{"slug":"{{ShortLink}}"}""", Parts("""{"deleted":true}"""));
+        Assert.Equal((ArtifactChange.Deleted, ShortLink), (withLink!.Change, withLink.Url));
+        Assert.Null(Run(Srv + "delete_artifact", $$"""{"slug":"{{SrvSlug}}"}""", Parts("""{"deleted":true}""")));
+        Assert.Null(Run(Srv + "delete_artifact", "{}", "\"Deleted.\""));
+    }
+
+    [Fact]
+    public void Server_declare_capabilities_ist_Updated_mit_Titel_und_Version()
+    {
+        var c = Run(Srv + "declare_capabilities", $$"""{"slug":"{{SrvSlug}}","base_version":"1-a","capabilities":{"db":true} }""",
+            System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = Summary("Fragen offen", 2) } }));
+        Assert.Equal((ArtifactChange.Updated, "Fragen offen", 2, SrvSlug, ShortLink), (c!.Change, c.Title, c.Version, c.Key, c.Url));
+    }
+
+    [Fact]
+    public void Server_get_artifact_mit_Link_als_slug_gemessene_Form()
+    {
+        var one = System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = $$"""{"slug":"{{SrvSlug}}","title":"Aufgabenstand","url":"{{ShortLink}}","version":"1-a","read":"owner"}""" } });
+        var c = Run(Srv + "get_artifact", $$"""{"slug":"{{ShortLink}}"}""", one);
+        Assert.Equal((ArtifactChange.Read, SrvSlug, ShortLink, "Aufgabenstand"), (c!.Change, c.Key, c.Url, c.Title));
+    }
+
+    [Fact]
+    public void Server_delete_artifact_gemessene_Form_ohne_Link_ergibt_keinen_Eintrag()
+    {
+        var one = System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = $$"""{"slug":"{{SrvSlug}}"}""" } });
+        Assert.Null(Run(Srv + "delete_artifact", $$"""{"slug":"{{SrvSlug}}","artifact_title":"Alter Name"}""", one));
+    }
+
+    [Theory]
+    [InlineData("publish_files")]
+    [InlineData("edit_version")]
+    [InlineData("get_artifact")]
+    public void Server_ohne_Link_im_Ergebnis_und_ohne_Link_in_der_Eingabe_kein_Eintrag(string tool)
+    {
+        Assert.Null(Run(Srv + tool, $$"""{"slug":"{{SrvSlug}}","title":"T"}""", Parts("""{"seq":1,"title":"T"}""")));
+        Assert.Null(Run(Srv + tool, $$"""{"slug":"{{SrvSlug}}"}""", "\"Fehlertext ohne JSON\""));
+    }
+
+    [Fact]
+    public void Server_Fehler_und_andere_Werkzeuge_ergeben_nichts()
+    {
+        Assert.Null(Run(Srv + "publish_files", """{"title":"T"}""", Parts(Summary()), isError: true));
+        Assert.Null(Run(Srv + "publish_files", """{"title":"T"}""", "\"Error: kaputt\""));
+        Assert.Null(Run(Srv + "list_artifacts", "{}", Parts(Summary())));
+        Assert.Null(Run(Srv + "guide", "{}", Parts(Summary())));
+        Assert.Null(Run(Srv + "db_query", "{}", Parts(Summary())));
+    }
+
+    [Fact]
+    public void Server_Hook_Antwort_als_Zeichenkette_oder_Objekt()
+    {
+        var input = """{"title":"Hook-Titel","files":[{"as":"index.html","path":"p"}]}""";
+        var asObject = Run(Srv + "publish_files", input, Summary());
+        var asString = Run(Srv + "publish_files", input, System.Text.Json.JsonSerializer.Serialize(Summary()));
+        Assert.Equal("Beispielbericht", asObject!.Title);
+        Assert.Equal(asObject, asString);
+    }
+
+    [Fact]
+    public void Docs_Liste_mit_mehreren_Teilen_bleibt_Zusammenfuegen()
+    {
+        var split = System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = "{\"url\":\"" + Link + "\"," }, new { type = "text", text = "\"title\":\"Teil\"}" } });
+        var c = Run("mcp__claude_ai_Claude_Docs__create", null, split);
+        Assert.Equal((Link, "Teil"), (c!.Url, c.Title));
+    }
+
+    // der Vorrang des ersten Teils gilt nur für den Server claude-artifacts: bei Claude Docs bleibt der Link im zweiten Teil sichtbar
+    [Fact]
+    public void Docs_Liste_mit_JSON_im_ersten_Teil_findet_den_Link_im_zweiten()
+    {
+        var parts = System.Text.Json.JsonSerializer.Serialize(new object[] { new { type = "text", text = "{\"ok\":true}" }, new { type = "text", text = "Created doc at " + Link } });
+        var c = Run("mcp__claude_ai_Claude_Docs__create", null, parts);
+        Assert.Equal((Link, ArtifactChange.Created), (c!.Url, c.Change));
     }
 }

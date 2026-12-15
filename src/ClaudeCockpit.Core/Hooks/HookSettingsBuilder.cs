@@ -1,5 +1,5 @@
 // HookSettingsBuilder.cs – erzeugt die Sitzungs-Einstellungen für `claude --settings <datei>`
-// Stand: 2026-11-25
+// Stand: 2026-12-15
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -53,14 +53,14 @@ public static class HookSettingsBuilder
     /// Ereignisse mit HTTP-Hook, in der Reihenfolge der Datei. Matcher null = alle. Ein Ereignis, das mehrfach
     /// vorkommt, bekommt je Eintrag eine weitere Gruppe. Matcher aus Buchstaben und <c>|</c> sind Listen genauer
     /// Namen (Doku <i>hooks</i>, „Matcher patterns“): <c>Task</c> trifft nicht <c>TaskCreate</c>; die Gruppe der Artefakte
-    /// enthält mit <c>.*</c> ein Muster für die Claude-Docs-Werkzeuge.
+    /// enthält mit <c>.*</c> ein Muster für die Claude-Docs-Werkzeuge und die des Servers claude-artifacts.
     /// </summary>
     public static readonly IReadOnlyList<(string Event, string? Matcher)> HttpEvents =
     [
         ("PreToolUse", "Agent|Task|Workflow|SendMessage"),
         ("PostToolUse", "Agent|Task|Workflow|SendMessage"),
         ("PostToolUse", "Edit|Write|NotebookEdit"),
-        ("PostToolUse", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*"),
+        ("PostToolUse", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*|mcp__claude-artifacts__.*"),
         ("PostToolUseFailure", null),
         ("PermissionRequest", null),
         ("SubagentStart", null),

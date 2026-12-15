@@ -1,5 +1,5 @@
 // HookTests.cs
-// Stand: 2026-12-10
+// Stand: 2026-12-15
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -198,7 +198,7 @@ public sealed class HookSettingsBuilderTests
         Assert.Equal("Agent|Task|Workflow|SendMessage", pre[0].GetProperty("matcher").GetString());
 
         var post = hooks.GetProperty("PostToolUse");
-        Assert.Equal(["Agent|Task|Workflow|SendMessage", "Edit|Write|NotebookEdit", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*"],
+        Assert.Equal(["Agent|Task|Workflow|SendMessage", "Edit|Write|NotebookEdit", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*|mcp__claude-artifacts__.*"],
                      post.EnumerateArray().Select(g => g.GetProperty("matcher").GetString()));
 
         Assert.Equal(2, HookSettingsBuilder.PermissionRequestTimeoutSeconds);
@@ -247,7 +247,7 @@ public sealed class HookSettingsBuilderTests
             return JsonDocument.Parse(json!).RootElement.GetProperty("hooks").Clone();
         }
 
-        string[] three = ["Agent|Task|Workflow|SendMessage", "Edit|Write|NotebookEdit", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*"];
+        string[] three = ["Agent|Task|Workflow|SendMessage", "Edit|Write|NotebookEdit", "Artifact|ArtifactData|mcp__claude_ai_Claude_Docs__.*|mcp__claude-artifacts__.*"];
         var without = BuildWith(false);
         Assert.Equal(three, without.GetProperty("PostToolUse").EnumerateArray().Select(g => g.GetProperty("matcher").GetString()));
 

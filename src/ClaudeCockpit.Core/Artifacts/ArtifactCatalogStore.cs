@@ -3,7 +3,7 @@
 //        Sitzung, Agent, Zeit und Version, dazu die Fakten der Sitzungen, die Typnamen aus quickstart und den Lesestand je
 //        gelesener Datei – für den Reiter „Artefakte“ („Ganzes Projekt“) und später die Zentrale. Gefüllt von
 //        ArtifactCatalogScanner und den Live-Bezügen des Trackers; nur abseits des UI-Threads benutzen.
-// Stand: 2026-12-07
+// Stand: 2026-12-15
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -61,9 +61,9 @@ public sealed record CatalogOverview(IReadOnlyList<OverviewArtifact> Entries, IR
 public sealed class ArtifactCatalogStore : IDisposable
 {
     /// <summary>Stand des Schemas in <c>PRAGMA user_version</c>: 1 seit Stufe C, 2 seit „Name gelesener Artefakte“, 3 seit
-    /// „Artefakte von Claude genannt“ (gleiches Schema; beim Hochstufen von 1 oder 2 vergisst das Verzeichnis nur den Lesestand,
-    /// Kopf).</summary>
-    internal const int SchemaVersion = 3;
+    /// „Artefakte von Claude genannt“, 4 seit „Fix Artefakt-Namen“ (gleiches Schema; beim Hochstufen von einer kleineren Fassung
+    /// vergisst das Verzeichnis nur den Lesestand, Kopf).</summary>
+    internal const int SchemaVersion = 4;
 
     /// <summary>So lange wartet ein Schreiber höchstens auf die Sperre eines anderen Cockpits.</summary>
     internal const int BusyTimeoutMs = 2000;
@@ -170,7 +170,7 @@ public sealed class ArtifactCatalogStore : IDisposable
     public static ArtifactCatalogStore Open(string dbPath, out string? recreatedReason) => Open(dbPath, out recreatedReason, out _);
 
     /// <summary>Wie <see cref="Open(string, out string?)"/>; <paramref name="upgraded"/> ist wahr, wenn dieses Öffnen eine Datei der
-    /// Fassung 1 oder 2 auf die jetzige hob (der Lesestand fiel weg, das Neulesen folgt einmal). Eine neu angelegte Datei, eine
+    /// Fassung 1 bis 3 auf die jetzige hob (der Lesestand fiel weg, das Neulesen folgt einmal). Eine neu angelegte Datei, eine
     /// neu angelegte nach Beschädigung und jedes spätere Öffnen melden falsch.</summary>
     public static ArtifactCatalogStore Open(string dbPath, out string? recreatedReason, out bool upgraded)
     {
@@ -535,7 +535,7 @@ public sealed class ArtifactCatalogStore : IDisposable
     /// <summary>quick_check meldete nicht „ok“ (die Meldung selbst bleibt ungenannt).</summary>
     private sealed class IntegrityException() : Exception("Das Artefakt-Verzeichnis ist beschädigt.");   // de: Protokoll
 
-    /// <summary>Legt das Schema an und hebt die Fassung; wahr nur, wenn eine Datei der Fassung 1 oder 2 auf die jetzige gehoben
+    /// <summary>Legt das Schema an und hebt die Fassung; wahr nur, wenn eine Datei der Fassung 1 bis 3 auf die jetzige gehoben
     /// wurde (eine neue Datei trägt 0 und zählt nicht: sie hat nichts neu zu lesen).</summary>
     private static bool EnsureSchema(SqliteConnection connection)
     {
@@ -554,11 +554,12 @@ public sealed class ArtifactCatalogStore : IDisposable
         var upgraded = version is >= 1 and < SchemaVersion;
         if (version < SchemaVersion)
         {
-            // Fassung 2 und 3: nur den Lesestand
-            // vergessen, damit das Neulesen die Titel gelesener Artefakte nachträgt (2) und die Nennungen Claudes einträgt (3);
-            // Einträge, Bezüge, Aliase, Sitzungen und Typen bleiben (auch Live-Bezüge und solche, deren Protokoll es nicht mehr
-            // gibt). Deckt 1 und 2: einmal leeren reicht.
-            if (version < 3) Execute(connection, tx, "DELETE FROM files;");
+            // Fassung 2, 3 und 4 („Fix
+            // Artefakt-Namen“): nur den Lesestand vergessen, damit das Neulesen die Titel gelesener Artefakte nachträgt (2), die
+            // Nennungen Claudes einträgt (3) und die Werkzeuge des Servers claude-artifacts liest (4); Einträge, Bezüge, Aliase,
+            // Sitzungen und Typen bleiben (auch Live-Bezüge und solche, deren Protokoll es nicht mehr gibt). Deckt 1 bis 3:
+            // einmal leeren reicht.
+            if (version < 4) Execute(connection, tx, "DELETE FROM files;");
             Execute(connection, tx, $"PRAGMA user_version={SchemaVersion};");
         }
         tx.Commit();

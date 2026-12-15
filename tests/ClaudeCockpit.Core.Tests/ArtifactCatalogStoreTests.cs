@@ -1,5 +1,5 @@
 // ArtifactCatalogStoreTests.cs – Artefakt-Verzeichnis catalog.db
-// Stand: 2026-12-09
+// Stand: 2026-12-15
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -72,7 +72,7 @@ public sealed class ArtifactCatalogStoreTests
             Assert.Equal(0, store.Commit(Batch("F--proj")));
         }
         Assert.Equal("wal", Scalar(path, "PRAGMA journal_mode;"));
-        Assert.Equal(3L, Scalar(path, "PRAGMA user_version;"));
+        Assert.Equal(4L, Scalar(path, "PRAGMA user_version;"));
 
         // zweites Öffnen derselben Datei: kein Grund, nichts verloren
         using var again = ArtifactCatalogStore.Open(path, out var second);
@@ -95,17 +95,17 @@ public sealed class ArtifactCatalogStoreTests
         $"SELECT key || '|' || project || '|' || ifnull(session, '-') || '|' || change || '|' || at || '|' || ifnull(version, '-') FROM refs WHERE id = '{id}';";
 
     [Fact]
-    public void Neue_Datei_hat_user_version_3()
+    public void Neue_Datei_hat_user_version_4()
     {
-        Assert.Equal(3, ArtifactCatalogStore.SchemaVersion);
+        Assert.Equal(4, ArtifactCatalogStore.SchemaVersion);
         using var tmp = new TempDir();
         string path;
         using (var store = Open(tmp)) path = store.DatabasePath;
-        Assert.Equal(3L, Scalar(path, "PRAGMA user_version;"));
+        Assert.Equal(4L, Scalar(path, "PRAGMA user_version;"));
     }
 
     /// <summary>Hochstufen von <paramref name="older"/>: nur der Lesestand fällt weg; Einträge, Bezüge, Aliase, Sitzungen und
-    /// Typen bleiben, danach Fassung 3.</summary>
+    /// Typen bleiben, danach Fassung 4.</summary>
     private static void UpgradeForgetsOnlyFileState(int older)
     {
         using var tmp = new TempDir();
@@ -129,7 +129,7 @@ public sealed class ArtifactCatalogStoreTests
             Assert.Equal((Link, ArtifactChange.Read, "s1", "Gespräch"), (e.Key, e.LastChange, e.SessionId, e.SessionTitle));
             Assert.Equal(Link, store.Lookup(Link)?.Key);
         }
-        Assert.Equal(3L, Scalar(path, "PRAGMA user_version;"));
+        Assert.Equal(4L, Scalar(path, "PRAGMA user_version;"));
         Assert.Equal(1L, Scalar(path, "SELECT count(*) FROM artifacts;"));
         Assert.Equal(1L, Scalar(path, "SELECT count(*) FROM refs;"));
         Assert.Equal(1L, Scalar(path, "SELECT count(*) FROM sessions;"));
@@ -144,6 +144,9 @@ public sealed class ArtifactCatalogStoreTests
     [Fact]   // Fassung 2 („Name gelesener Artefakte“), kannte keine Nennungen
     public void Hochstufen_von_2_vergisst_nur_den_Lesestand() => UpgradeForgetsOnlyFileState(2);
 
+    [Fact]   // Fassung 3 (Artefakte von Claude genannt), kannte die MCP-Werkzeuge von claude-artifacts nicht
+    public void Hochstufen_von_3_vergisst_nur_den_Lesestand() => UpgradeForgetsOnlyFileState(3);
+
     [Fact]   // nur das Heben von Fassung 1 oder 2 meldet „upgraded“, nie eine neue Datei, nie ein zweites Öffnen
     public void Open_meldet_das_Hochstufen_nur_einmal()
     {
@@ -156,7 +159,7 @@ public sealed class ArtifactCatalogStoreTests
     }
 
     [Fact]
-    public void Zweites_Oeffnen_in_Fassung_3_behaelt_den_Lesestand()
+    public void Zweites_Oeffnen_in_Fassung_4_behaelt_den_Lesestand()
     {
         using var tmp = new TempDir();
         using (var store = Open(tmp)) store.Commit(Batch("A", files: [(Source, State())]));
@@ -167,12 +170,12 @@ public sealed class ArtifactCatalogStoreTests
             Assert.Equal((100L, 90L), (s!.Length, s.Offset));
         }
 
-        // eine neuere Fassung (4) wird weder gesenkt noch geleert
+        // eine neuere Fassung (5) wird weder gesenkt noch geleert
         string path;
         using (var store = Open(tmp)) path = store.DatabasePath;
-        Scalar(path, "PRAGMA user_version=4;");
+        Scalar(path, "PRAGMA user_version=5;");
         using (var store = Open(tmp)) Assert.NotNull(store.FileState(Source));
-        Assert.Equal(4L, Scalar(path, "PRAGMA user_version;"));
+        Assert.Equal(5L, Scalar(path, "PRAGMA user_version;"));
     }
 
     [Fact]
