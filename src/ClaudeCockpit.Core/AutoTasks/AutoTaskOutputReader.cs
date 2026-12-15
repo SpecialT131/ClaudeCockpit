@@ -1,5 +1,5 @@
 // AutoTaskOutputReader.cs – Ausgabe eines Laufs lesen (output.jsonl aus claude -p --output-format stream-json --verbose)
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +12,8 @@ namespace ClaudeCockpit.Core.AutoTasks;
 /// soweit <c>tool_input</c> ihn trägt. <paramref name="Command"/> = der ganze Befehl aus
 /// <c>tool_input.command</c>, unverändert, aber höchstens <c>AutoTaskCommandParser.MaxCommandChars</c> Zeichen und „…“ (länger →
 /// gilt er in der Zerlegung als nicht zerlegbar); <paramref name="CommandTruncated"/> = der Leser hat den Befehl gekürzt; null ohne Befehl (Meldungen system/permission_denied, ältere Läufe).</summary>
-public sealed record AutoTaskDenial(string Tool, string? Detail, string? Command = null, bool CommandTruncated = false);
+public sealed record AutoTaskDenial(string Tool, string? Detail, string? Command = null, bool CommandTruncated = false,
+    string? Reason = null, string? ReasonType = null);
 
 /// <summary>Ein MCP-Server aus <c>system/init</c> mit Claudes Status (z. B. <c>connected</c>, <c>needs-auth</c>).</summary>
 public sealed record AutoTaskMcpServer(string Name, string Status);
@@ -58,6 +59,9 @@ public static partial class AutoTaskOutputReader
 
     /// <summary>Höchstlänge von <see cref="StderrHead"/>.</summary>
     public const int StderrHeadMax = 2000;
+
+    /// <summary>Höchstlänge der Begründung einer Ablehnung (<c>decision_reason</c>) samt „…“.</summary>
+    public const int ReasonMax = 300;
 
     private const int StderrReadBytes = 4 * StderrHeadMax + 192;   // genug für 2000 Zeichen und ihren Umbruch am Ende
 
@@ -369,12 +373,15 @@ public static partial class AutoTaskOutputReader
     {
         /// <summary>Zahl der gehaltenen Ablehnungen aus den Meldungen (Tests; höchstens <see cref="MaxDenials"/>).</summary>
         internal int LiveDenialsHeld => _liveDenials.Count;
+        /// <summary>Zahl der gehaltenen Zuordnungen Kennung → Begründung (Tests; höchstens <see cref="MaxDenials"/>).</summary>
+        internal int ReasonsHeld => _reasons.Count;
 
         private string? _model;
         private string? _permissionMode;
         private string? _initSessionId;
         private List<AutoTaskMcpServer>? _mcpServers;
         private readonly DenialList _liveDenials = new();
+        private readonly Dictionary<string, (string? Type, string? Reason)> _reasons = new(StringComparer.Ordinal);
         private bool _quotaSignal;
         private ResultInfo? _result;
         private string? _lastTool;
@@ -431,7 +438,15 @@ public static partial class AutoTaskOutputReader
                     _mcpServers = servers ?? _mcpServers;
                     break;
                 case "permission_denied":
-                    if (CleanName(Str(root, "tool_name")) is { } denied) _liveDenials.Add(new AutoTaskDenial(denied, null));
+                    if (CleanName(Str(root, "tool_name")) is { } denied)
+                    {
+                        var type = CleanName(Str(root, "decision_reason_type"));
+                        var reason = TextUtil.CleanLine(Str(root, "decision_reason"), ReasonMax) is { Length: > 0 } r ? r : null;
+                        _liveDenials.Add(new AutoTaskDenial(denied, null, Reason: reason, ReasonType: type));
+                        // Zuordnung nur mit Kennung und mindestens einem Wert; die erste je Kennung gilt, höchstens MaxDenials.
+                        if (CleanName(Str(root, "tool_use_id")) is { } id && (type is not null || reason is not null)
+                            && _reasons.Count < MaxDenials) _reasons.TryAdd(id, (type, reason));
+                    }
                     break;
                 case "api_retry":
                     if (Str(root, "error") == "rate_limit") _quotaSignal = true;
@@ -465,7 +480,7 @@ public static partial class AutoTaskOutputReader
                 foreach (var item in list.EnumerateArray())
                 {
                     count++;
-                    if (Denial(item) is { } denial) denials.Add(denial);
+                    if (Denial(item, _reasons) is { } denial) denials.Add(denial);
                 }
             }
             return new ResultInfo(
@@ -473,7 +488,7 @@ public static partial class AutoTaskOutputReader
                 Str(root, "session_id"), Cost(root), Duration(root), hasList, count, denials, _quotaSignal);
         }
 
-        private static AutoTaskDenial? Denial(JsonElement item)
+        private static AutoTaskDenial? Denial(JsonElement item, Dictionary<string, (string? Type, string? Reason)> reasons)
         {
             if (item.ValueKind != JsonValueKind.Object || CleanName(Str(item, "tool_name")) is not { } tool) return null;
             string? detail = null, command = null;
@@ -483,7 +498,10 @@ public static partial class AutoTaskOutputReader
                 command = CommandOf(Str(input, "command"), out truncated);
                 detail = HostOf(Str(input, "url")) ?? FirstWord(Str(input, "command"));
             }
-            return new AutoTaskDenial(tool, detail, command, truncated);
+            // Begründung nur über die Kennung der Meldung; ohne Kennung oder Treffer keine (kein Raten).
+            string? reasonText = null, reasonType = null;
+            if (CleanName(Str(item, "tool_use_id")) is { } id && reasons.TryGetValue(id, out var found)) (reasonType, reasonText) = found;
+            return new AutoTaskDenial(tool, detail, command, truncated, reasonText, reasonType);
         }
 
         /// <summary>Der Befehl unverändert, über <c>MaxCommandChars</c> Zeichen nur der Anfang mit „…“ (Länge höchstens
@@ -576,13 +594,24 @@ public static partial class AutoTaskOutputReader
     private sealed class DenialList
     {
         private readonly List<AutoTaskDenial> _items = [];
-        private readonly HashSet<AutoTaskDenial> _seen = [];
+        private readonly Dictionary<AutoTaskDenial, int> _seen = [];
 
         public int Count => _items.Count;
 
         public void Add(AutoTaskDenial denial)
         {
-            if (_items.Count < MaxDenials && _seen.Add(denial)) _items.Add(denial);
+            // Entdoppelt ohne Begründung: die erste bleibt, eine spätere füllt eine fehlende auf.
+            var key = denial with { Reason = null, ReasonType = null };
+            if (_seen.TryGetValue(key, out var index))
+            {
+                var held = _items[index];
+                if (held.Reason is null && held.ReasonType is null && (denial.Reason is not null || denial.ReasonType is not null))
+                    _items[index] = held with { Reason = denial.Reason, ReasonType = denial.ReasonType };
+                return;
+            }
+            if (_items.Count >= MaxDenials) return;
+            _seen[key] = _items.Count;
+            _items.Add(denial);
         }
 
         public AutoTaskDenial[] ToArray() => [.. _items];

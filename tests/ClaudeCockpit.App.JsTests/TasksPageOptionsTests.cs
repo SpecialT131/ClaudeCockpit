@@ -7,7 +7,7 @@
 //        Ohne Option gilt das Verhalten des Fensters „Aufgaben“; dessen eigene Tests (TasksPageTests) bleiben unverändert.
 //        Schein-DOM und Aufbau wie TasksPageTests (AgentWindowDom.FakeDom + TasksPageTests.Setup).
 //        refresh(true) zeichnet eine gehaltene Umsortierung sofort.
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class TasksPageOptionsTests
@@ -24,7 +24,7 @@ public sealed class TasksPageOptionsTests
         """;
 
     private static void Check(bool mit, string body) =>
-        JsModule.Load("tasks-page.js", "tasks-format.js", "bridge.js")
+        JsModule.Load("tasks-page.js", "tasks-format.js", "bridge.js", "texts/task-review.js")
             .Check(AgentWindowDom.FakeDom + TasksPageTests.Setup + More + "const MIT = " + (mit ? "true" : "false") + ";\n" + body);
 
     [Theory]
@@ -36,9 +36,10 @@ public sealed class TasksPageOptionsTests
           pause: 'tk-pause', delete: 'tk-delete', stop: 'tk-stop', confirm: 'tk-confirm', confirmTitle: 'tk-confirm-title',
           confirmText: 'tk-confirm-text', confirmYes: 'tk-confirm-yes', confirmNo: 'tk-confirm-no', banners: 'banners' }, 'Ids des Fensters');
         eq([Object.isFrozen(TASKS_PAGE_IDS), Object.isFrozen(TASKS_PAGE_TEXTS)], [true, true], 'unveränderlich');
-        eq([TASKS_PAGE_TEXTS.noTask, TASKS_PAGE_TEXTS.create, TASKS_PAGE_TEXTS.taskGone, TASKS_PAGE_TEXTS.runRequested('X'), TASKS_PAGE_TEXTS.reviewShow],
+        eq([TASKS_PAGE_TEXTS.noTask, TASKS_PAGE_TEXTS.create, TASKS_PAGE_TEXTS.taskGone, TASKS_PAGE_TEXTS.runRequested('X'), Object.hasOwn(TASKS_PAGE_TEXTS, 'reviewShow')],
            ['Erst links eine Aufgabe wählen.', 'Neue Aufgabe anlegen', 'Die Aufgabe gibt es nicht mehr.', 'Lauf von „X“ angefordert.',
-            'Claude hat den Auftrag geändert: erst rechts prüfen, dann „Geprüft, aktivieren“.'], 'Texte des Fensters');
+            false], 'Texte des Fensters (Task 11A: reviewShow entfällt)');
+        eq(TASKS_PAGE_TEXTS.reviewLock, taskReviewTexts.entry.lock, 'Sperrsatz = entry.lock');
         eq(TASKS_PAGE_TEXTS.selectionGone, null, 'ohne Hinweis, wenn die gewählte Aufgabe verschwindet (Fenster)');
         eq([typeof WINDOW_VIEW.head, typeof WINDOW_VIEW.row.create, typeof WINDOW_VIEW.row.update, typeof WINDOW_VIEW.detail, typeof WINDOW_VIEW.toolbar],
            ['function', 'function', 'function', 'function', 'function'], 'Zeichnen des Fensters');
@@ -52,7 +53,7 @@ public sealed class TasksPageOptionsTests
         page.start();
         eq([types(), started], [['tasks-ready'], 1], 'start() nur einmal');
         eq(Object.keys(page).sort(), ['act', 'recheckSeen', 'refresh', 'select', 'selectRun', 'selection', 'start', 'state'], 'Rückgabe');
-        eq(Object.keys(page.act).sort(), ['allow', 'continueRun', 'copyHint', 'create', 'edit', 'openFolder', 'remove', 'runNow', 'stop', 'toTask', 'togglePause'],
+        eq(Object.keys(page.act).sort(), ['allow', 'continueRun', 'copyHint', 'create', 'edit', 'openFolder', 'remove', 'review', 'runNow', 'stop', 'toTask', 'togglePause'],
            'Handlungen');
         eq([page.state(), page.selection()], [null, null], 'vor dem Stand');
         stateMsg([task(A, 'A', [run(R1)]), task(B, 'B')]);
@@ -395,10 +396,10 @@ public sealed class TasksPageOptionsTests
           eq([rowEl('t:' + A).getAttribute('aria-selected'), rowEl('t:' + A).getAttribute('tabindex')], ['true', '0'], 'Wahl und Tab-Halt setzt die Seite');
           eq([runnerEl.textContent, footButtons().map(untouched)], ['', [true, true, true, true, true]], 'Kopf und Fuß zeichnet die Ansicht');
           eq(calls.head, [null, 2], 'Kopf vor und mit dem Stand');
-          eq(calls.toolbar[calls.toolbar.length - 1], 'allow,continue,create,edit,pause,remove,runNow,stop', 'Handlungen an den Fuß');
+          eq(calls.toolbar[calls.toolbar.length - 1], 'allow,continue,create,edit,pause,remove,review,runNow,stop', 'Handlungen an den Fuß');
           eq(calls.detail, ['none', 'none', 'task'], 'Detail: ohne Stand, ohne Wahl, dann die erste Aufgabe');
           eq(Object.keys(seenModel).sort(), ['actions', 'detail', 'kind', 'run', 'state', 'task'], 'Modell');
-          eq(Object.keys(seenModel.actions).sort(), ['allow', 'continue', 'create', 'edit', 'pause', 'remove', 'runNow', 'stop'], 'Handlungen im Modell');
+          eq(Object.keys(seenModel.actions).sort(), ['allow', 'continue', 'create', 'edit', 'pause', 'remove', 'review', 'runNow', 'stop'], 'Handlungen im Modell');
           eq(['doc', 'now', 'act', 'markdown', 'setResultEl', 'notice', 'setLive', 'parts', 'texts', 'hasForm', 'hiddenUnseen', 'toggle', 'toggleAll']
             .filter(k => !(k in seenCtx)), [], 'ctx vollständig');
           const created = calls.create.length;
@@ -448,20 +449,24 @@ public sealed class TasksPageOptionsTests
     [InlineData(false)]
     [InlineData(true)]
     public void act_togglePause_changedAt_nur_aus_dem_Detail_der_Aufgabe(bool mit) => Check(mit, """
-        const page = open();
+        const calls = [];
+        const page = open({ form: () => ({ open: request => { calls.push(request.mode); return true; }, isOpen: () => false }) });
         const shown = '2026-10-21T12:05:12+02:00';
         stateMsg([task(A, 'A', [run(R1)], review({ claudeChangedAt: shown }))]);
         const go = () => (MIT ? page.act.togglePause() : pauseButton.click());
+        // Task 11A (D3 umgekehrt): pausiert + Vermerk öffnet den Prüf-Dialog (aus Aufgabe wie aus Lauf), task-set-active geht nicht.
         go();
-        eq(last('task-set-active'), { type: 'task-set-active', taskId: A, active: true, changedAt: shown }, 'aus dem Detail der Aufgabe mit Stand');
+        eq([count('task-set-active'), calls], [0, ['review']], 'pausiert + Vermerk: Dialog statt task-set-active');
         rowEl(`r:${A}:${R1}`).click();
-        const before = count('task-set-active');
         go();
-        eq([count('task-set-active'), selKey(page), text(detailEl, 'tk-prompt')], [before, 't:' + A, 'Prüfe die Lage.'],
-           'aus einem Lauf: erst die Aufgabe mit dem Auftrag zeigen');
-        eq(banners.textContent.includes(TASKS_PAGE_TEXTS.reviewShow), true, 'mit Hinweis');
+        eq([count('task-set-active'), selKey(page), calls], [0, `r:${A}:${R1}`, ['review', 'review']], 'aus einem Lauf: Dialog, die Wahl bleibt');
+        // aktiv + Vermerk: „Pausieren“ hält sofort an; der Stand nur aus dem Detail der Aufgabe (R-F10)
+        stateMsg([task(A, 'A', [run(R1)], review({ claudeChangedAt: shown, active: true }))]);
         go();
-        eq(last('task-set-active').changedAt, shown, 'danach mit Stand');
+        eq(last('task-set-active'), { type: 'task-set-active', taskId: A, active: false }, 'aktiv + Vermerk aus einem Lauf: Pausieren ohne Stand');
+        rowEl('t:' + A).click();
+        go();
+        eq([last('task-set-active'), calls.length], [{ type: 'task-set-active', taskId: A, active: false, changedAt: shown }, 2], 'aus der Aufgabe: mit Stand, kein Dialog');
         stateMsg([task(A, 'A', [run(R1)], { claudeChangedAt: shown, active: false, nextRuns: [] })]);
         rowEl(`r:${A}:${R1}`).click();
         go();
@@ -674,7 +679,7 @@ public sealed class TasksPageOptionsTests
         eq(banners.textContent.includes(MIT ? 'Eigener Link-Hinweis' : 'Datei-Links aus dem Ergebnis öffnet dieses Fenster nicht'), true, 'fileLink');
         rowEl(`r:${B}:${R2}`).click();
         detailMsg(B, R2, { state: 'toolDenied', denials: [{ tool: 'WebFetch', detail: null, suggestion: 'WebFetch' }] });
-        eq(text(detailEl, 'tk-review-lock'), MIT ? 'Eigener Grund' : 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.', 'Satz im Detail');
+        eq(text(detailEl, 'tk-review-lock'), MIT ? 'Eigener Grund' : taskReviewTexts.entry.lock, 'Satz im Detail');
         page.selectRun('0000000f', R1);
         eq(banners.textContent.includes(MIT ? 'Eigener Satz: weg' : 'Die Aufgabe gibt es nicht mehr.'), true, 'taskGone');
         eq([count('open-link'), count('open-file')], [0, 0], 'Datei-Link öffnet nichts');

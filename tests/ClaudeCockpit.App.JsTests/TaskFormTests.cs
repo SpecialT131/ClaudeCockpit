@@ -11,7 +11,15 @@
 //        Zeitzone der Engine Europe/Berlin; die Uhr der Tests steht auf Mi 2026-10-21 12:10 (Ortszeit).
 //        task-allow trägt die runId des Laufs aus dem Detail. „bitte prüfen“ sperrt das offene „Erlauben …“ wirklich (eigener Platz für den Grund,
 //        „Übernehmen“ aria-disabled mit Titel) und gibt es wieder frei, wenn der Vermerk geht.
-// Stand: 2026-11-30
+//        „Erlauben …“ mit den Abschnitten „Vorschläge“ und „Breiter erlauben“ (breite nie
+//        vorgewählt, ein Zähler der Ids über alle Zeilen, „Weitere Regel“ ohne eigene Überschrift darunter), Regelhinweise unter
+//        den Zeilen (Symbol warn bei broad, sonst info; sie folgen dem Text der Zeile), der Satz zum Ordnerwechsel, der cd-Fall
+//        nicht mehr gesperrt und die alte Form ohne broadRules/hints wie 1.4.0.
+//        Zeile „Auto“ mit Warnung (fehlt bei approval 'auto'),
+//        ein Bestätigungshaken je Dialog mit Sperre allow.confirmLock (fällt zurück bei neuem Breiten, „bitte prüfen“ geht
+//        vor), task-rule-check entprellt und beim Übernehmen ohne vollständige Hinweise (allow.checking, genau ein neuer
+//        Versuch, allow.noAnswer nach 10 s), task-allow mit approval 'auto' und allow.nothing.
+// Stand: 2026-12-13
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -33,7 +41,8 @@ public sealed class TaskFormTests
         """;
 
     private static void Check(string body) =>
-        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "tasks-page.js", "tasks-format.js", "task-form.js", "icons.js", "bridge.js")
+        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "tasks-page.js", "tasks-format.js", "task-form.js", "icons.js", "bridge.js",
+                "texts/task-rules.js")
             .Check(AgentWindowDom.FakeDom + TasksPageTests.Setup + Helpers + body);
 
     [Fact]
@@ -300,7 +309,7 @@ public sealed class TaskFormTests
         detailMsg(A, R1, { state: 'toolDenied', denials: [{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }] });
         buttonIn(detailEl, 'Erlauben und erneut starten …').click();
         eq([$('tk-a-notice').hidden, $('tk-a-lock').hidden, $('tk-a-apply').getAttribute('aria-disabled')], [true, true, null], 'zunächst frei');
-        const LOCK = 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.';
+        const LOCK = 'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.';
         const reviewed = () => stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })], { allowedTools: ['Read'], claudeChangedAt: '2026-10-21T12:05:12+02:00', needsReview: true })]);
         reviewed();
         eq($('tk-a-lock').textContent, ICONS.warn + ' ' + LOCK, 'Grund sofort im Formular');
@@ -323,6 +332,9 @@ public sealed class TaskFormTests
         eq([$('tk-a-lock').hidden, $('tk-a-lock').textContent, $('tk-a-apply').getAttribute('aria-disabled'), $('tk-a-apply').getAttribute('title')],
            [true, '', null, null], 'wieder frei');
         $('tk-a-apply').click();
+        // Task 12B (Ruling P3): Zur getippten Regel fehlt der Hinweis – erst task-rule-check, task-allow nach der Antwort.
+        eq([count('task-allow'), last('task-rule-check')], [0, { type: 'task-rule-check', rules: ['WebFetch(domain:example.org)'] }], 'erst die Regelhinweise');
+        host('task-rule-hints', { hints: [{ rule: 'WebFetch(domain:example.org)', codes: [], broad: false }] });
         eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['WebFetch(domain:example.org)'], runId: R1 }, 'danach gesendet');
         onlyAllowed();
         noLogs();
@@ -358,14 +370,18 @@ public sealed class TaskFormTests
         eq([$('tk-a-rule-3').value, $('tk-a-take-3').checked, document.activeElement === $('tk-a-rule-3')], ['', true, true], 'weitere Regel');
         type('tk-a-rule-3', 'WebSearch');
         $('tk-a-apply').click();
+        // Task 12B (Ruling P3): Detail ohne hints (alte Form) – erst task-rule-check mit allen gültigen Zeilen, dann task-allow.
+        eq([count('task-allow'), last('task-rule-check')],
+           [0, { type: 'task-rule-check', rules: ['WebFetch(domain:example.com)', 'Bash(git log *)', 'Read', 'WebSearch'] }], 'erst die Regelhinweise');
+        host('task-rule-hints', { hints: ['WebFetch(domain:example.com)', 'Bash(git log *)', 'Read', 'WebSearch'].map(rule => ({ rule, codes: [], broad: false })) });
         eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(git log *)', 'WebSearch'], runId: R1 }, 'erst auf „Übernehmen“, mit dem Lauf (R-T9A-1)');
         eq([formEl.hidden, banners.textContent.includes('„Erlauben und erneut starten“ für „Erste“ angefordert.')], [true, true], 'geschlossen, Hinweis');
         buttonIn(detailEl, 'Erlauben und erneut starten …').click();
         tick('tk-a-take-0', false);
         tick('tk-a-take-1', false);
         $('tk-a-apply').click();
-        eq([count('task-allow'), $('tk-a-notice').textContent], [1, ICONS.warn + ' Keine Regel gewählt – setze bei mindestens einer Regel den Haken „übernehmen“.'],
-           'ohne gewählte Regel');
+        // Task 12B (Pre-flight A5): der Satz allow.nothing nennt auch den Freigabemodus „Auto“ (ersetzt den alten Satz NO_RULE).
+        eq([count('task-allow'), $('tk-a-notice').textContent], [1, ICONS.warn + ' ' + taskRulesTexts.allow.nothing], 'ohne gewählte Regel und ohne „Auto“');
         press($('tk-a-rule-0'), 'Escape');
         eq($('tk-f-discard').hidden, false, 'geändert: Rückfrage');
         $('tk-f-discard-yes').click();
@@ -551,6 +567,581 @@ public sealed class TaskFormTests
         const warn = walk($('tk-f-folder-hint'), n => n.className === 'wb-icon');
         eq([warn.length, warn[0].textContent], [1, ICONS.warn], 'Warnung am Ordner mit Symbol');
         eq(walk($('tk-f-panel'), n => n.className === 'tk-fselect-wrap').length, 0, 'ohne Option selectIcon kein Rahmen um die Auswahl');
+        """);
+
+    // ---------- Abschnitte, breite Vorschläge, Hinweise ----------
+
+    private const string AllowRig = """
+        const R = taskRulesTexts;
+        const NPM = { tool: 'Bash', detail: 'npm run build', command: 'npm run build', suggestion: 'Bash(npm *)', rules: ['Bash(npm *)'],
+          broadRules: ['Bash'], folderChange: false,
+          hints: [{ rule: 'Bash(npm *)', codes: [], broad: false }, { rule: 'Bash', codes: ['broadShell'], broad: true }] };
+        const GMAIL = { tool: 'mcp__claude_ai_Gmail__search', detail: null, suggestion: 'mcp__claude_ai_Gmail__search', rules: ['mcp__claude_ai_Gmail__search'],
+          broadRules: ['mcp__claude_ai_Gmail__*'], folderChange: false,
+          hints: [{ rule: 'mcp__claude_ai_Gmail__search', codes: ['connector'], broad: false },
+            { rule: 'mcp__claude_ai_Gmail__*', codes: ['broadMcp', 'connector'], broad: true }] };
+        const openAllowWith = (denials, f = {}, taskFields = {}) => {
+          openForm();
+          stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })], taskFields)]);
+          rowEl(`r:${A}:${R1}`).click();
+          detailMsg(A, R1, { state: 'toolDenied', denials, ...f });
+          buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        };
+        const listOf = i => $('tk-a-rule-' + i).parentNode.parentNode.id;
+        const hintsOf = i => $('tk-a-rule-' + i + '-hints');
+        const hintLines = i => hintsOf(i).children.map(n => [n.dataset.tone, n.textContent]);
+
+        """;
+
+    [Fact]
+    public void Erlauben_mit_Abschnitten_und_Hinweisen() => Check(AllowRig + """
+        focusEvents = true;
+        openAllowWith([NPM, GMAIL]);
+        eq([shown('tk-a-suggestions'), $('tk-a-suggestions').textContent, shown('tk-a-broader'), $('tk-a-broader').textContent],
+           [true, R.allow.suggestions, true, R.allow.broader], 'zwei Abschnitte mit Überschrift');
+        eq([$('tk-a-rules').getAttribute('aria-labelledby'), $('tk-a-broad').getAttribute('aria-labelledby')], ['tk-a-suggestions', 'tk-a-broader'],
+           'jede Liste nennt ihre Überschrift');
+        eq([0, 1, 2, 3].map(i => [$('tk-a-rule-' + i).value, $('tk-a-take-' + i).checked, listOf(i)]), [
+          ['Bash(npm *)', true, 'tk-a-rules'], ['mcp__claude_ai_Gmail__search', true, 'tk-a-rules'],
+          ['Bash', false, 'tk-a-broad'], ['mcp__claude_ai_Gmail__*', false, 'tk-a-broad']],
+          'ein Zähler über alle Zeilen, Vorschläge zuerst und vorgewählt, breite nie vorgewählt');
+        eq([$('tk-a-rule-4'), shown('tk-a-own')], [null, false], 'keine leere Zeile, wenn es Vorschläge gibt');
+        eq([0, 2].map(i => $('tk-a-rule-' + i + '-from').textContent), ['abgelehnt: Bash · npm run build', 'abgelehnt: Bash · npm run build'],
+           'Herkunft auch an der breiten Zeile');
+        eq(document.activeElement === $('tk-a-rule-0'), true, 'Fokus im ersten Vorschlag');
+        eq([hintsOf(0).hidden, hintLines(0)], [true, []], 'ohne Code kein Hinweis');
+        eq(hintLines(1), [['info', ICONS.info + ' ' + R.hints.connector]], 'nicht breit: Symbol info');
+        eq(hintLines(2), [['warn', ICONS.warn + ' ' + R.hints.broadShell]], 'breit: Symbol warn');
+        eq(hintLines(3), [['warn', ICONS.warn + ' ' + R.hints.broadMcp], ['warn', ICONS.warn + ' ' + R.hints.connector]], 'Folge der Codes');
+        eq([describedBy('tk-a-rule-2'), describedBy('tk-a-rule-0')], [['tk-a-rule-2-from', 'tk-a-rule-2-hints'], ['tk-a-rule-0-from']],
+           'das Feld nennt seine Hinweise');
+        eq(shown('tk-a-folder-note'), false, 'ohne Ordnerwechsel kein Satz');
+        // Die Hinweise folgen dem Text der Zeile (je Regeltext gemerkt, Ruling P3)
+        type('tk-a-rule-0', 'Bash');
+        eq([hintLines(0), describedBy('tk-a-rule-0')], [[['warn', ICONS.warn + ' ' + R.hints.broadShell]], ['tk-a-rule-0-from', 'tk-a-rule-0-hints']],
+           'bekannter Text: seine Hinweise');
+        type('tk-a-rule-0', 'Bash(npm run *)');
+        eq([hintsOf(0).hidden, hintLines(0), describedBy('tk-a-rule-0')], [true, [], ['tk-a-rule-0-from']], 'unbekannter Text: (noch) keine');
+        type('tk-a-rule-0', ' Bash(npm *) ');
+        eq(hintsOf(0).hidden, true, 'Leerraum am Rand zählt nicht');
+        // „Weitere Regel“ ohne eigene Überschrift unter „Breiter erlauben“ (P5 a), Zähler läuft weiter
+        $('tk-a-add').click();
+        eq([$('tk-a-rule-4').value, $('tk-a-take-4').checked, listOf(4), shown('tk-a-own'), document.activeElement === $('tk-a-rule-4'),
+            $('tk-a-rule-4-from').textContent], ['', true, 'tk-a-own', true, true, 'von dir ergänzt'], 'weitere Regel');
+        eq($('tk-a-own').getAttribute('aria-labelledby'), null, 'ohne eigene Überschrift');
+        const order = walk($('tk-a-panel'), n => ['tk-a-suggestions', 'tk-a-rules', 'tk-a-broader', 'tk-a-broad', 'tk-a-own', 'tk-a-add',
+          'tk-a-folder-note'].includes(n.id)).map(n => n.id);
+        eq(order, ['tk-a-suggestions', 'tk-a-rules', 'tk-a-broader', 'tk-a-broad', 'tk-a-own', 'tk-a-add', 'tk-a-folder-note'], 'Folge im Bereich');
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)', 'mcp__claude_ai_Gmail__search'], runId: R1 },
+           'ohne Wahl nur die engen Vorschläge (breite nie vorgewählt, leere Zeile zählt nicht)');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]
+    public void Erlauben_breite_Regel_schon_erlaubt_und_Esc_fragt_nach() => Check(AllowRig + """
+        openAllowWith([NPM], {}, { allowedTools: ['Bash'] });
+        eq([[$('tk-a-rule-1').value, $('tk-a-take-1').checked, listOf(1)], $('tk-a-rule-1-from').textContent],
+           [['Bash', false, 'tk-a-broad'], 'abgelehnt: Bash · npm run build · schon erlaubt'], 'schon erlaubt: gekennzeichnet, nicht gewählt');
+        tick('tk-a-take-1', true);
+        press($('tk-a-rule-0'), 'Escape');
+        eq($('tk-f-discard').hidden, false, 'Wahl einer breiten Zeile ist eine Änderung: Rückfrage');
+        $('tk-f-discard-yes').click();
+        eq([formEl.hidden, count('task-allow')], [true, 0], 'verworfen, nichts gesendet');
+        """);
+
+    [Fact]
+    public void Erlauben_alte_Form_wie_1_4_0() => Check(AllowRig + """
+        openAllowWith([{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }, { tool: 'WebSearch', detail: null, suggestion: null }]);
+        eq([0, 1].map(i => [$('tk-a-rule-' + i).value, $('tk-a-take-' + i).checked, listOf(i)]),
+           [['WebFetch(domain:example.com)', true, 'tk-a-rules'], ['WebSearch', true, 'tk-a-rules']], 'Vorschläge wie 1.4.0');
+        eq([$('tk-a-rule-2'), shown('tk-a-broad'), shown('tk-a-own'), shown('tk-a-folder-note')], [null, false, false, false],
+           'ohne broadRules keine breiten Zeilen, ohne folderChange kein Satz');
+        // Task 12B: die Zeile „Auto“ hängt an der Aufgabe, nicht an der Form des Details; die Überschrift steht ihretwegen.
+        eq([shown('tk-a-broader'), shown('tk-a-auto-row'), $('tk-a-auto').checked], [true, true, false], 'Überschrift nur über der Zeile „Auto“ (nicht gewählt)');
+        eq([hintsOf(0).hidden, hintsOf(1).hidden, describedBy('tk-a-rule-0')], [true, true, ['tk-a-rule-0-from']], 'ohne hints keine Hinweise');
+        $('tk-a-apply').click();
+        // Task 12B (Ruling P3): ohne hints erst task-rule-check, dann genau die Nachricht von 1.4.0.
+        eq([count('task-allow'), last('task-rule-check')], [0, { type: 'task-rule-check', rules: ['WebFetch(domain:example.com)', 'WebSearch'] }], 'erst die Regelhinweise');
+        host('task-rule-hints', { hints: [{ rule: 'WebFetch(domain:example.com)', codes: [], broad: false }, { rule: 'WebSearch', codes: [], broad: false }] });
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['WebFetch(domain:example.com)', 'WebSearch'], runId: R1 }, 'Nachricht wie 1.4.0');
+        """);
+
+    [Fact]
+    public void Erlauben_ohne_Vorschlag_mit_leerer_Zeile_wie_bisher() => Check(AllowRig + """
+        openAllowWith([{ tool: 'Bash', detail: 'cd x && pwd', command: 'cd x && pwd', suggestion: null, rules: [], folderChange: false }]);
+        eq([$('tk-a-rule-0').value, $('tk-a-take-0').checked, listOf(0), $('tk-a-rule-1')], ['', true, 'tk-a-own', null],
+           'weder enge noch breite Regel: eine leere eigene Zeile');
+        // Task 12B: „Breiter erlauben“ steht über der Zeile „Auto“ (die eigene Zeile gehört nach P5 a unter diese Überschrift).
+        eq([shown('tk-a-suggestions'), shown('tk-a-rules'), shown('tk-a-broader'), shown('tk-a-broad'), shown('tk-a-own'), shown('tk-a-auto-row')],
+           [false, false, true, false, true, true], 'keine Überschrift „Vorschläge“, „Breiter erlauben“ nur wegen „Auto“');
+        eq(document.activeElement === $('tk-a-rule-0'), true, 'Fokus in der leeren Zeile');
+        """);
+
+    // der Ordnerwechsel-Fall ist nicht mehr gesperrt; der Kasten „Auftrag anpassen statt erlauben“ bleibt.
+    [Fact]
+    public void Ordnerwechsel_nicht_gesperrt() => Check(AllowRig + """
+        const HINT = 'Der Befehl wechselt den Ordner.\nPasse den Auftrag an.';
+        const cdDenial = { tool: 'Bash', detail: 'cd "C:/p/sub" && pwd', command: 'cd "C:/p/sub" && pwd', suggestion: null, rules: [], folderChange: true,
+          broadRules: ['Bash'], hints: [{ rule: 'Bash', codes: ['broadShell'], broad: true }] };
+        openForm();
+        stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })])]);
+        rowEl(`r:${A}:${R1}`).click();
+        detailMsg(A, R1, { state: 'toolDenied', denials: [cdDenial], folderHint: HINT });
+        const allow = buttonIn(detailEl, 'Erlauben und erneut starten …');
+        eq([allow.getAttribute('aria-disabled'), allow.getAttribute('title')], [null, TASK_ACTION_TEXTS.allow], '„Erlauben …“ im Detail frei');
+        eq(byClass(detailEl, 'tk-hint').length, 1, 'Kasten „Auftrag anpassen statt erlauben“ bleibt im Detail');
+        allow.click();
+        eq([shown('tk-a-panel'), shown('tk-a-suggestions'), shown('tk-a-broader')], [true, false, true], 'nur „Breiter erlauben“');
+        eq([$('tk-a-rule-0').value, $('tk-a-take-0').checked, listOf(0), $('tk-a-rule-1')], ['Bash', false, 'tk-a-broad', null], '„Bash“ nicht gewählt, keine leere Zeile');
+        eq(hintLines(0), [['warn', ICONS.warn + ' ' + R.hints.broadShell]], 'Hinweis an der Zeile');
+        eq([shown('tk-a-folder-note'), $('tk-a-folder-note').dataset.tone, $('tk-a-folder-note').textContent], [true, 'info', ICONS.info + ' ' + R.allow.folderNote],
+           'Satz zum Ordnerwechsel');
+        eq(byClass(detailEl, 'tk-hint').length, 1, 'Kasten bleibt hinter dem Bereich');
+        $('tk-a-apply').click();
+        eq([count('task-allow'), formEl.hidden], [0, false], 'ohne Wahl nichts gesendet');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    // ---------- „Auto“, Haken, Sperren, task-rule-check ----------
+    // Anti-Ziel „ein Klick“: keine breite Regel und kein „Auto“ ohne den Haken – auch nicht, solange ein Hinweis fehlt oder spät kommt.
+
+    private const string ConfirmRig = """
+        const NPM_NARROW = { tool: 'Bash', detail: 'npm run build', command: 'npm run build', suggestion: 'Bash(npm *)', rules: ['Bash(npm *)'],
+          broadRules: [], folderChange: false, hints: [{ rule: 'Bash(npm *)', codes: [], broad: false }] };
+        const WEB = { tool: 'WebFetch', detail: null, suggestion: 'WebFetch', rules: ['WebFetch'], broadRules: [], folderChange: false,
+          hints: [{ rule: 'WebFetch', codes: ['broadWeb'], broad: true }] };
+        const locked = () => [$('tk-a-apply').getAttribute('aria-disabled'), $('tk-a-apply').getAttribute('title')];
+        const FREE = [null, null];
+        const CONFIRM_LOCK = ['true', R.allow.confirmLock];
+        const narrow = rule => ({ rule, codes: [], broad: false });
+        const answer = hints => host('task-rule-hints', { hints });
+
+        """;
+
+    [Fact]
+    public void Erlauben_mit_breiter_Regel_nur_nach_Haken() => Check(AllowRig + ConfirmRig + """
+        focusEvents = true;
+        openAllowWith([NPM]);
+        eq([[$('tk-a-rule-0').value, $('tk-a-take-0').checked, listOf(0)], [$('tk-a-rule-1').value, $('tk-a-take-1').checked, listOf(1)]],
+           [['Bash(npm *)', true, 'tk-a-rules'], ['Bash', false, 'tk-a-broad']], '„Bash(npm *)“ gewählt, „Bash“ unter „Breiter erlauben“ nicht');
+        eq(hintLines(1), [['warn', ICONS.warn + ' ' + R.hints.broadShell]], 'Satz hints.broadShell an der breiten Zeile');
+        eq([shown('tk-a-confirm-row'), $('tk-a-confirm').checked, locked(), shown('tk-a-lock')], [false, false, FREE, false], 'ohne Breites: kein Haken, frei');
+        tick('tk-a-take-1', true);
+        eq([shown('tk-a-confirm-row'), $('tk-a-confirm').checked, $('tk-a-confirm-row').textContent], [true, false, R.allow.confirm], 'Haken sichtbar und leer');
+        eq([locked(), $('tk-a-lock').textContent, $('tk-a-lock').getAttribute('role')], [CONFIRM_LOCK, ICONS.warn + ' ' + R.allow.confirmLock, 'alert'],
+           'gesperrt, Grund allow.confirmLock im Platz tk-a-lock und als Titel');
+        ctrlEnter($('tk-a-rule-0'));
+        eq([count('task-allow'), formEl.hidden, document.activeElement === $('tk-a-confirm')], [0, false, true], 'Strg+Enter sendet nichts, der Fokus geht zum Haken');
+        $('tk-a-apply').click();
+        eq(count('task-allow'), 0, 'ein Klick auf den gesperrten Knopf ebenso');
+        tick('tk-a-confirm', true);
+        eq([locked(), shown('tk-a-lock')], [FREE, false], 'mit Haken frei');
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)', 'Bash'], runId: R1 }, 'beide Regeln, ohne approval (V6)');
+        eq([count('task-rule-check'), formEl.hidden, banners.textContent.includes('„Erlauben und erneut starten“ für „Erste“ angefordert.')], [0, true, true],
+           'alle Hinweise aus dem Detail: keine Anfrage; geschlossen, Hinweis wie bisher');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]
+    public void Auto_nur_nach_Haken_auch_ohne_Regel() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM]);
+        eq([shown('tk-a-auto-row'), $('tk-a-auto').checked, $('tk-a-auto').parentNode.textContent, $('tk-a-auto-warn').textContent,
+            $('tk-a-auto-warn').dataset.tone, describedBy('tk-a-auto')],
+           [true, false, R.allow.auto, ICONS.warn + ' ' + R.allow.autoWarn, 'warn', ['tk-a-auto-warn']], 'Zeile „Auto“ mit Warnung, nie vorgewählt');
+        const order = walk($('tk-a-panel'), n => ['tk-a-broader', 'tk-a-broad', 'tk-a-own', 'tk-a-add', 'tk-a-folder-note', 'tk-a-auto-row', 'tk-a-confirm-row',
+          'tk-a-known'].includes(n.id)).map(n => n.id);
+        eq(order, ['tk-a-broader', 'tk-a-broad', 'tk-a-own', 'tk-a-add', 'tk-a-folder-note', 'tk-a-auto-row', 'tk-a-confirm-row', 'tk-a-known'],
+           'Folge: „Weitere Regel“, Satz zum Ordnerwechsel, „Auto“, Haken, „Schon erlaubt“');
+        tick('tk-a-take-0', false);
+        tick('tk-a-auto', true);
+        eq([shown('tk-a-confirm-row'), locked()], [true, CONFIRM_LOCK], '„Auto“ braucht den Haken, auch ohne Regel');
+        $('tk-a-apply').click();
+        eq(count('task-allow'), 0, 'gesperrt');
+        tick('tk-a-confirm', true);
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: [], runId: R1, approval: 'auto' }, 'ohne Regel, mit approval auto');
+        eq([count('task-rule-check'), banners.textContent.includes(R.allow.requestedAuto({ name: 'Erste' }))], [0, true], 'Hinweis allow.requestedAuto');
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        eq([$('tk-a-auto').checked, $('tk-a-confirm').checked, shown('tk-a-confirm-row'), locked()], [false, false, false, FREE], 'neu geöffnet: nichts übernommen');
+        tick('tk-a-auto', true);
+        tick('tk-a-confirm', true);
+        ctrlEnter($('tk-a-rule-0'));
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)'], runId: R1, approval: 'auto' }, 'Regeln und „Auto“');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]
+    public void Auto_fehlt_bei_auto() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM_NARROW]);
+        tick('tk-a-auto', true);
+        press($('tk-a-rule-0'), 'Escape');
+        eq($('tk-f-discard').hidden, false, '„Auto“ gewählt ist eine Änderung: Rückfrage (P5 b)');
+        $('tk-f-discard-yes').click();
+        eq(count('task-allow'), 0, 'verworfen');
+        stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })], { approval: 'auto' })]);
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        eq([shown('tk-a-auto-row'), $('tk-a-auto').checked, shown('tk-a-broader'), shown('tk-a-confirm-row'), locked()], [false, false, false, false, FREE],
+           'Aufgabe mit „Auto“: keine Zeile „Auto“, ohne breite Zeile keine Überschrift, kein Haken (P5 d)');
+        ctrlEnter($('tk-a-rule-0'));
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)'], runId: R1 }, 'sofort, ohne approval');
+        detailMsg(A, R1, { state: 'toolDenied', denials: [NPM] });
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        eq([shown('tk-a-auto-row'), shown('tk-a-broader')], [false, true], 'mit breiter Zeile: Überschrift, weiter keine Zeile „Auto“');
+        tick('tk-a-take-1', true);
+        eq(locked(), CONFIRM_LOCK, 'eine breite Regel braucht den Haken weiter');
+        """);
+
+    [Fact]
+    public void Haken_faellt_bei_neuer_breiter_Wahl() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM, GMAIL]);
+        eq([0, 1, 2, 3].map(i => $('tk-a-rule-' + i).value), ['Bash(npm *)', 'mcp__claude_ai_Gmail__search', 'Bash', 'mcp__claude_ai_Gmail__*'], 'Zeilen');
+        tick('tk-a-take-2', true);
+        tick('tk-a-confirm', true);
+        eq(locked(), FREE, 'Haken für „Bash“');
+        tick('tk-a-auto', true);
+        eq([$('tk-a-confirm').checked, locked()], [false, CONFIRM_LOCK], '„Auto“ neu gewählt: Haken wieder leer, gesperrt');
+        tick('tk-a-confirm', true);
+        tick('tk-a-take-3', true);
+        eq([$('tk-a-confirm').checked, locked()], [false, CONFIRM_LOCK], 'neue breite Regel: Haken wieder leer');
+        tick('tk-a-confirm', true);
+        tick('tk-a-take-2', false);
+        eq([$('tk-a-confirm').checked, locked()], [true, FREE], 'weniger Breites: Haken bleibt');
+        type('tk-a-rule-0', 'Bash');
+        eq([$('tk-a-confirm').checked, locked()], [false, CONFIRM_LOCK], 'eine gewählte Zeile wird zur breiten Regel „Bash“: Haken wieder leer');
+        type('tk-a-rule-0', 'Bash(npm *)');
+        tick('tk-a-take-3', false);
+        tick('tk-a-auto', false);
+        eq([shown('tk-a-confirm-row'), $('tk-a-confirm').checked, locked(), shown('tk-a-lock')], [false, false, FREE, false], 'nichts Breites: Haken weg und leer, frei');
+        tick('tk-a-take-2', true);
+        eq([shown('tk-a-confirm-row'), $('tk-a-confirm').checked, locked()], [true, false, CONFIRM_LOCK], 'wieder Breites: Haken leer');
+        $('tk-a-apply').click();
+        eq(count('task-allow'), 0, 'nichts ohne Haken');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Haken_gilt_nicht_fuer_eine_spaeter_erkannte_breite_Regel() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM]);
+        tick('tk-a-take-1', true);
+        tick('tk-a-confirm', true);
+        $('tk-a-add').click();
+        type('tk-a-rule-2', 'Write');
+        eq([shown('tk-a-confirm-row'), $('tk-a-confirm').checked, locked()], [true, true, FREE], 'ein fehlender Hinweis blendet den Haken nicht aus (kein Flackern)');
+        ctrlEnter($('tk-a-rule-2'));
+        eq([count('task-allow'), last('task-rule-check')], [0, { type: 'task-rule-check', rules: ['Bash(npm *)', 'Bash', 'Write'] }], 'erst die Hinweise (P3)');
+        answer([narrow('Bash(npm *)'), { rule: 'Bash', codes: ['broadShell'], broad: true }, { rule: 'Write', codes: ['broadFiles'], broad: true }]);
+        eq([count('task-allow'), $('tk-a-confirm').checked, locked(), hintLines(2)], [0, false, CONFIRM_LOCK, [['warn', ICONS.warn + ' ' + R.hints.broadFiles]]],
+           '„Write“ ist breit: der Haken für „Bash“ gilt nicht für „Write“, nichts gesendet');
+        tick('tk-a-confirm', true);
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)', 'Bash', 'Write'], runId: R1 }, 'erst nach dem neuen Haken');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Weitere_Regel_bekommt_Hinweise_vom_Host() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM_NARROW]);
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'Edit');
+        advance(299);
+        eq(count('task-rule-check'), 0, 'entprellt (FORM_PREVIEW_DELAY_MS)');
+        advance(1);
+        eq(last('task-rule-check'), { type: 'task-rule-check', rules: ['Bash(npm *)', 'Edit'] }, 'nach 300 ms alle gültigen Regeltexte der Zeilen');
+        eq([hintsOf(1).hidden, shown('tk-a-confirm-row'), locked()], [true, false, FREE], 'vor der Antwort: kein Hinweis, kein Haken');
+        answer([narrow('Bash(npm *)'), { rule: 'Edit', codes: ['broadFiles'], broad: true }]);
+        eq([hintLines(1), describedBy('tk-a-rule-1')], [[['warn', ICONS.warn + ' ' + R.hints.broadFiles]], ['tk-a-rule-1-from', 'tk-a-rule-1-hints']],
+           'Satz hints.broadFiles an der Zeile');
+        eq([shown('tk-a-confirm-row'), locked()], [true, CONFIRM_LOCK], 'gesperrt bis zum Haken');
+        // A9, P5 c: nur getrimmte, nicht leere, validateRule-feste Zeilen; ohne fehlenden Eintrag keine Anfrage
+        $('tk-a-add').click();
+        advance(300);
+        eq(count('task-rule-check'), 1, 'leere Zeile: keine Anfrage');
+        type('tk-a-rule-2', 'Bad, Regel');
+        advance(300);
+        eq(count('task-rule-check'), 1, 'ungültige Zeile: keine Anfrage (der Host verwürfe die ganze Nachricht)');
+        type('tk-a-rule-2', '  WebSearch  ');
+        advance(300);
+        eq(last('task-rule-check'), { type: 'task-rule-check', rules: ['Bash(npm *)', 'Edit', 'WebSearch'] }, 'getrimmt');
+        answer([narrow('Bash(npm *)'), { rule: 'Edit', codes: ['broadFiles'], broad: true }, narrow('WebSearch')]);
+        type('tk-a-rule-2', 'Edit');
+        advance(300);
+        eq(count('task-rule-check'), 2, 'bekannter Text: keine Anfrage');
+        tick('tk-a-confirm', true);
+        ctrlEnter($('tk-a-rule-2'));
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)', 'Edit'], runId: R1 }, 'je Regel einmal');
+        eq(count('task-rule-check'), 2, 'alle Hinweise da: keine Anfrage beim Übernehmen');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]
+    public void Uebernehmen_wartet_auf_Hinweise() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM_NARROW]);
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'WebSearch');
+        ctrlEnter($('tk-a-rule-1'));
+        eq([count('task-rule-check'), last('task-rule-check'), count('task-allow')], [1, { type: 'task-rule-check', rules: ['Bash(npm *)', 'WebSearch'] }, 0],
+           'sofort eine Anfrage, kein task-allow');
+        eq([$('tk-a-notice').textContent, $('tk-a-notice').dataset.tone, $('tk-a-notice').getAttribute('role'), formEl.hidden],
+           [ICONS.info + ' ' + R.allow.checking, 'info', 'status', false], 'Satz allow.checking');
+        advance(300);
+        ctrlEnter($('tk-a-rule-1'));
+        eq(count('task-rule-check'), 1, 'keine zweite Anfrage: die entprellte entfällt, ein zweites Strg+Enter wartet mit');
+        answer([narrow('Bash(npm *)'), narrow('WebSearch')]);
+        eq([count('task-allow'), last('task-allow'), formEl.hidden], [1, { type: 'task-allow', taskId: A, rules: ['Bash(npm *)', 'WebSearch'], runId: R1 }, true],
+           'Antwort ohne Breites: genau ein task-allow');
+        answer([narrow('WebSearch')]);
+        eq(count('task-allow'), 1, 'eine weitere Antwort sendet nichts');
+        // Ohne Antwort: nach 10 s allow.noAnswer, nichts gesendet
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'WebSearch');
+        ctrlEnter($('tk-a-rule-1'));
+        eq([count('task-rule-check'), $('tk-a-notice').textContent], [2, ICONS.info + ' ' + R.allow.checking], 'neu geöffnet: Hinweise aus dem Detail, wartet');
+        advance(9999);
+        eq([$('tk-a-notice').textContent, count('task-allow')], [ICONS.info + ' ' + R.allow.checking, 1], 'wartet noch');
+        advance(1);
+        eq([$('tk-a-notice').textContent, $('tk-a-notice').dataset.tone, count('task-allow'), formEl.hidden], [ICONS.warn + ' ' + R.allow.noAnswer, 'warn', 1, false],
+           'nach 10 s allow.noAnswer, kein task-allow');
+        answer([narrow('Bash(npm *)'), narrow('WebSearch')]);
+        eq([count('task-allow'), formEl.hidden], [1, false], 'eine späte Antwort sendet nicht von selbst');
+        ctrlEnter($('tk-a-rule-1'));
+        eq([count('task-allow'), count('task-rule-check')], [2, 2], 'neuer Klick: jetzt bekannt, sofort gesendet');
+        // Eine Änderung beendet das Warten; Schließen beendet die Entprellung
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'WebSearch');
+        ctrlEnter($('tk-a-rule-1'));
+        eq(count('task-rule-check'), 3, 'wartet wieder');
+        tick('tk-a-take-0', false);
+        eq($('tk-a-notice').hidden, true, 'eine Änderung beendet das Warten');
+        answer([narrow('Bash(npm *)'), narrow('WebSearch')]);
+        eq([count('task-allow'), formEl.hidden], [2, false], 'nichts ohne neuen Klick');
+        type('tk-a-rule-1', 'Grep');
+        press($('tk-a-rule-1'), 'Escape');
+        $('tk-f-discard-yes').click();
+        advance(300);
+        eq([count('task-rule-check'), count('task-allow')], [3, 2], 'geschlossen: keine Anfrage');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    // Hinweise je Regeltext – eine verspätete Antwort aus einer älteren Sitzung des Formulars verfälscht nichts.
+    [Fact]
+    public void Spaete_Antwort_aus_aelterer_Sitzung_verfaelscht_nichts() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM_NARROW]);
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'WebSearch');
+        advance(300);
+        eq(last('task-rule-check'), { type: 'task-rule-check', rules: ['Bash(npm *)', 'WebSearch'] }, 'Sitzung 1 fragt');
+        press($('tk-a-rule-1'), 'Escape');
+        $('tk-f-discard-yes').click();
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'Edit');
+        ctrlEnter($('tk-a-rule-1'));
+        eq([count('task-rule-check'), last('task-rule-check').rules, count('task-allow')], [2, ['Bash(npm *)', 'Edit'], 0], 'Sitzung 2 fragt und wartet');
+        answer([narrow('Bash(npm *)'), narrow('WebSearch')]); // die späte Antwort auf Sitzung 1, gleich lang wie die Anfrage von Sitzung 2
+        eq([count('task-allow'), $('tk-a-notice').textContent, hintsOf(1).hidden, shown('tk-a-confirm-row'), locked()],
+           [0, ICONS.info + ' ' + R.allow.checking, true, false, FREE], 'sie deckt „Edit“ nicht: nichts gesendet, kein falscher Hinweis, weiter warten');
+        answer([narrow('Bash(npm *)'), { rule: 'Edit', codes: ['broadFiles'], broad: true }]);
+        eq([count('task-allow'), hintLines(1), shown('tk-a-confirm-row'), locked(), $('tk-a-notice').hidden],
+           [0, [['warn', ICONS.warn + ' ' + R.hints.broadFiles]], true, CONFIRM_LOCK, true], 'die passende Antwort: „Edit“ breit, der neue Versuch hält am Haken');
+        tick('tk-a-confirm', true);
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['Bash(npm *)', 'Edit'], runId: R1 }, 'erst mit Haken');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Enge_Vorschlaege_mit_Breit_Code_brauchen_den_Haken() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([WEB]);
+        eq([$('tk-a-take-0').checked, listOf(0), hintLines(0)], [true, 'tk-a-rules', [['warn', ICONS.warn + ' ' + R.hints.broadWeb]]],
+           'enger Vorschlag „WebFetch“ vorgewählt (F2), mit Warnung');
+        eq([shown('tk-a-confirm-row'), $('tk-a-confirm').checked, locked()], [true, false, CONFIRM_LOCK], 'schon beim Öffnen gesperrt bis zum Haken');
+        $('tk-a-apply').click();
+        eq(count('task-allow'), 0, 'kein Erlauben mit einem Klick');
+        tick('tk-a-confirm', true);
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['WebFetch'], runId: R1 }, 'mit Haken');
+        """);
+
+    [Fact]
+    public void Sperre_bei_bitte_pruefen_geht_dem_Haken_vor() => Check(AllowRig + ConfirmRig + """
+        const LOCK = 'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.';
+        openAllowWith([WEB]);
+        eq(locked(), CONFIRM_LOCK, 'Haken nötig');
+        stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })], { claudeChangedAt: '2026-10-21T12:05:12+02:00', needsReview: true })]);
+        eq([locked(), $('tk-a-lock').textContent], [['true', LOCK], ICONS.warn + ' ' + LOCK], '„bitte prüfen“ geht vor (R-F4)');
+        tick('tk-a-confirm', true);
+        tick('tk-a-auto', true);
+        tick('tk-a-confirm', true);
+        $('tk-a-apply').click();
+        eq([locked(), count('task-allow')], [['true', LOCK], 0], 'der Haken hebt „bitte prüfen“ nicht auf, auch nicht mit „Auto“');
+        stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })])]);
+        eq([locked(), shown('tk-a-lock')], [FREE, false], 'Vermerk weg, Haken gesetzt: frei');
+        tick('tk-a-confirm', false);
+        eq([locked(), $('tk-a-lock').textContent], [CONFIRM_LOCK, ICONS.warn + ' ' + R.allow.confirmLock], 'ohne Haken wieder allow.confirmLock');
+        tick('tk-a-confirm', true);
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: A, rules: ['WebFetch'], runId: R1, approval: 'auto' }, 'gesendet');
+        """);
+
+    // ---------- die drei fehlenden Absicherungen ----------
+
+    [Fact]   // task-rule-check fragt höchstens 100 Regeln (der Host verwirft sonst die ganze Nachricht), je Text einmal, gewählte zuerst
+    public void Regelpruefung_fragt_hoechstens_100_Regeln() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM_NARROW]);
+        for (let i = 1; i <= 105; i += 1) {
+          $('tk-a-add').click();
+          type('tk-a-rule-' + i, `WebFetch(domain:d${i}.de)`);
+        }
+        advance(300);
+        const rules = last('task-rule-check').rules;
+        eq([rules.length, new Set(rules).size, rules.includes('Bash(npm *)')], [100, 100, false], 'genau 100 verschiedene, die schon bekannte Regel nicht');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Wechsel auf eine andere Aufgabe beim Warten: die späte Antwort der alten Aufgabe sendet und verfälscht nichts
+    public void Aufgabenwechsel_beim_Warten_sendet_nichts() => Check(AllowRig + ConfirmRig + """
+        openAllowWith([NPM_NARROW]);
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'Edit');
+        ctrlEnter($('tk-a-rule-1'));
+        eq([count('task-rule-check'), count('task-allow')], [1, 0], 'wartet');
+        press($('tk-a-rule-1'), 'Escape');
+        $('tk-f-discard-yes').click();
+        stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })]), task(B, 'Zweite', [run(R1, { state: 'toolDenied' })])]);
+        rowEl(`r:${B}:${R1}`).click();
+        detailMsg(B, R1, { state: 'toolDenied', denials: [NPM_NARROW] });
+        buttonIn(detailEl, 'Erlauben und erneut starten …').click();
+        answer([narrow('Bash(npm *)'), { rule: 'Edit', codes: ['broadFiles'], broad: true }]);
+        eq([count('task-allow'), shown('tk-a-confirm-row'), locked(), $('tk-a-notice').hidden], [0, false, FREE, true], 'nichts gesendet, kein Warten, kein Haken der anderen Aufgabe');
+        $('tk-a-apply').click();
+        eq(last('task-allow'), { type: 'task-allow', taskId: B, rules: ['Bash(npm *)'], runId: R1 }, 'erst der Klick sendet, für die neue Aufgabe');
+        """);
+
+    [Fact]   // task-rule-hints bei Sperre „bitte prüfen“: auch die Antwort, auf die ein Übernehmen wartete, sendet nichts
+    public void Antwort_der_Hinweise_bei_Sperre_bitte_pruefen_sendet_nichts() => Check(AllowRig + ConfirmRig + """
+        const LOCK = 'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.';
+        openAllowWith([NPM_NARROW]);
+        $('tk-a-add').click();
+        type('tk-a-rule-1', 'Edit');
+        ctrlEnter($('tk-a-rule-1'));
+        eq(count('task-allow'), 0, 'wartet auf die Hinweise');
+        stateMsg([task(A, 'Erste', [run(R1, { state: 'toolDenied' })], { claudeChangedAt: '2026-10-21T12:05:12+02:00', needsReview: true })]);
+        answer([narrow('Bash(npm *)'), narrow('Edit')]);
+        eq([count('task-allow'), locked()], [0, ['true', LOCK]], 'die Antwort sendet nicht: „bitte prüfen“ sperrt');
+        $('tk-a-apply').click();
+        eq(count('task-allow'), 0, 'auch der Klick nicht');
+        onlyAllowed();
+        """);
+
+    // ---------- Regelhinweise im Formular ----------
+    // Die Hinweise sperren nie: Speichern, Strg+Enter und task-save bleiben wie 1.4.0.
+
+    private const string RulesRig = """
+        const R = taskRulesTexts;
+        const listEl = () => $('tk-f-allowedTools-hints');
+        const entries = () => (listEl().hidden ? [] : listEl().children.map(n => [n.dataset.tone, byClass(n, 'tk-frule__code')[0].textContent, n.textContent]));
+        const answerRules = hints => host('task-rule-hints', { hints });
+        const editWith = allowedTools => {
+          openForm();
+          stateMsg([task(A, 'Erste', [], { allowedTools, schedule: { kind: 'weekdays', interval: 1, times: ['08:00'], days: [1, 2, 3, 4, 5] } })]);
+          editButton.click();
+        };
+        const checks = () => sent().filter(m => m.type === 'task-rule-check').map(m => m.rules);
+
+        """;
+
+    [Fact]
+    public void Hinweise_je_Regel_im_Formular() => Check(RulesRig + """
+        editWith(['Read(*)', 'Bash(npm *)']);
+        eq(last('task-rule-check'), { type: 'task-rule-check', rules: ['Read(*)', 'Bash(npm *)'] }, 'beim Öffnen sofort, alle gültigen Zeilen');
+        eq([count('task-rule-check'), entries(), listEl().getAttribute('aria-label')], [1, [], R.form.hintsLabel], 'vor der Antwort keine Hinweise, Liste benannt');
+        eq(describedBy('tk-f-allowedTools').includes('tk-f-allowedTools-hints'), false, 'leer: nicht in aria-describedby');
+        host('task-rule-hints', {});
+        host('task-rule-hints', { hints: 'kaputt' });
+        answerRules([{ rule: 'Read(*)', codes: ['workdirOnly'], broad: false }, { rule: 'Bash(npm *)', codes: [], broad: false }]);
+        eq(entries(), [['info', 'Read(*)', ICONS.info + ' Read(*) ' + R.hints.workdirOnly]], 'genau ein Eintrag: Regel mit Code, Regel in code');
+        eq(describedBy('tk-f-allowedTools').slice(-1), ['tk-f-allowedTools-hints'], 'aria-describedby nennt die Liste');
+        type('tk-f-allowedTools', 'Read(*)\nBash(npm *)\nBash');
+        advance(299);
+        eq(count('task-rule-check'), 1, 'entprellt');
+        advance(1);
+        eq(last('task-rule-check'), { type: 'task-rule-check', rules: ['Read(*)', 'Bash(npm *)', 'Bash'] }, 'nach 300 ms neue Anfrage');
+        answerRules([{ rule: 'Read(*)', codes: ['workdirOnly'], broad: false }, { rule: 'Bash(npm *)', codes: [], broad: false },
+          { rule: 'Bash', codes: ['broadShell'], broad: true }]);
+        eq(entries().map(e => [e[0], e[1]]), [['info', 'Read(*)'], ['warn', 'Bash']], 'breite Regel mit Symbol warn');
+        eq(entries()[1][2], ICONS.warn + ' Bash ' + R.hints.broadShell, 'Satz zum Code');
+        eq($('tk-f-save').getAttribute('aria-disabled'), null, 'Speichern nie gesperrt');
+        ctrlEnter($('tk-f-name'));
+        eq(last('task-save').task.allowedTools, ['Read(*)', 'Bash(npm *)', 'Bash'], 'Strg+Enter speichert wie heute');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]
+    public void Nur_die_letzte_Antwort_zaehlt() => Check(RulesRig + """
+        editWith(['Read(*)']);
+        type('tk-f-allowedTools', 'Read(*)\nBash');
+        advance(300);
+        eq(checks(), [['Read(*)'], ['Read(*)', 'Bash']], 'zwei Anfragen');
+        answerRules([{ rule: 'Read(*)', codes: ['workdirOnly'], broad: false }]);
+        eq(entries(), [], 'die erste Antwort kommt nach der zweiten Anfrage: noch keine Hinweise');
+        answerRules([{ rule: 'Read(*)', codes: ['workdirOnly'], broad: false }, { rule: 'Bash', codes: ['broadShell'], broad: true }]);
+        eq(entries().map(e => e[1]), ['Read(*)', 'Bash'], 'erst mit der Antwort auf die letzte');
+        """);
+
+    [Fact]
+    public void Ohne_Regeln_keine_Anfrage() => Check(RulesRig + """
+        editWith([]);
+        eq([count('task-rule-check'), entries()], [0, []], 'Aufgabe ohne Regeln: keine Anfrage');
+        type('tk-f-allowedTools', '\n  \n');
+        advance(300);
+        type('tk-f-allowedTools', 'a,b\n-x\nRead Bash');
+        advance(300);
+        eq(count('task-rule-check'), 0, 'leere und ungültige Zeilen: keine Anfrage (der Host verwürfe alles)');
+        type('tk-f-allowedTools', 'Read(*)\n\n  Read(*)  \nBash\n-x');
+        advance(300);
+        eq(checks(), [['Read(*)', 'Bash']], 'getrimmt, je Regel einmal, nur gültige');
+        type('tk-f-allowedTools', '');
+        advance(300);
+        eq([count('task-rule-check'), entries()], [1, []], 'wieder leer: keine neue Anfrage');
+        """);
+
+    [Fact]
+    public void Neue_Aufgabe_ohne_Regeln_keine_Anfrage() => Check(RulesRig + """
+        openForm();
+        stateMsg([task(A, 'Erste', [], {})]);
+        newButton.click();
+        advance(500);
+        eq([count('task-rule-check'), entries()], [0, []], 'neue Aufgabe: keine Anfrage, keine Hinweise');
+        press($('tk-f-name'), 'Escape');
+        eq(formEl.hidden, true, 'schließt ohne Rückfrage');
+        editButton.click();
+        eq(count('task-rule-check'), 0, 'auch eine Aufgabe ohne Regeln fragt nicht');
+        """);
+
+    [Fact]
+    public void Hinweise_im_Formular_enden_mit_dem_Schliessen_und_teilen_den_Speicher() => Check(RulesRig + """
+        editWith(['Bash']);
+        type('tk-f-allowedTools', 'Bash\nEdit');
+        press($('tk-f-name'), 'Escape');
+        $('tk-f-discard-yes').click();
+        advance(1000);
+        eq(count('task-rule-check'), 1, 'der entprellte Aufruf nach dem Schließen entfällt');
+        answerRules([{ rule: 'Bash', codes: ['broadShell'], broad: true }]);
+        eq(formEl.hidden, true, 'späte Antwort bei geschlossenem Bereich: nichts');
+        editButton.click();
+        eq(last('task-rule-check'), { type: 'task-rule-check', rules: ['Bash'] }, 'neues Öffnen fragt neu (Zwischenspeicher je Formular)');
+        eq(entries(), [], 'ohne Antwort keine Hinweise aus der alten Sitzung');
         """);
 
     [Fact]

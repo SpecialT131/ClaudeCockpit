@@ -1,11 +1,13 @@
 // central-tasks-view.js
 // Zweck: baut aus den reinen Regeln (central-tasks-format.js) Knoten nach festen Vorlagen; central-tasks.js verdrahtet sie mit der
 //        Seite des Fensters (createTasksPage über die Option view) und dem festen Gerüst in central.html.
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 
+import { ICONS } from './icons.js';
 import { dropAttr, el, onPress, setAttr, setClass, setData, setHidden, setText } from './dom.js';
 import { TOO_LONG_NOTE } from './detail-markdown.js';
 import { HINT_COPIED_MS, HINT_TEXTS, RUNS_SHOWN, moreLabel, runKey, waitingKey } from './tasks-format.js';
+import { taskRulesTexts } from './texts/task-rules.js';
 import {
   TASK_FILTERS, TASK_ICONS, TASKS_TEXTS, runDetailView, runRowView, taskDetailView, taskRowView, waitingDetailView,
 } from './central-tasks-format.js';
@@ -446,7 +448,7 @@ function calloutOf(c, lock = false, onAction = null) {
   if (!c) return null;
   let action = null;
   if (c.action && typeof onAction === 'function') {
-    // „Auftrag prüfen“ als Textknopf im Kasten (wählt die Aufgabe, Fokus auf den Auftrag; schickt nichts).
+    // „Auftrag prüfen“ als Textknopf im Kasten.
     action = el('button', { className: 'wb-linkbtn wb-tarea__review', text: c.action.label, attrs: { type: 'button' }, dataset: { act: c.action.act } });
     onPress(action, () => onAction(c.action.act));
   }
@@ -487,7 +489,7 @@ function figuresOf(list) {
 function ruleLineOf(d) {
   const T = HINT_TEXTS;
   if (d.rules.length === 0) {
-    return el('div', { className: 'wb-tarea__drule wb-tarea__drule--none', text: d.folderChange ? T.folderNone : T.none });
+    return el('div', { className: 'wb-tarea__drule wb-tarea__drule--none', text: d.folderChange ? taskRulesTexts.denial.folderNone : taskRulesTexts.denial.none });
   }
   const label = d.folderChange ? T.rest : d.rules.length === 1 ? T.one : T.many;
   const parts = [el('span', { className: 'wb-tarea__dlabel', text: label })];
@@ -498,6 +500,30 @@ function ruleLineOf(d) {
   return el('div', { className: 'wb-tarea__drule' }, ...parts);
 }
 
+const NOTE_ICON = { covered: ICONS.warn, connector: ICONS.info }; // aus icons.js
+
+/**
+ * Zeilen unter der Regelzeile einer Ablehnung: breiter (Regeln in code), trotz
+ * Regel (Warnung), Konnektor (Hinweis), Begründung von Claude Code (eigener span mit lang="en"); alles nur als Text. Ohne notes keine Zeilen.
+ */
+function noteLinesOf(notes) {
+  const D = taskRulesTexts.denial;
+  return (Array.isArray(notes) ? notes : []).map(note => {
+    const cls = `wb-tarea__dnoteline wb-tarea__dnoteline--${note.kind}`;
+    if (note.kind === 'broader') {
+      const parts = [el('span', { className: 'wb-tarea__dlabel', text: note.text })];
+      note.rules.forEach((rule, i) => {
+        if (i > 0) parts.push(', ');
+        parts.push(el('code', { className: 'wb-tarea__code', text: rule }));
+      });
+      return el('div', { className: cls }, ...parts);
+    }
+    if (note.kind === 'reason') {
+      return el('div', { className: cls }, D.reason, el('span', { className: 'wb-tarea__dreason', text: note.text, attrs: { lang: 'en' } }));
+    }
+    return el('div', { className: cls }, icon(NOTE_ICON[note.kind]), el('span', { text: note.text }));
+  });
+}
 /** Kasten „Auftrag anpassen statt erlauben“ mit „Hinweis kopieren“; der Host schreibt nur in die Zwischenablage (hooks.copy). */
 function hintBoxOf(hint, copy) {
   const T = HINT_TEXTS;
@@ -511,7 +537,7 @@ function hintBoxOf(hint, copy) {
   });
   return el('div', { className: 'wb-tarea__hint', attrs: { role: 'note' } },
     el('strong', { className: 'wb-tarea__hinttitle', text: T.title }),
-    el('p', { className: 'wb-tarea__hinttext', text: T.body }),
+    el('p', { className: 'wb-tarea__hinttext', text: taskRulesTexts.denial.hintBody }),
     el('div', { className: 'wb-tarea__hintact' }, button,
       el('details', { className: 'wb-tarea__hintmore' },
         el('summary', { className: 'wb-tarea__hintsum', text: T.show }),
@@ -564,6 +590,7 @@ export function createTaskDetail(hooks) {
       case 'pause': ctx.act.togglePause(); break;
       case 'stop': ctx.act.stop(); break;
       case 'edit': ctx.act.edit(); break;
+      case 'review': ctx.act.review(); break; // öffnet den Prüf-Dialog der gewählten Aufgabe, sendet nichts
       case 'reveal': ctx.act.openFolder(); break;
       case 'allow': ctx.act.allow(); break;
       case 'continue': hooks.continueRun(); break;
@@ -652,7 +679,7 @@ export function createTaskDetail(hooks) {
       parts.push(sectionOf(`Abgelehnte Werkzeuge (${v.denials.length})`, el('ul', { className: 'wb-tarea__denials' }, ...v.denials.map(d => el('li', { className: 'wb-tarea__denial' },
         el('div', { className: 'wb-tarea__dtool' }, icon(DENIED_ICON), el('code', { className: 'wb-tarea__code', text: d.tool })),
         d.command ? el('pre', { className: 'wb-tarea__dcmd', text: d.command }) : d.detail ? el('div', { className: 'wb-tarea__ddetail', text: d.detail }) : null,
-        ruleLineOf(d)))),
+        ruleLineOf(d), ...noteLinesOf(d.notes)))),
         v.folderHint ? hintBoxOf(v.folderHint, text => { if (typeof hooks.copy === 'function') hooks.copy(text); }) : null));
     }
     if (v.errorText) parts.push(sectionOf('Fehlermeldung', el('pre', { className: 'wb-tarea__pre', text: v.errorText })));
@@ -709,7 +736,8 @@ export function createTaskDetail(hooks) {
     const v = waitingDetailView(model.task, model.run, ctx.now());
     const head = headOf(v, true);
     return [el('section', { className: 'wb-d wb-tarea__d', attrs: { role: 'region', 'aria-label': v.label } },
-      backOf(v.back.label, ctx), head.node, el('p', { className: 'wb-tarea__dtext', text: v.text }), factsOf(v.facts).node)];
+      backOf(v.back.label, ctx), head.node, calloutOf(v.callout ?? null, false, () => hooks.review(model.task.id)),
+      el('p', { className: 'wb-tarea__dtext', text: v.text }), factsOf(v.facts).node)];
   }
 
   return {

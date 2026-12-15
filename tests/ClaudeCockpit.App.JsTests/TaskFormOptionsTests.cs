@@ -1,5 +1,5 @@
 // TaskFormOptionsTests.cs – Tests der Optionen von task-form.js für den Bereich „Aufgaben“ der Zentrale
-// Stand: 2026-12-09
+// Stand: 2026-12-13
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -169,8 +169,8 @@ public sealed class TaskFormOptionsTests
     [InlineData(false)]
     [InlineData(true)]
     public void look_reviewLock_Wortlaut(bool mit) => Check(mit, """
-        const CENTRAL = 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.';
-        const WINDOW = 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.';
+        const CENTRAL = 'Erst den Auftrag prüfen (eigener Satz der Zentrale im Test).'; // 11B: die Zentrale nutzt entry.lock; der Test hält nur fest, dass look.reviewLock gilt
+        const WINDOW = 'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.';
         st = { ...st, tasks: [taskOf('0000000a', 'Erste', { needsReview: true, claudeChangedAt: '2026-10-21T12:05:12+02:00', active: false })] };
         const form = make(MIT ? { look: { reviewLock: CENTRAL } } : {});
         form.open({ mode: 'allow', task: st.tasks[0], detail: denied });
@@ -246,6 +246,10 @@ public sealed class TaskFormOptionsTests
         eq(walk($('tk-a-panel'), n => n.tagName === 'FOOTER')[0].children.map(b => b.id), ['tk-a-cancel', 'tk-a-apply'],
            'auch „Erlauben …“');
         $('tk-a-apply').click();
+        // Aufgaben-Freigaben, Task 12B (Ruling P3): denied ohne hints – erst task-rule-check, task-allow nach der Antwort.
+        eq([seen.length, count('task-allow'), last('task-rule-check')], [MIT ? 1 : 0, 0, { type: 'task-rule-check', rules: ['WebFetch(domain:example.com)'] }],
+           'erst die Regelhinweise, noch offen');
+        bridge.receive(JSON.stringify({ type: 'task-rule-hints', hints: [{ rule: 'WebFetch(domain:example.com)', codes: [], broad: false }] }));
         eq([seen.length, count('task-allow')], [MIT ? 2 : 0, 1], 'Übernehmen schließt ebenfalls mit onClosed');
         """);
 

@@ -1,5 +1,5 @@
 // AutoTaskRulesTests.cs – Regelvorschläge für --allowedTools aus einer Ablehnung (AutoTaskRules.For)
-// Stand: 2026-12-02
+// Stand: 2026-12-14
 using ClaudeCockpit.Core.AutoTasks;
 using Xunit;
 
@@ -99,5 +99,56 @@ public sealed class AutoTaskRulesTests
         var many = AutoTaskRules.For(new AutoTaskDenial("Bash", "cmd01", Chain(21)));
         Assert.Empty(many.Rules);
         Assert.False(many.FolderChange);
+    }
+
+    [Fact]
+    public void Breite_Vorschlaege_je_Werkzeug()
+    {
+        var bash = AutoTaskRules.For(new AutoTaskDenial("Bash", "npm", "npm run build"));
+        Assert.Equal(["Bash(npm *)"], bash.Rules);
+        Assert.Equal(["Bash"], bash.Broad);
+        var ps = AutoTaskRules.For(new AutoTaskDenial("PowerShell", "Get-ChildItem", "Get-ChildItem x"));
+        Assert.Equal(["PowerShell(Get-ChildItem *)"], ps.Rules);
+        Assert.Equal(["PowerShell"], ps.Broad);
+        Assert.Equal(["Bash"], AutoTaskRules.For(new AutoTaskDenial("Bash", "git")).Broad);
+        Assert.Equal(["mcp__S__*"], AutoTaskRules.For(new AutoTaskDenial("mcp__S__T", null)).Broad);
+        Assert.Equal(["mcp__reports__v2__*"], AutoTaskRules.For(new AutoTaskDenial("mcp__reports__v2__t", null)).Broad);
+        Assert.Empty(AutoTaskRules.For(new AutoTaskDenial("mcp__x", null)).Broad);
+        Assert.Equal(["WebFetch"], AutoTaskRules.For(new AutoTaskDenial("WebFetch", "example.com")).Broad);
+        var web = AutoTaskRules.For(new AutoTaskDenial("WebFetch", null));
+        Assert.Equal(["WebFetch"], web.Rules);
+        Assert.Empty(web.Broad);
+        var bare = AutoTaskRules.For(new AutoTaskDenial("Bash", null));
+        Assert.Equal(["Bash"], bare.Rules);
+        Assert.Empty(bare.Broad);
+        Assert.Empty(AutoTaskRules.For(new AutoTaskDenial("Read", null)).Broad);
+    }
+
+    [Fact]
+    public void Ordnerwechsel_bekommt_breiten_Vorschlag()
+    {
+        var advice = AutoTaskRules.For(new AutoTaskDenial("Bash", "cd", "cd x && npm test"));
+        Assert.True(advice.FolderChange);
+        Assert.Equal(["Bash"], advice.Broad);
+        var bare = AutoTaskRules.For(new AutoTaskDenial("Bash", "cd"));
+        Assert.Empty(bare.Rules);
+        Assert.Equal(["Bash"], bare.Broad);
+    }
+
+    [Fact]
+    public void Breit_auch_ueber_20_Regeln()
+    {
+        var chain = string.Join(" && ", Enumerable.Range(1, 21).Select(k => $"cmd{k:00}"));
+        var advice = AutoTaskRules.For(new AutoTaskDenial("Bash", "cmd01", chain));
+        Assert.Empty(advice.Rules);
+        Assert.Equal(["Bash"], advice.Broad);
+    }
+
+    [Fact]
+    public void Breite_Vorschlaege_sind_gueltige_Regeln()
+    {
+        var broad = new[] { "Bash", "PowerShell", "mcp__S__*", "mcp__reports__v2__*", "WebFetch" };
+        var errors = (AutoTaskStoreTests.Sample() with { AllowedTools = broad }).Validate();
+        Assert.False(errors.ContainsKey("allowedTools"), errors.GetValueOrDefault("allowedTools"));
     }
 }

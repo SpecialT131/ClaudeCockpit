@@ -1,6 +1,6 @@
 // CentralWindow.xaml.cs – Fenster der Zentrale: WebView2 mit central.html, eigene Statusdatei (Art central), Befehle eines
 //                         Zweitstarts, Neuaufbau nach einem Absturz des Browserprozesses
-// Stand: 2026-12-07
+// Stand: 2026-12-13
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -442,6 +442,8 @@ public partial class CentralWindow : SideWindow
             case TaskSeenMessage:
             case TaskDetailRequest:
             case TaskOpenFolderMessage:
+            case TaskReviewMessage:   // Antwort aus TasksPageHost.Route, auch ohne Orte
+            case TaskRuleCheckMessage:
                 RouteTasks(message, type);
                 return;
             case CentralTaskContinueMessage taskContinue:

@@ -9,7 +9,7 @@
          Rollfläche .wb-tarea__scroll um Kopf,
          Teilung und leeren Zustand – untereinander rollt sie, die Teilung ist so hoch wie die sichtbare Fläche; unter 640 px kein Pfad-Chip und „Neue Aufgabe“ nur mit Symbol; Ausführerzeile
          ohne Text mit Höhe; Marke „im Auftrag“ (.wb-tmark--hit); leerer Zustand an der Fluchtlinie (24 px).
-  Stand: 2026-12-02
+  Stand: 2026-12-13
 */
 
 /* ---------- Detailseite und Kopf (4.3) ---------- */
@@ -1971,9 +1971,208 @@ fieldset.wb-tform-ffield > legend,
   color: var(--wb-text-3);
   font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
 }
+/* Abschnitte von „Erlauben …“: wie im Fenster (tasks.css, .tk-asection …). */
+.wb-tform-asection {
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-head);
+}
+
+.wb-tform-asection + .wb-tform-arules {
+  margin-top: var(--wb-space-1);
+}
+
+.wb-tform-arule > .wb-tform-arule__hints {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wb-tform-arule__hint[data-tone="info"] > .wb-icon,
+.wb-tform-anote > .wb-icon {
+  color: var(--wb-info);
+}
+
+/* Regelhinweise im Feld „Erlaubte Werkzeuge“: Liste unter dem Feld, je Regel ein Eintrag
+   mit Symbol (info --wb-info, warn --wb-warn), Regel in Festschrift und Satz; nur --wb-*. */
+.wb-tform-frules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wb-tform-frule {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.wb-tform-frule[data-tone="warn"] {
+  color: var(--wb-text-2);
+}
+
+.wb-tform-frule > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+.wb-tform-frule[data-tone="info"] > .wb-icon {
+  color: var(--wb-info);
+}
+
+.wb-tform-frule[data-tone="warn"] > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-tform-frule__code {
+  font-family: var(--wb-font-mono);
+  color: var(--wb-text-2);
+}
+
+/* Zeile „Auto“ und Bestätigungshaken: wie im Fenster (tasks.css, .tk-aauto,
+   .tk-aconfirm) – „Auto“ mit eingerückter Warnung, der Haken in einem Warnkasten, langer Satz oben am Kästchen. */
+.wb-tform-aauto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--wb-space-3) 0 0;
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tform-aauto > .wb-tform-aauto__take {
+  min-height: 24px;
+}
+
+.wb-tform-aauto > .wb-tform-aauto__warn {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.wb-tform-aconfirm {
+  margin: var(--wb-space-3) 0 0;
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-warn-bg);
+  color: var(--wb-text);
+}
+
+.wb-tform-aconfirm > .wb-tform-fcheck {
+  align-items: flex-start;
+  min-height: 24px;
+}
+
+.wb-tform-aconfirm > .wb-tform-fcheck > input[type="checkbox"] {
+  margin-top: 3px;
+}
 
 .wb-tform-inline {
   margin: var(--wb-space-2) 0 0;
+}
+
+/* Prüf-Dialog „Auftrag prüfen“: Satz zum Zustand mit Symbol, Satz
+   ohne Vorstand mit Symbol info, darunter der Vergleich als Raster „Feld | Vorher | Jetzt (von Claude)“. Geänderte Felder tragen
+   Symbol, Wort und Farbe (info), ihr „Jetzt“ liegt auf --wb-info-bg. Ohne Vorstand eine Spalte „Jetzt“. Der Vergleich ist
+   fokussierbar (tabindex 0, Ring nur unter :focus-visible) und lässt Text markieren; der Auftrag bricht wie eingegeben um. */
+.wb-tform-rstate > .wb-icon,
+.wb-tform-rnote > .wb-icon {
+  margin-right: var(--wb-space-1);
+}
+
+.wb-tform-rnote {
+  max-width: 72ch;
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.wb-tform-rnote > .wb-icon {
+  color: var(--wb-info);
+}
+
+.wb-tform-rrows {
+  max-width: 1080px;
+  margin: var(--wb-space-4) 0 0;
+  user-select: text;
+}
+
+.wb-tform-rrows:focus {
+  outline: none;
+}
+
+.wb-tform-rrows:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+.wb-tform-rrow {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--wb-space-1) var(--wb-space-4);
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.wb-tform-rrows--single .wb-tform-rrow {
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+
+.wb-tform-rrow--head {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-rrow__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.wb-tform-rmark {
+  color: var(--wb-info);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-rrow__cell {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wb-tform-rrow[data-changed="true"] > .wb-tform-rrow__now {
+  margin: calc(-1 * var(--wb-space-1)) calc(-1 * var(--wb-space-2));
+  padding: var(--wb-space-1) var(--wb-space-2);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-info-bg);
+}
+
+.wb-tform-rrow__value--text {
+  white-space: pre-wrap;
+}
+
+/* Wort der Spalte an jedem Wert: zweispaltig nur für Bildschirmleser (wie .visually-hidden), einspaltig sichtbar. */
+.wb-tform-rrow__tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Fuß (sticky über die Spalte): rechts „Abbrechen“ und die Hauptaktion. */
@@ -2092,9 +2291,37 @@ fieldset.wb-tform-ffield > legend,
   }
 }
 
+/* Prüf-Dialog unter 640 px Breite (Zoom 200 %): eine Spalte, je Wert sein Wort „Vorher“ bzw. „Jetzt (von Claude)“ darüber. */
+@container wb-tform (max-width: 639px) {
+  .wb-tform-rrow,
+  .wb-tform-rrows--single .wb-tform-rrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wb-tform-rrows:not(.wb-tform-rrows--single) > .wb-tform-rrow--head {
+    display: none;
+  }
+
+  .wb-tform-rrow__tag {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  }
+}
+
 /* ---------- Kontrastmodus (8): bei den Regeln des Bereichs ---------- */
 
 @media (forced-colors: active) {
+  /* Prüf-Dialog: ohne Fläche bleibt das geänderte „Jetzt“ umrandet; Symbol und Wort „geändert“ bleiben ohnehin. */
+  .wb-tform-rrow[data-changed="true"] > .wb-tform-rrow__now {
+    outline: 1px solid CanvasText;
+  }
+
   .wb-trow[aria-selected="true"] {
     background: Highlight;
     color: HighlightText;
@@ -2167,6 +2394,12 @@ fieldset.wb-tform-ffield > legend,
 
   .wb-tarea .wb-callout--error {
     border-color: CanvasText;
+  }
+
+  /* der Bestätigungshaken als Kasten mit Rand (die Warnfläche fällt weg). */
+  .wb-tform-aconfirm {
+    border-color: CanvasText;
+    background: Canvas;
   }
 
   /* Gewählte Wochentage und Kontrollkästchen in Systemfarben (die eigene Füllung fiele sonst weg). */
@@ -2256,4 +2489,38 @@ fieldset.wb-tform-ffield > legend,
   .wb-tarea-digest {
     border-color: CanvasText;
   }
+}
+
+/* Zeilen unter einer Ablehnung (breiter, trotz Regel, Konnektor, Begründung von Claude Code) */
+.wb-tarea__dnoteline {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wb-space-2);
+  color: var(--wb-text-2);
+  font: 12px/18px var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.wb-tarea__dnoteline--broader,
+.wb-tarea__dnoteline--reason {
+  display: block;
+}
+
+.wb-tarea__dnoteline > .wb-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+}
+
+.wb-tarea__dnoteline--covered > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.wb-tarea__dnoteline--connector > .wb-icon {
+  color: var(--wb-info);
+}
+
+.wb-tarea__dreason {
+  font-family: var(--wb-font-mono);
 }

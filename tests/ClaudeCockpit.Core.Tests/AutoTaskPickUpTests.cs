@@ -1,5 +1,5 @@
 // AutoTaskPickUpTests.cs – Wie lange das Fenster „Aufgaben“ auf das Abholen einer Anfrage wartet (AutoTaskPickUp)
-// Stand: 2026-11-17
+// Stand: 2026-12-13
 using ClaudeCockpit.Core.AutoTasks;
 using Xunit;
 
@@ -60,6 +60,23 @@ public sealed class AutoTaskPickUpTests
         Assert.Equal(PickUpStep.WithdrawNoRunner, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.Self, AutoTaskRequest.RunNow, enabledHere: false));
         Assert.Equal(PickUpStep.WithdrawNoRunner, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.Self, AutoTaskRequest.AllowAndRun, enabledHere: false));
         Assert.Equal(PickUpStep.Wait, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.Self, AutoTaskRequest.Stop, enabledHere: false));
+    }
+
+    [Fact]
+    public void Erlauben_mit_Automatisch_wartet_wie_Erlauben()
+    {
+        // Die eigene Art allow-auto-and-run gilt beim Warten wie
+        // allow-and-run – eingeschaltet holt der eigene Ausführer sie ab (warten bis 2 min), ausgeschaltet bleibt sie liegen
+        // und geht nach 10 s mit dem bisherigen Hinweis zurück.
+        foreach (var kind in new[] { AutoTaskRequest.AllowAndRun, AutoTaskRequest.AllowAutoAndRun })
+        {
+            Assert.Equal(PickUpStep.Wait, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.Self, kind, enabledHere: true));
+            Assert.Equal(PickUpStep.WithdrawTimeout, AutoTaskPickUp.Decide(S(120), stillThere: true, AutoTaskRunnerState.Self, kind, enabledHere: true));
+            Assert.Equal(PickUpStep.WithdrawNoRunner, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.Self, kind, enabledHere: false));
+            Assert.Equal(PickUpStep.Wait, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.Other, kind, enabledHere: false));
+            Assert.Equal(PickUpStep.WithdrawNoRunner, AutoTaskPickUp.Decide(S(10), stillThere: true, AutoTaskRunnerState.None, kind, enabledHere: true));
+            Assert.Equal(PickUpStep.Done, AutoTaskPickUp.Decide(S(10), stillThere: false, AutoTaskRunnerState.Self, kind, enabledHere: false));
+        }
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 // TasksPageHost.cs – Bedienung einer Seite „Aufgaben“ ohne Fenster: Stand lesen und senden, Takt, Drossel, Ziel eines
 //                    Toasts, Vorschlag, Router der task-*-Nachrichten, Antworten samt Hinweisen, „Im Gespräch fortsetzen“
-// Stand: 2026-11-28
+// Stand: 2026-12-13
 using System.Windows.Threading;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
@@ -297,6 +297,28 @@ internal sealed class TasksPageHost
                     AutoTaskView.Preview(preview.Schedule, preview.Error, TimeProvider.System.GetLocalNow(), TimeZoneInfo.Local)));
             return true;
         }
+        if (message is TaskRuleCheckMessage check)
+        {
+            // Regelhinweise rein und synchron, auch ohne Dienst – nur Codes, nie ein Satz.
+            reply.Send(HostMessages.TaskRuleHints(AutoTaskRuleHints.Of(check.Rules)));
+            return true;
+        }
+        if (message is TaskReviewMessage review)
+        {
+            // auch ohne Dienst beantwortet – sonst verwürfe der Aufrufer die
+            // Nachricht, und der Dialog zeigte erst nach 10 s „keine Antwort“. Ohne Dienst (keine Orte der Aufgaben) failed.
+            if (_context.Service is { } reviewService)
+            {
+                _ = ReviewAsync(reviewService, review, reply);
+            }
+            else
+            {
+                Log.Warn($"{Prefix}Prüfung „{AutoTaskReviewCodes.ActionName(review.Action)}“ für {review.TaskId} nicht möglich (keine Orte der Aufgaben).");   // de: Protokoll
+                reply.Send(HostMessages.TaskReviewResult(review.TaskId, review.Action, AutoTaskReviewCodes.Failed));
+                RequestState();   // ohne Dienst wirkungslos; wie nach jeder Prüfung
+            }
+            return true;
+        }
         if (_context.Service is not { } service) return false;
         switch (message)
         {
@@ -395,19 +417,21 @@ internal sealed class TasksPageHost
         }
     }
 
-    /// <summary>„Erlauben und erneut starten“: Vorprüfung gegen die frisch gelesene Aufgabe, dann die Anfrage mit derselben <c>runId</c> (der Ausführer prüft erneut).</summary>
+    /// <summary>„Erlauben und erneut starten“: Vorprüfung gegen die frisch gelesene Aufgabe, dann die
+    /// Anfrage mit derselben <c>runId</c> (der Ausführer prüft erneut). Art der Anfrage aus <see cref="AutoTaskRequest.Allow"/>:
+    /// ohne Modus allow-and-run wie 1.4.0, mit „Automatisch“ allow-auto-and-run.</summary>
     private async Task AllowAsync(TasksWindowService service, TaskAllowMessage allow, IBridgeSink reply)
     {
         try
         {
-            if (await service.AllowCheckAsync(allow.TaskId, allow.Rules, allow.RunId) is { } problem)
+            if (await service.AllowCheckAsync(allow.TaskId, allow.Rules, allow.RunId, allow.Approval) is { } problem)
             {
                 Log.Info($"{Prefix}Regeln für {allow.TaskId} nicht übernommen (Vorprüfung).");   // nie die Regeln
                 Banner(reply, "warn", problem);
                 RequestState();   // bei „von Claude geändert“ zeigt die Seite gleich den neuen Auftrag
                 return;
             }
-            await RequestAsync(service, new AutoTaskRequest(AutoTaskRequest.AllowAndRun, allow.TaskId, allow.RunId, allow.Rules), reply);
+            await RequestAsync(service, AutoTaskRequest.Allow(allow.TaskId, allow.RunId, allow.Rules, allow.Approval), reply);
         }
         catch (Exception ex)
         {
@@ -460,6 +484,23 @@ internal sealed class TasksPageHost
             if (!Closed)
                 reply.Send(HostMessages.TaskSaveErrors(new Dictionary<string, string> { [AutoTaskEdits.NoField] = HostTexts.TasksChangeFailed }));
         }
+    }
+
+    /// <summary>Prüf-Aktion „Auftrag prüfen“: Ergebnis als Code an die fragende Seite (nicht
+    /// nach Stop), bei einer Ausnahme failed; danach immer Stand neu (wie task-set-active).</summary>
+    private async Task ReviewAsync(TasksWindowService service, TaskReviewMessage review, IBridgeSink reply)
+    {
+        try
+        {
+            var outcome = await service.ReviewAsync(review.TaskId, review.Action, review.ChangedAt);
+            if (!Closed) reply.Send(HostMessages.TaskReviewResult(review.TaskId, review.Action, outcome.Result, outcome.Fields));
+        }
+        catch (Exception ex)
+        {
+            _failure("Prüfung einer Aufgabe", ex);
+            if (!Closed) reply.Send(HostMessages.TaskReviewResult(review.TaskId, review.Action, AutoTaskReviewCodes.Failed));
+        }
+        RequestState();
     }
 
     /// <summary>Pausieren/Fortsetzen oder Löschen: Hinweis bei einem Problem, dann Stand neu.</summary>

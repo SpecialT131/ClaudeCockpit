@@ -1,12 +1,13 @@
 // AutoTaskRequest.cs – Wünsche an den Ausführer als Dateien requests\‹guid›.json: schreiben und abholen
-// Stand: 2026-11-17
+// Stand: 2026-12-13
 using System.Text.Json;
 using ClaudeCockpit.Core.Config;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
-/// <summary>Ein Wunsch an den Ausführer: Art (<see cref="RunNow"/>, <see cref="Stop"/>, <see cref="AllowAndRun"/>),
-/// Aufgabe, optional der Lauf, bei <see cref="AllowAndRun"/> die Regeln. Regeln im Kopf der Datei.</summary>
+/// <summary>Ein Wunsch an den Ausführer: Art (<see cref="RunNow"/>, <see cref="Stop"/>, <see cref="AllowAndRun"/>,
+/// <see cref="AllowAutoAndRun"/>), Aufgabe, optional der Lauf, bei den Arten des Erlaubens die Regeln. Regeln im Kopf der
+/// Datei.</summary>
 public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, IReadOnlyList<string>? Rules)
 {
     /// <summary>„Jetzt starten“.</summary>
@@ -18,13 +19,38 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
     /// <summary>„Erlauben und erneut starten“: Regeln zu den erlaubten Werkzeugen, dann wie <see cref="RunNow"/>.</summary>
     public const string AllowAndRun = "allow-and-run";
 
+    /// <summary>„Erlauben und erneut starten“ mit Freigabemodus „Automatisch“: wie <see cref="AllowAndRun"/>, dazu der Modus;
+    /// die Regeln dürfen leer sein. Eigene Art statt eines Felds.</summary>
+    public const string AllowAutoAndRun = "allow-auto-and-run";
+
     /// <summary>Größte Anfrage-Datei in Bytes (64 KiB).</summary>
     public const int MaxBytes = 64 * 1024;
 
-    /// <summary>Regeln (nur bei <see cref="AllowAndRun"/>). Gespeichert als <see cref="ValueList"/> (Vergleich nach Inhalt).</summary>
+    /// <summary>Regeln (nur bei <see cref="AllowAndRun"/> und <see cref="AllowAutoAndRun"/>). Gespeichert als
+    /// <see cref="ValueList"/> (Vergleich nach Inhalt).</summary>
     public IReadOnlyList<string>? Rules { get; init => field = Copy(value); } = Copy(Rules);
 
+    /// <summary>Gewünschter Freigabemodus, nur aus der Art: <see cref="ApprovalMode.Auto"/> bei <see cref="AllowAutoAndRun"/>,
+    /// sonst null (der Modus der Aufgabe bleibt). Berechnet, zählt nicht zur Gleichheit.</summary>
+    public ApprovalMode? Approval => Kind == AllowAutoAndRun ? ApprovalMode.Auto : null;
+
     private static ValueList? Copy(IReadOnlyList<string>? rules) => rules is null ? null : new ValueList(rules);
+
+    /// <summary>Anfrage „Erlauben und erneut starten“: <paramref name="approval"/> <see cref="ApprovalMode.Auto"/> →
+    /// <see cref="AllowAutoAndRun"/>, null → <see cref="AllowAndRun"/> (wie 1.4.0); jeder andere Modus →
+    /// <see cref="ArgumentOutOfRangeException"/>. Geprüft wird beim Schreiben (<see cref="Write"/>).</summary>
+    public static AutoTaskRequest Allow(string taskId, string? runId, IReadOnlyList<string> rules, ApprovalMode? approval)
+    {
+        ArgumentNullException.ThrowIfNull(taskId);
+        ArgumentNullException.ThrowIfNull(rules);
+        var kind = approval switch
+        {
+            null => AllowAndRun,
+            ApprovalMode.Auto => AllowAutoAndRun,
+            _ => throw new ArgumentOutOfRangeException(nameof(approval), approval, "Erlauben kennt nur „Automatisch“ oder keinen Modus."),
+        };
+        return new AutoTaskRequest(kind, taskId, runId, rules);
+    }
 
     /// <summary>Schreibt <paramref name="request"/> als neue Datei <c>‹guid›.json</c> in <paramref name="requestsFolder"/>
     /// und liefert ihren vollen Pfad. Ungültige Anfrage → <see cref="ArgumentException"/>; Datei-Fehler werfen.</summary>
@@ -189,15 +215,18 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
     /// <summary>Grund, warum die Anfrage ungültig ist, oder null.</summary>
     private static string? Check(AutoTaskRequest request)
     {
-        if (request.Kind is not (RunNow or Stop or AllowAndRun))
+        if (request.Kind is not (RunNow or Stop or AllowAndRun or AllowAutoAndRun))
             return "unbekannte Art";
         if (!AutoTask.IsValidId(request.TaskId))
             return "keine gültige Kennung der Aufgabe";
         if (request.RunId is not null && !AutoTaskRunFolders.IsRunId(request.RunId))
             return "keine gültige Kennung des Laufs";
-        if (request.Kind != AllowAndRun)
-            return request.Rules is null ? null : "Regeln gibt es nur bei „allow-and-run“";
-        if (request.Rules is not { Count: > 0 } rules)
+        if (request.Kind is not (AllowAndRun or AllowAutoAndRun))
+            return request.Rules is null ? null : "Regeln gibt es nur bei „allow-and-run“ und „allow-auto-and-run“";   // Protokoll
+        // allow-auto-and-run: die Liste muss stehen, darf aber leer sein (nur der Modus); allow-and-run wie 1.4.0.
+        if (request.Kind == AllowAutoAndRun && request.Rules is null)
+            return "„allow-auto-and-run“ ohne „rules“";
+        if (request.Rules is not { } rules || (request.Kind == AllowAndRun && rules.Count == 0))
             return "„allow-and-run“ ohne Regeln";
         if (rules.Any(string.IsNullOrWhiteSpace))
             return "eine Regel ist leer";

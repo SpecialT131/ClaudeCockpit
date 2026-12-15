@@ -19,8 +19,7 @@
 //        file-changes und show-in-main (Änderungen einer Sitzung, Sprung ins Hauptfenster), die Abdock-Nachrichten der
 //        Vorschau und frame-release, frame-request (Knöpfe der Hauptseite).
 //        central-tasks-open entfällt (die Zentrale öffnet kein Fenster „Aufgaben“ mehr); dazu
-//        central-task-continue und die Nachrichten des Bereichs „Aufgaben“ (task-run-now, task-stop, task-set-active, task-delete,
-//        task-save, task-preview, task-allow, task-seen, task-detail, task-open-folder); nicht tasks-ready (der Handschlag
+//        central-task-continue und die Nachrichten des Bereichs „Aufgaben“; nicht tasks-ready (der Handschlag
 //        central-ready bringt den Stand) und nicht task-continue.
 //        dazu central-side-with („Nebeneinander mit“ der Detailseite).
 //        dazu archive-search (Suche in Gesprächen) und artifact-open-browser („Im Browser
@@ -31,7 +30,7 @@
 //        dazu artifact-tab (Reiter der Anzeige; kein central-…, 26 bleiben).
 //        dazu central-stats-hint (126 Typen, 27 central-…).
 //        dazu guide-request, guide-seen, guide-reset und guide-enabled (kein central-…-Typ); nicht guide-offer (nur Hauptseite).
-// Stand: 2026-12-07
+// Stand: 2026-12-13
 namespace ClaudeCockpit.Core.Bridge;
 
 public static class CentralMessages
@@ -91,6 +90,8 @@ public static class CentralMessages
             case TaskSeenMessage:
             case TaskDetailRequest:
             case TaskOpenFolderMessage:
+            case TaskReviewMessage:
+            case TaskRuleCheckMessage:
             case ArchiveSearchRequest:
             case ArtifactOpenBrowserMessage:
             // Anzeige im Fenster der Zentrale und Sitzung des Archivs (keine neuen Typen).

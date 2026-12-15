@@ -1,10 +1,13 @@
 // AutoTaskRules.cs – Vorschlag von Regeln für --allowedTools aus einer Ablehnung („Werkzeug abgelehnt“)
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 namespace ClaudeCockpit.Core.AutoTasks;
 
 /// <summary>Regeln zu einer Ablehnung: <c>Rules</c> (auch leer), ob der Befehl irgendwo den Ordner wechselt und die Ziele
 /// dieser Wechsel (soweit erkennbar).</summary>
-public sealed record AutoTaskRuleAdvice(IReadOnlyList<string> Rules, bool FolderChange, IReadOnlyList<string> FolderTargets);
+public sealed record AutoTaskRuleAdvice(IReadOnlyList<string> Rules, bool FolderChange, IReadOnlyList<string> FolderTargets)
+{
+    public IReadOnlyList<string> Broad { get; init; } = [];
+}
 
 public static class AutoTaskRules
 {
@@ -13,6 +16,23 @@ public static class AutoTaskRules
 
     /// <summary>Regeln, die die Ablehnung <paramref name="denial"/> künftig erlauben (Regeln im Kopf der Datei).</summary>
     public static AutoTaskRuleAdvice For(AutoTaskDenial denial)
+    {
+        var advice = Narrow(denial);
+        var broad = BroadFor(denial);
+        return broad is null || advice.Rules.Contains(broad) ? advice : advice with { Broad = [broad] };
+    }
+
+    private static string? BroadFor(AutoTaskDenial denial)
+    {
+        var tool = denial.Tool;
+        if (tool is "Bash" or "PowerShell") return tool;
+        if (tool == "WebFetch") return AutoTaskOutputReader.FirstWord(denial.Detail) is null ? null : "WebFetch";
+        if (!tool.StartsWith("mcp__", StringComparison.Ordinal)) return null;
+        var last = tool.LastIndexOf("__", StringComparison.Ordinal);
+        return last > 5 ? tool[..last] + "__*" : null;
+    }
+
+    private static AutoTaskRuleAdvice Narrow(AutoTaskDenial denial)
     {
         ArgumentNullException.ThrowIfNull(denial);
         AutoTaskShell? shell = denial.Tool switch

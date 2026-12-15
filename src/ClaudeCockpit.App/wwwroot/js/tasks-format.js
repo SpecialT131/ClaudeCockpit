@@ -1,9 +1,10 @@
 // tasks-format.js – reine Regeln der Seite des Fensters „Aufgaben“
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 
 import { windowKeyAction } from './cockpit-keys.js';
 import { moveFocus } from './dom.js';
 import { formatDate, formatDayMonth, formatDecimal, formatInteger, formatTime, weekdayShort } from './format.js';
+import { taskReviewTexts } from './texts/task-review.js';
 
 const MAX_RAW = 40;
 
@@ -275,21 +276,45 @@ export const HINT_TEXTS = Object.freeze({
   one: 'Vorschlag: ',
   many: 'Vorschläge: ',
   rest: 'Vorschläge für die übrigen Teile: ',
-  folderNone: 'Kein Vorschlag: Der Befehl wechselt den Ordner – das erlaubt keine Regel.',
-  none: 'Kein Vorschlag: Für diesen Befehl passt keine Regel sicher – trag sie bei Bedarf selbst unter „Bearbeiten“ ein.',
   title: 'Auftrag anpassen statt erlauben',
-  body: 'Claude Code lässt Befehle, die mit cd den Ordner wechseln und danach weiterarbeiten, in Läufen nicht zu – auch nicht mit einer Regel. Gib diesen Hinweis der Sitzung, die die Aufgabe angelegt hat; sie passt den Auftrag an.',
   copy: 'Hinweis kopieren',
   copied: 'Kopiert',
   show: 'Hinweis ansehen',
 });
 
+const isNoteText = v => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * Zeilen unter einer Ablehnung. texts = taskRulesTexts.
+ * Folge: broader (nur mit broadRules ≥ 1; rules = die getrimmten Texte), covered (coveredBy ein Text; bei connector === true im selben
+ * Eintrag dahinter denial.coveredConnector), sonst connector (connector === true), reason (nicht leerer Text; text = die Begründung
+ * unverändert, reasonType wird nicht ausgewertet). Entschieden wird nur an Feldern und Codes, nie am Wortlaut; ohne die neuen Felder (ältere
+ * Läufe, 1.4.0) und bei Unsinn []. Die Begründung ist Daten von Claude Code: nie ausgewertet, nie übersetzt, nie ins Protokoll.
+ */
+export function denialNotes(denial, texts) {
+  const notes = [];
+  if (!denial || typeof denial !== 'object' || !texts || !texts.denial) return notes;
+  const D = texts.denial;
+  const broad = Array.isArray(denial.broadRules) ? denial.broadRules.filter(isNoteText).map(r => r.trim()) : [];
+  if (broad.length > 0) notes.push({ kind: 'broader', text: D.broader, rules: broad });
+  const connector = denial.connector === true;
+  if (isNoteText(denial.coveredBy)) {
+    const rule = denial.coveredBy.trim();
+    notes.push({ kind: 'covered', text: connector ? `${D.covered({ rule })} ${D.coveredConnector}` : D.covered({ rule }) });
+  } else if (connector) {
+    notes.push({ kind: 'connector', text: D.connector });
+  }
+  if (isNoteText(denial.reason)) notes.push({ kind: 'reason', text: denial.reason });
+  return notes;
+}
+
 /** Titel der Knöpfe „Jetzt starten“, „Bearbeiten“, „Pausieren“/„Aktivieren“, „Löschen …“, „Stoppen“ im Fenster (Gründe der Sperren). */
 export const TASK_ACTION_TEXTS = Object.freeze({
   noTask: 'Erst links eine Aufgabe wählen.',
   noForm: 'Das Formular für Aufgaben ist noch nicht da.',
-  reviewLock: 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.',
-  reviewResume: 'Claudes geänderter Auftrag gilt damit als geprüft; es zählt der nächste Termin',
+  // Sperrsatz und Titel des Einstiegs stehen im Textmodul des Prüf-Dialogs.
+  reviewLock: taskReviewTexts.entry.lock,
+  review: taskReviewTexts.entry.title,
   runNow: 'Einen Lauf jetzt einreihen (Strg+Enter)',
   edit: 'Aufgabe bearbeiten',
   pause: 'Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst',
@@ -299,8 +324,6 @@ export const TASK_ACTION_TEXTS = Object.freeze({
   notRunning: 'Kein Lauf dieser Aufgabe läuft.',
   allow: 'Vorgeschlagene Regeln prüfen, als erlaubte Werkzeuge übernehmen und einen Lauf einreihen',
   noDenials: 'Dieser Lauf hat keine abgelehnten Werkzeuge.',
-  noRules: 'Für diese Ablehnungen gibt es keine passende Regel.',
-  noRulesHint: 'Für diese Ablehnungen gibt es keine passende Regel – siehe den Hinweis zum Auftrag.',
   continue: 'Neues Cockpit im Ordner der Aufgabe, das dieses Gespräch fortsetzt',
   continueNoSession: 'Ohne Sitzungskennung (Lauf ohne Ergebnis) lässt sich der Lauf nicht fortsetzen.',
   continueRunning: 'Erst nach dem Ende des Laufs möglich.',
@@ -317,19 +340,22 @@ export function taskActions(task, { selectionKind = null, runner, hasForm = fals
   const runs = item && Array.isArray(item.runs) ? item.runs.filter(run => run && typeof run === 'object') : [];
   const running = runs.find(run => run.state === 'running' && typeof run.runId === 'string') ?? null;
   const resume = !!item && item.active === false;
-  const pause = entry(!!item, !item ? t.noTask : !resume ? t.pause : review ? t.reviewResume : t.resume);
+  const toReview = resume && review;
+  // Fortsetzen mit Vermerk öffnet den Dialog; ohne Formular gibt es ihn nicht (Grund wie bei „Bearbeiten“).
+  const pause = toReview && !form ? entry(false, t.noForm) : entry(!!item, !item ? t.noTask : !resume ? t.pause : review ? t.review : t.resume);
   pause.resume = resume;
-  pause.showTask = resume && review && (selectionKind === 'run' || selectionKind === 'waiting');
+  pause.toReview = toReview;
   pause.changedAt = selectionKind === 'task' && hasClaudeNote(item) ? item.claudeChangedAt : null;
+  // Einstieg „Auftrag prüfen …“: bei Vermerk (aktiv wie pausiert); ohne Vermerk gesperrt ohne Grund (kein Knopf zu zeichnen).
+  const reviewEntry = !review ? { enabled: false, reason: null, title: t.review, changedAt: null }
+    : { ...entry(form, form ? t.review : t.noForm), changedAt: hasClaudeNote(item) ? item.claudeChangedAt : null };
   const stop = entry(!!running, running ? note ?? t.stop : item ? t.notRunning : t.noTask);
   stop.runId = running ? running.runId : null;
   const d = detail && typeof detail === 'object' ? detail : null;
   const denials = d && Array.isArray(d.denials) ? d.denials.filter(x => x && typeof x === 'object') : [];
-  // cd-Hinweis: frei nur, wenn mindestens eine Ablehnung eine Regel hat – rules als Liste (nicht leer) oder, in der alten Form ohne Liste, wie bisher.
-  const anyRule = denials.some(x => (Array.isArray(x.rules) ? x.rules.length > 0 : true));
-  const hint = d && typeof d.folderHint === 'string' && d.folderHint !== '';
+  // frei bei Ablehnungen, auch ohne enge Regel – „Erlauben …“ bietet dann breitere Regeln an; gesperrt nur bei Vermerk und ohne Formular.
   const allow = denials.length === 0 ? entry(false, t.noDenials) : review ? entry(false, t.reviewLock) : !form ? entry(false, t.noForm)
-    : !anyRule ? entry(false, hint ? t.noRulesHint : t.noRules) : entry(true, t.allow);
+    : entry(true, t.allow);
   allow.review = review;
   const ended = !!d && typeof d.ended === 'string' && d.ended !== '';
   const goOn = !d ? entry(false, t.continueLoading) : d.canContinue === true ? entry(true, t.continue)
@@ -338,6 +364,7 @@ export function taskActions(task, { selectionKind = null, runner, hasForm = fals
     runNow: entry(!!item && !review, !item ? t.noTask : review ? t.reviewLock : note ?? t.runNow),
     edit: entry(!!item && form, !form ? t.noForm : item ? t.edit : t.noTask),
     pause,
+    review: reviewEntry,
     remove: entry(!!item, item ? t.remove : t.noTask),
     stop,
     allow,

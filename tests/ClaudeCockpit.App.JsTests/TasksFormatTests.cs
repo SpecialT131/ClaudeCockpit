@@ -9,7 +9,7 @@
 //        die Vermerke „von Claude · ‹Zeit›“ (claudeNote), „von Claude geändert – bitte prüfen“
 //        (reviewNote) und ihr Abzeichen in der Liste (taskFlag). formatWhen mit
 //        options.relative („gestern“, „morgen“) und taskActions.
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -17,7 +17,7 @@ namespace ClaudeCockpit.App.JsTests;
 public sealed class TasksFormatTests
 {
     private static JsModule Berlin() =>
-        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "tasks-format.js");
+        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "tasks-format.js", "texts/task-review.js", "texts/task-rules.js");
 
     private const string Now = "const now = Date.parse('2026-11-17T10:00:00+01:00');\n";
 
@@ -411,10 +411,11 @@ public sealed class TasksFormatTests
     [Fact]
     public void Knopfwoerter_wie_die_Zentrale() => Berlin().Check("""
         const T = TASK_ACTION_TEXTS;
+        // Task 11A: der Grund der Sperre verweist auf den Prüf-Dialog (Entwurf 5.4); reviewResume entfällt, review ist der Titel des Einstiegs.
         eq([T.edit, T.resume, T.reviewLock], ['Aufgabe bearbeiten', 'Aktivieren: es zählt der nächste Termin',
-          'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.'], 'Bearbeiten, Aktivieren');
-        eq([T.pause, T.reviewResume], ['Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst',
-          'Claudes geänderter Auftrag gilt damit als geprüft; es zählt der nächste Termin'], 'Pausieren');
+          'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.'], 'Bearbeiten, Aktivieren');
+        eq([T.pause, T.review, Object.hasOwn(T, 'reviewResume')], ['Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst',
+          'Claudes Änderung ansehen: aktivieren, zurücknehmen oder die Prüfung verwerfen', false], 'Pausieren');
         eq(Object.values(T).filter(v => plainWords(v) !== v), [], 'keine Zeichen');
         eq([T.runNow, T.continue, T.noDenials, T.noTask], ['Einen Lauf jetzt einreihen (Strg+Enter)',
           'Neues Cockpit im Ordner der Aufgabe, das dieses Gespräch fortsetzt', 'Dieser Lauf hat keine abgelehnten Werkzeuge.',
@@ -426,16 +427,14 @@ public sealed class TasksFormatTests
     public void taskActions_wie_der_Fuss_des_Fensters() => Berlin().Check("""
         const T = TASK_ACTION_TEXTS;
         eq(T, { noTask: 'Erst links eine Aufgabe wählen.', noForm: 'Das Formular für Aufgaben ist noch nicht da.',
-          reviewLock: 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.',
-          reviewResume: 'Claudes geänderter Auftrag gilt damit als geprüft; es zählt der nächste Termin',
+          reviewLock: 'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.',
+          review: 'Claudes Änderung ansehen: aktivieren, zurücknehmen oder die Prüfung verwerfen',
           runNow: 'Einen Lauf jetzt einreihen (Strg+Enter)', edit: 'Aufgabe bearbeiten',
           pause: 'Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst', resume: 'Aktivieren: es zählt der nächste Termin',
           remove: 'Aufgabe samt ihren Läufen löschen (Entf), mit Rückfrage', stop: 'Den laufenden Lauf dieser Aufgabe beenden',
           notRunning: 'Kein Lauf dieser Aufgabe läuft.',
           allow: 'Vorgeschlagene Regeln prüfen, als erlaubte Werkzeuge übernehmen und einen Lauf einreihen',
           noDenials: 'Dieser Lauf hat keine abgelehnten Werkzeuge.',
-          noRules: 'Für diese Ablehnungen gibt es keine passende Regel.',
-          noRulesHint: 'Für diese Ablehnungen gibt es keine passende Regel – siehe den Hinweis zum Auftrag.',
           continue: 'Neues Cockpit im Ordner der Aufgabe, das dieses Gespräch fortsetzt',
           continueNoSession: 'Ohne Sitzungskennung (Lauf ohne Ergebnis) lässt sich der Lauf nicht fortsetzen.',
           continueRunning: 'Erst nach dem Ende des Laufs möglich.', continueLoading: 'Der Lauf wird noch geladen.' }, 'Texte des Fensters');
@@ -444,14 +443,15 @@ public sealed class TasksFormatTests
         const base = { id: '0000000a', name: 'A', active: true, needsReview: false, claudeChangedAt: null, runs: [] };
         // Ohne Wahl
         eq(taskActions(null, { selectionKind: null, runner: 'self', hasForm: true }), {
-          runNow: off(T.noTask), edit: off(T.noTask), pause: { ...off(T.noTask), resume: false, showTask: false, changedAt: null },
+          runNow: off(T.noTask), edit: off(T.noTask), pause: { ...off(T.noTask), resume: false, toReview: false, changedAt: null },
+          review: { enabled: false, reason: null, title: T.review, changedAt: null },
           remove: off(T.noTask), stop: { ...off(T.noTask), runId: null }, allow: { ...off(T.noDenials), review: false },
           continue: off(T.continueLoading) }, 'ohne Wahl alles gesperrt');
         eq(taskActions(null, { hasForm: false }).edit, off(T.noForm), 'ohne Formular und ohne Wahl: zuerst das Formular');
         // Aufgabe gewählt, Ausführer da, Formular da
         const a = taskActions(base, { selectionKind: 'task', runner: 'self', hasForm: true });
         eq([a.runNow, a.edit, a.remove, a.stop], [on(T.runNow), on(T.edit), on(T.remove), { ...off(T.notRunning), runId: null }], 'ohne Lauf kein Stoppen');
-        eq(a.pause, { ...on(T.pause), resume: false, showTask: false, changedAt: null }, 'Pausieren');
+        eq(a.pause, { ...on(T.pause), resume: false, toReview: false, changedAt: null }, 'Pausieren');
         // Ohne Formular
         eq(taskActions(base, { selectionKind: 'task', runner: 'self', hasForm: false }).edit, off(T.noForm), 'ohne Formular kein Ändern');
         eq(taskActions(base).edit, off(T.noForm), 'ohne Angaben: kein Formular');
@@ -470,24 +470,64 @@ public sealed class TasksFormatTests
         // Pausiert
         const paused = { ...base, active: false };
         eq(taskActions(paused, { selectionKind: 'task', runner: 'self', hasForm: true }).pause,
-           { ...on(T.resume), resume: true, showTask: false, changedAt: null }, 'Fortsetzen');
-        // Bitte prüfen: Jetzt starten gesperrt (vor dem Satz ohne Ausführer), Fortsetzen erst mit gezeigtem Auftrag
+           { ...on(T.resume), resume: true, toReview: false, changedAt: null }, 'Fortsetzen');
+        // Bitte prüfen (Task 11A, D3 umgekehrt): Jetzt starten gesperrt (vor dem Satz ohne Ausführer); Fortsetzen einer pausierten
+        // Aufgabe öffnet den Prüf-Dialog (toReview), aus jeder Wahl, nie ein Stand außer aus der Aufgabe
         const at = '2026-11-17T09:05:12+01:00';
         const review = { ...base, active: false, needsReview: true, claudeChangedAt: at };
         const rt = taskActions(review, { selectionKind: 'task', runner: 'none', hasForm: true });
         eq([rt.runNow, rt.edit], [off(T.reviewLock), on(T.edit)], 'gesperrt mit Grund, Ändern frei');
-        eq(rt.pause, { ...on(T.reviewResume), resume: true, showTask: false, changedAt: at }, 'aus dem Detail der Aufgabe mit Stand');
+        eq(rt.pause, { ...on(T.review), resume: true, toReview: true, changedAt: at }, 'öffnet den Dialog, Titel des Einstiegs');
         eq(['run', 'waiting', 'more', null].map(selectionKind => {
           const p = taskActions(review, { selectionKind, runner: 'self', hasForm: true }).pause;
-          return [p.showTask, p.changedAt];
-        }), [[true, null], [true, null], [false, null], [false, null]], 'aus einem Lauf erst die Aufgabe zeigen; nie ein Stand außer aus der Aufgabe');
+          return [p.toReview, p.changedAt];
+        }), [[true, null], [true, null], [true, null], [true, null]], 'aus jeder Wahl der Dialog; nie ein Stand außer aus der Aufgabe');
         // Von Claude ohne „bitte prüfen“: Stand nur aus dem Detail der Aufgabe (R-F1, R-F10)
         const byClaude = { ...base, claudeChangedAt: at };
         eq([taskActions(byClaude, { selectionKind: 'task' }).pause.changedAt, taskActions(byClaude, { selectionKind: 'run' }).pause.changedAt,
             taskActions({ ...base, claudeChangedAt: '' }, { selectionKind: 'task' }).pause.changedAt], [at, null, null], 'changedAt');
         // Eigene Texte (Zentrale) ersetzen nur die genannten
         const own = taskActions(review, { selectionKind: 'task', runner: 'self', hasForm: true, texts: { reviewLock: 'Erst prüfen und aktivieren.' } });
-        eq([own.runNow.reason, own.pause.title], ['Erst prüfen und aktivieren.', T.reviewResume], 'Texte von außen');
+        eq([own.runNow.reason, own.pause.title], ['Erst prüfen und aktivieren.', T.review], 'Texte von außen');
+        """);
+
+    [Fact]
+    public void taskActions_Pruefen_bei_Vermerk() => Berlin().Check("""
+        const T = TASK_ACTION_TEXTS;
+        const E = taskReviewTexts.entry;
+        const off = text => ({ enabled: false, reason: text, title: text });
+        const on = text => ({ enabled: true, reason: null, title: text });
+        const at = '2026-11-17T09:05:12+01:00';
+        const base = { id: '0000000a', name: 'A', active: true, needsReview: false, claudeChangedAt: null, runs: [] };
+        const pausedR = { ...base, active: false, needsReview: true, claudeChangedAt: at };
+        const activeR = { ...pausedR, active: true };
+        const of = (task, more = {}) => taskActions(task, { selectionKind: 'task', runner: 'self', hasForm: true, ...more });
+        // pausiert + Vermerk: Einstieg frei, Fortsetzen öffnet den Dialog
+        const p = of(pausedR);
+        eq(p.review, { enabled: true, reason: null, title: E.title, changedAt: at }, 'review frei, Titel und Stand der Aufgabe');
+        eq([p.pause.toReview, p.pause.resume, p.pause.title], [true, true, E.title], 'Fortsetzen öffnet den Dialog');
+        // aktiv + Vermerk: review frei, aber Pausieren hält sofort an wie in 1.4.0
+        const a = of(activeR);
+        eq(a.review, { enabled: true, reason: null, title: E.title, changedAt: at }, 'aktiv: review frei');
+        eq(a.pause, { ...on(T.pause), resume: false, toReview: false, changedAt: at }, 'aktiv: Pausieren wie 1.4.0 (D3 umgekehrt)');
+        // ohne Formular: gesperrt mit dem Grund; Fortsetzen ebenso (kein Dialog möglich)
+        const nf = of(pausedR, { hasForm: false });
+        eq(nf.review, { enabled: false, reason: T.noForm, title: T.noForm, changedAt: at }, 'ohne Formular gesperrt');
+        eq([nf.pause.enabled, nf.pause.title, nf.pause.toReview], [false, T.noForm, true], 'Fortsetzen ohne Formular gesperrt');
+        eq(of(activeR, { hasForm: false }).pause, { ...on(T.pause), resume: false, toReview: false, changedAt: at }, 'Pausieren braucht kein Formular');
+        // ohne Vermerk
+        const n = of(base);
+        eq(n.review, { enabled: false, reason: null, title: E.title, changedAt: null }, 'ohne Vermerk kein Einstieg');
+        eq(of({ ...base, active: false }).pause.toReview, false, 'pausiert ohne Vermerk: kein Dialog');
+        // alte Form: ohne die Schlüssel needsReview und claudeChangedAt wie 1.4.0
+        const old = { id: '0000000a', name: 'A', active: false, runs: [] };
+        const o = of(old);
+        eq([o.review.enabled, o.pause.toReview, o.pause.title, o.runNow.enabled], [false, false, T.resume, true], 'alte Form');
+        // Sperrsatz: Jetzt starten und Erlauben sagen, wohin es geht
+        eq(a.runNow, off(E.lock), 'runNow gesperrt mit entry.lock');
+        const denied = { taskId: '0000000a', runId: 'r', state: 'toolDenied', denials: [{ tool: 'WebFetch', suggestion: 'WebFetch' }] };
+        eq(of(activeR, { selectionKind: 'run', detail: denied }).allow, { ...off(E.lock), review: true }, 'allow gesperrt mit entry.lock');
+        eq(E.lock.includes('Auftrag prüfen'), true, 'der Grund nennt den Einstieg');
         """);
 
     // „Erlauben …“, „Im Gespräch fortsetzen“ und der laufende Lauf stehen nur hier.
@@ -506,6 +546,7 @@ public sealed class TasksFormatTests
         eq(of(base, { ...denied, denials: [null] }).allow, { ...off(T.noDenials), review: false }, 'ohne Ablehnungen');
         eq(of(base, null).allow, { ...off(T.noDenials), review: false }, 'ohne Detail');
         eq(of(review, denied, { hasForm: false }).allow, { ...off(T.reviewLock), review: true }, 'bitte prüfen vor dem Formular');
+        eq(T.reviewLock, taskReviewTexts.entry.lock, 'Grund = entry.lock');
         eq(of(base, denied, { hasForm: false }).allow, { ...off(T.noForm), review: false }, 'ohne Formular');
         // Im Gespräch fortsetzen: nur mit Detail und canContinue; Gründe wie der Knopf des Fensters
         eq(of(base, denied).continue, on(T.continue), 'frei');
@@ -541,17 +582,21 @@ public sealed class TasksFormatTests
         const of = d => taskActions(base, { selectionKind: 'run', runner: 'self', hasForm: true, detail: d }).allow;
         """;
 
+    // bewusst ersetzt – vorher Allow_gesperrt_ohne_Regeln_mit_Hinweis und
+    // Allow_gesperrt_ohne_Regeln (Sperre mit noRulesHint bzw. noRules). Ohne enge Regel bietet der Dialog breitere an.
     [Fact]
-    public void Allow_gesperrt_ohne_Regeln_mit_Hinweis() => Berlin().Check(AllowSetup + """
-        eq(T.noRulesHint, 'Für diese Ablehnungen gibt es keine passende Regel – siehe den Hinweis zum Auftrag.', 'Text');
-        eq(of(mk([{ tool: 'Bash', rules: [], folderChange: true }], { folderHint: 'Hinweis' })), { ...off(T.noRulesHint), review: false }, 'gesperrt mit Hinweis');
-        """);
-
-    [Fact]
-    public void Allow_gesperrt_ohne_Regeln() => Berlin().Check(AllowSetup + """
-        eq(T.noRules, 'Für diese Ablehnungen gibt es keine passende Regel.', 'Text');
-        eq(of(mk([{ tool: 'Bash', rules: [] }, { tool: 'Bash', rules: [] }])), { ...off(T.noRules), review: false }, 'gesperrt');
-        eq(of(mk([{ tool: 'Bash', rules: [] }], { folderHint: '' })).reason, T.noRules, 'leerer Hinweis zählt nicht');
+    public void Allow_frei_auch_ohne_enge_Regel() => Berlin().Check(AllowSetup + """
+        const on = text => ({ enabled: true, reason: null, title: text });
+        eq(of(mk([{ tool: 'Bash', rules: [], broadRules: ['Bash'], folderChange: true }], { folderHint: 'Hinweis' })), { ...on(T.allow), review: false },
+          'Ordnerwechsel mit Hinweis: frei');
+        eq(of(mk([{ tool: 'Bash', rules: [] }, { tool: 'Bash', rules: [] }])), { ...on(T.allow), review: false }, 'ohne enge Regel und ohne breite: frei');
+        eq(of(mk([{ tool: 'Bash', rules: [] }], { folderHint: '' })).enabled, true, 'leerer Hinweis: frei');
+        eq([Object.hasOwn(T, 'noRules'), Object.hasOwn(T, 'noRulesHint')], [false, false], 'die Sätze der Sperre entfallen');
+        const review = { ...base, active: false, needsReview: true, claudeChangedAt: '2026-11-17T09:05:12+01:00' };
+        eq(taskActions(review, { selectionKind: 'run', runner: 'self', hasForm: true, detail: mk([{ tool: 'Bash', rules: [] }]) }).allow,
+          { ...off(T.reviewLock), review: true }, 'gesperrt bleibt es bei „bitte prüfen“');
+        eq(taskActions(base, { selectionKind: 'run', runner: 'self', hasForm: false, detail: mk([{ tool: 'Bash', rules: [] }]) }).allow,
+          { ...off(T.noForm), review: false }, 'und ohne Formular');
         """);
 
     [Fact]
@@ -565,5 +610,27 @@ public sealed class TasksFormatTests
         const a = of(mk([{ tool: 'WebSearch', detail: null, suggestion: 'WebSearch' }]));
         eq([a.enabled, a.title], [true, T.allow], 'ohne rules wie heute frei');
         eq(of(mk([{ tool: 'WebSearch', suggestion: null }])).enabled, true, 'auch ohne Vorschlag frei (Werkzeugname)');
+        """);
+
+    // Zeilen unter einer Ablehnung (nur an Codes und Feldern, nie am Wortlaut)
+    [Fact]
+    public void Hinweise_einer_Ablehnung() => Berlin().Check("""
+        const R = taskRulesTexts, D = R.denial;
+        eq(denialNotes({ coveredBy: 'mcp__claude_ai_X__*', connector: true }, R),
+          [{ kind: 'covered', text: D.covered({ rule: 'mcp__claude_ai_X__*' }) + ' ' + D.coveredConnector }], 'trotz Regel und Konnektor: ein Eintrag');
+        eq(denialNotes({ coveredBy: 'Bash(*)' }, R), [{ kind: 'covered', text: D.covered({ rule: 'Bash(*)' }) }], 'trotz Regel ohne Konnektor');
+        eq(denialNotes({ connector: true }, R), [{ kind: 'connector', text: D.connector }], 'nur Konnektor');
+        eq(denialNotes({ connector: 'ja', coveredBy: 7 }, R), [], 'nur true und nur Text zählen');
+        eq(denialNotes({ reason: 'Organization policy requires approval', reasonType: 'rule' }, R),
+          [{ kind: 'reason', text: 'Organization policy requires approval' }], 'Begründung genau als Text');
+        eq([5, '', '   ', null, {}].map(reason => denialNotes({ reason }, R)), [[], [], [], [], []], 'Begründung nur als nicht leerer Text');
+        eq(denialNotes({ broadRules: ['Bash'] }, R), [{ kind: 'broader', text: D.broader, rules: ['Bash'] }], 'breiter');
+        eq(denialNotes({ broadRules: ['', 7, ' Bash '] }, R), [{ kind: 'broader', text: D.broader, rules: ['Bash'] }], 'nur Texte, getrimmt');
+        eq(denialNotes({ broadRules: [] }, R), [], 'ohne Regel kein Eintrag');
+        eq(denialNotes({ reason: 'r', connector: true, coveredBy: 'Bash(*)', broadRules: ['Bash'] }, R).map(n => n.kind),
+          ['broader', 'covered', 'reason'], 'Folge: breiter, trotz Regel (mit Konnektor im selben Eintrag), Begründung');
+        eq(denialNotes({ reason: 'r', connector: true, broadRules: ['WebFetch'] }, R).map(n => n.kind), ['broader', 'connector', 'reason'], 'Folge mit Konnektor allein');
+        eq([{ tool: 'Bash', rules: ['Bash(npm *)'], suggestion: 'Bash(npm *)' }, { tool: 'WebFetch' }, null, 'x', 4, undefined].map(d => denialNotes(d, R)),
+          [[], [], [], [], [], []], 'alte Form und Unsinn: keine Einträge');
         """);
 }

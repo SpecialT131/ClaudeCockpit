@@ -7,7 +7,10 @@
 //        Ablehnungen, Vorschläge aus den anderen Aufgaben, der geerbte Freigabemodus je Ordner und
 //        die Vorschau in Worten. Zeitzone der Engine Europe/Berlin, „jetzt“ ist Di 2026-11-17 10:00 (Ortszeit).
 //        Steuerzeichen der Schreibrichtung in Name und Auftrag bleiben im Formular gültig.
-// Stand: 2026-12-02
+//        breite Vorschläge aus Ablehnungen (broadFromDenials, nie vorgewählt, ohne die engen),
+//        Regelhinweise je Regeltext (hintsFromDenials) und ihre Texte in der Folge der Codes (hintTexts, Unbekanntes übergangen).
+//        needsConfirm (breit oder Auto → true, fehlender Eintrag → null, sonst false).
+// Stand: 2026-12-13
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class TaskFormModelTests
@@ -277,5 +280,112 @@ public sealed class TaskFormModelTests
     public void RulesFromDenials_alte_Form() => Berlin().Check("""
         eq(rulesFromDenials([{ tool: 'WebSearch', detail: null, suggestion: null }]).map(x => x.rule), ['WebSearch'], 'Werkzeugname');
         eq(rulesFromDenials([{ tool: 'Bash', detail: 'git log', suggestion: 'Bash(git *)', rules: null }]).map(x => x.rule), ['Bash(git *)'], 'rules keine Liste');
+        """);
+
+    // ---------- breite Vorschläge und Regelhinweise ----------
+
+    private static JsModule WithRuleTexts(string query = "") =>
+        JsModule.LoadWithQuery(query, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "task-form-model.js", "texts/task-rules.js");
+
+    [Fact]
+    public void Breite_Vorschlaege_aus_Ablehnungen() => Berlin().Check("""
+        const npm = { tool: 'Bash', detail: 'npm run build', rules: ['Bash(npm *)'], broadRules: ['Bash'] };
+        const cd = { tool: 'Bash', detail: 'cd x && pwd', rules: [], broadRules: ['Bash'], folderChange: true };
+        eq(broadFromDenials([npm, cd], [], []), [{ rule: 'Bash', from: ['Bash · npm run build', 'Bash · cd x && pwd'], known: false, take: false }],
+          'zwei Ablehnungen, eine Zeile mit beiden Herkünften, nie vorgewählt');
+        eq(broadFromDenials([npm], ['Bash'], []), [{ rule: 'Bash', from: ['Bash · npm run build'], known: true, take: false }], 'schon erlaubt: known');
+        eq(broadFromDenials([npm, { tool: 'Bash', detail: 'ls', rules: ['Bash'], broadRules: [] }], [], ['Bash(npm *)', 'Bash']), [],
+          'schon unter den engen (einer anderen Ablehnung): keine Zeile');
+        const narrow = rulesFromDenials([npm, cd], []);
+        eq(broadFromDenials([npm, cd], [], narrow).map(x => x.rule), ['Bash'], 'narrow auch als Zeilen aus rulesFromDenials');
+        eq(broadFromDenials([{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }], [], []), [],
+          'alte Form ohne broadRules: keine Zeile');
+        eq(broadFromDenials([{ tool: 'mcp__s__t', broadRules: [' mcp__s__* ', '', '  ', 7, null] }, null, 'x', { tool: 'B', broadRules: 'Bash' }], null, null),
+          [{ rule: 'mcp__s__*', from: ['mcp__s__t'], known: false, take: false }], 'getrimmt, nur Texte; kaputte Einträge übergangen');
+        eq(broadFromDenials(null), [], 'ohne Liste');
+        eq(broadFromDenials([{ tool: '', detail: null, broadRules: ['WebFetch'] }]), [{ rule: 'WebFetch', from: [], known: false, take: false }], 'ohne Herkunft');
+        """);
+
+    [Fact]
+    public void Hinweise_aus_Ablehnungen() => Berlin().Check("""
+        const m = hintsFromDenials([
+          { tool: 'Bash', hints: [{ rule: 'Bash(npm *)', codes: [], broad: false }, { rule: 'Bash', codes: ['broadShell'], broad: true }] },
+          { tool: 'mcp__claude_ai_Gmail__search', hints: [{ rule: 'mcp__claude_ai_Gmail__search', codes: ['connector'], broad: false },
+            { rule: 'mcp__claude_ai_Gmail__*', codes: ['broadMcp', 'connector'], broad: true }] },
+          { tool: 'Bash', hints: [{ rule: 'Bash', codes: ['broadShell'], broad: true }] },
+          { tool: 'X', hints: [{ rule: 7, codes: ['broadShell'], broad: true }, { rule: 'Y', codes: 'broadShell', broad: true }, null, 'z',
+            { rule: '  ', codes: [], broad: false }, { rule: ' Z ', codes: ['neu', 7, null], broad: 'ja' }] },
+          { tool: 'alt', suggestion: 'alt' }, { tool: 'kaputt', hints: 'Bash' }, null,
+        ]);
+        eq(m instanceof Map, true, 'Map je Regeltext');
+        eq([...m.entries()], [
+          ['Bash(npm *)', { codes: [], broad: false }],
+          ['Bash', { codes: ['broadShell'], broad: true }],
+          ['mcp__claude_ai_Gmail__search', { codes: ['connector'], broad: false }],
+          ['mcp__claude_ai_Gmail__*', { codes: ['broadMcp', 'connector'], broad: true }],
+          ['Z', { codes: ['neu'], broad: false }],
+        ], 'je Regel einmal; codes keine Liste oder rule kein Text übergangen; nur Texte als Codes; broad nur bei true');
+        eq(hintsFromDenials(null).size, 0, 'ohne Liste');
+        eq(hintsFromDenials([{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }]).size, 0, 'alte Form ohne hints');
+        """);
+
+    [Fact]
+    public void hintTexts_folgen_den_Codes() => WithRuleTexts().Check("""
+        const T = taskRulesTexts;
+        eq(hintTexts(['broadMcp', 'connector'], T), [T.hints.broadMcp, T.hints.connector], 'zwei Texte in der Folge der Codes');
+        eq(hintTexts(['connector', 'broadMcp'], T), [T.hints.connector, T.hints.broadMcp], 'andere Folge');
+        eq(hintTexts(['neu'], T), [], 'unbekannter Code: nichts (nie geraten)');
+        eq(hintTexts(['neu', 'connector', 'connector', 7, null, 'toString', '__proto__', 'constructor'], T), [T.hints.connector],
+          'nur eigene Texte, je Code einmal');
+        eq([hintTexts(null, T), hintTexts('broadShell', T), hintTexts(['broadShell'], null), hintTexts(['broadShell'], {})], [[], [], [], []],
+          'ohne Liste oder ohne Texte nichts');
+        eq(hintTexts(['broadShell'], T)[0].startsWith('Breit: '), true, 'Deutsch');
+        """);
+
+    [Fact]
+    public void hintTexts_auf_Englisch() => WithRuleTexts("?lang=en").Check("""
+        eq(hintTexts(['broadShell', 'connector'], taskRulesTexts), [taskRulesTexts.hints.broadShell, taskRulesTexts.hints.connector], 'Folge');
+        eq(hintTexts(['broadShell'], taskRulesTexts)[0].startsWith('Broad: '), true, 'Englisch aus dem Textmodul');
+        """);
+
+    // ---------- Bestätigung nötig? ----------
+
+    [Fact]
+    public void Bestaetigung_noetig() => Berlin().Check("""
+        const H = new Map([
+          ['Bash(npm *)', { codes: [], broad: false }],
+          ['mcp__claude_ai_Gmail__search', { codes: ['connector'], broad: false }],
+          ['Bash', { codes: ['broadShell'], broad: true }],
+          ['WebFetch', { codes: ['broadWeb'], broad: true }],
+          ['Kaputt', { codes: [], broad: 'ja' }],
+        ]);
+        eq(needsConfirm(['Bash(npm *)', 'mcp__claude_ai_Gmail__search'], H, false), false, 'nur nicht breite Regeln');
+        eq(needsConfirm(['Bash(npm *)', 'Bash'], H, false), true, 'eine breite');
+        eq(needsConfirm(['WebFetch'], H, false), true, 'enger Vorschlag mit Breit-Code (F2) zählt wie breit');
+        eq(needsConfirm(['Bash(npm *)'], H, true), true, 'Auto');
+        eq(needsConfirm([], H, true), true, 'Auto ohne Regel');
+        eq(needsConfirm(['Edit'], H, false), null, 'Regel ohne Eintrag: null (P3)');
+        eq(needsConfirm(['Bash', 'Edit'], H, true), null, 'ein fehlender Eintrag geht vor – erst alle Hinweise, dann entscheiden');
+        eq(needsConfirm(['Kaputt'], H, false), null, 'Eintrag ohne broad als Wahrheitswert gilt als fehlend (nie „frei“)');
+        eq(needsConfirm([], H, false), false, 'leere Wahl ohne Auto');
+        eq(needsConfirm([' Bash ', ' Bash(npm *)'], H, false), true, 'Regeln getrimmt');
+        eq(needsConfirm(['', '   ', 7, null], H, false), false, 'leere und Nicht-Texte zählen nicht');
+        eq(needsConfirm(['Bash(npm *)'], H, 'ja'), false, 'Auto nur bei true');
+        eq([needsConfirm(['Bash(npm *)'], new Map(), false), needsConfirm(['Bash(npm *)'], null, false), needsConfirm(['Bash(npm *)'], undefined, true)],
+          [null, null, null], 'alte Form oder ohne Map: nichts bekannt');
+        eq([needsConfirm(null, H, false), needsConfirm('Bash', H, false), needsConfirm(null, null, true)], [false, false, true], 'ohne Liste: wie leer');
+        """);
+
+    [Fact]
+    public void ruleCheckList_nur_gueltige_Zeilen() => Berlin().Check("""
+        eq(ruleCheckList('Read(*)\n\nBash\n-x\na,b\nBash'), ['Read(*)', 'Bash'], 'leer, ungültig und doppelt übergangen');
+        eq(ruleCheckList('  Read(*)  \r\n Edit '), ['Read(*)', 'Edit'], 'getrimmt, auch mit CRLF');
+        eq(ruleCheckList('Read Bash\nWebFetch(domain:example.com)'), ['WebFetch(domain:example.com)'], 'Leerraum außerhalb von Klammern ungültig');
+        const many = Array.from({ length: 101 }, (_, i) => `Tool${i}`).join('\n');
+        eq(ruleCheckList(many).length, 100, 'höchstens 100 (Grenze des Hosts)');
+        eq(ruleCheckList(many)[99], 'Tool99', 'die ersten 100');
+        eq(ruleCheckList(`${'x'.repeat(501)}\nRead`), ['Read'], 'Zeile mit 501 Zeichen übergangen');
+        eq(ruleCheckList(`${'x'.repeat(500)}\nRead`).length, 2, '500 Zeichen sind erlaubt');
+        eq([ruleCheckList(''), ruleCheckList(null), ruleCheckList(undefined), ruleCheckList(7)], [[], [], [], []], 'kein Text: leer');
         """);
 }

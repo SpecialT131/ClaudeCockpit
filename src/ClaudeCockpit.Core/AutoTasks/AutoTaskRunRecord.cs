@@ -1,7 +1,8 @@
 // AutoTaskRunRecord.cs – Datensatz eines Laufs (run.json im Laufordner): Termin, Start, Ende, Zustand, Prozess
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 using System.Buffers;
 using System.Text.Json;
+using ClaudeCockpit.Core.Config;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -22,8 +23,13 @@ public sealed record AutoTaskRunRecord(
     int? Pid,
     long? ProcessCreatedUtcTicks,
     string? Detail,
-    IReadOnlyList<AutoTaskRunNote>? Notes = null)
+    IReadOnlyList<AutoTaskRunNote>? Notes = null,
+    IReadOnlyList<string>? AllowedTools = null)
 {
+    /// <summary>Die Regeln (<c>--allowedTools</c>), mit denen der Lauf gestartet wurde; null = keine oder unbekannt (ältere Läufe).
+    /// Gespeichert als <see cref="ValueList"/> (Gleichheit nach Inhalt, wie <c>AutoTask.AllowedTools</c>); eine leere Liste gilt als null.</summary>
+    public IReadOnlyList<string>? AllowedTools { get; init => field = value is { Count: > 0 } ? new ValueList(value) : null; } = AllowedTools is { Count: > 0 } ? new ValueList(AllowedTools) : null;
+
     private static readonly (AutoTaskRunState State, string Name)[] StateNames =
     [
         (AutoTaskRunState.Waiting, "waiting"), (AutoTaskRunState.Running, "running"), (AutoTaskRunState.Done, "done"),
@@ -63,7 +69,7 @@ public sealed record AutoTaskRunRecord(
             return new AutoTaskRunRecord(
                 taskId, runId, Time(root, "scheduled"), Bool(root, "catchUp"), Bool(root, "manual"),
                 Time(root, "started"), Time(root, "ended"), entry.State, Int(root, "exitCode"), Int(root, "pid"),
-                Long(root, "processCreatedUtcTicks"), Text(root, "detail"), AutoTaskRunNotes.ReadFrom(root));
+                Long(root, "processCreatedUtcTicks"), Text(root, "detail"), AutoTaskRunNotes.ReadFrom(root), ReadAllowedTools(root));
         }
         catch (Exception e) when (e is FormatException or InvalidOperationException)
         {
@@ -93,9 +99,33 @@ public sealed record AutoTaskRunRecord(
             else writer.WriteNull("processCreatedUtcTicks");
             writer.WriteString("detail", Detail);
             AutoTaskRunNotes.WriteTo(writer, Notes);
+            if (AllowedTools is { Count: > 0 } allowed)
+            {
+                writer.WriteStartArray("allowedTools");
+                foreach (var rule in allowed) writer.WriteStringValue(rule);
+                writer.WriteEndArray();
+            }
             writer.WriteEndObject();
         }
         AutoTaskStore.WriteAtomic(Path.Combine(runFolder, AutoTaskRunFolders.RunFile), buffer.WrittenSpan);
+    }
+
+    /// <summary>Liest <c>allowedTools</c> nachsichtig: fehlt, null, leer oder kaputt (keine
+    /// Liste, ein Eintrag kein Text, mehr als <see cref="AutoTask.MaxRules"/> Einträge, Text mit einzelnem Ersatzzeichen) → null; der Lauf bleibt gültig.</summary>
+    private static List<string>? ReadAllowedTools(JsonElement root)
+    {
+        try
+        {
+            if (!root.TryGetProperty("allowedTools", out var array) || array.ValueKind != JsonValueKind.Array) return null;
+            var list = new List<string>();
+            foreach (var item in array.EnumerateArray())
+            {
+                if (list.Count >= AutoTask.MaxRules || item.ValueKind != JsonValueKind.String || item.GetString() is not { } rule) return null;
+                list.Add(rule);
+            }
+            return list.Count == 0 ? null : list;
+        }
+        catch (InvalidOperationException) { return null; }   // Text mit einzelnem Ersatzzeichen (\ud800)
     }
 
     private static void WriteTime(Utf8JsonWriter writer, string key, DateTimeOffset? time)

@@ -9,7 +9,7 @@
 //        dieselbe Liste. Pausieren und Fortsetzen entfernen „von Claude“ nur
 //        mit dem gezeigten Stand; aus einem veralteten Fenster bleibt der Vermerk, und „Erlauben“ am früheren Lauf bleibt
 //        gesperrt.
-// Stand: 2026-11-18
+// Stand: 2026-12-12
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 
@@ -315,5 +315,88 @@ public sealed class AutoTaskEditsTests
         Assert.True(found);
         Assert.True(stale);
         Assert.Same(before, list);
+    }
+
+    // der Vorstand geht mit den Vermerken.
+    private static readonly AutoTask ToReviewWithBefore = ToReview with { BeforeClaude = AutoTaskBeforeClaude.Of(A) };
+
+    [Fact]
+    public void Fortsetzen_mit_Stand_entfernt_den_Vorstand()
+    {
+        var list = AutoTaskEdits.SetActive([ToReviewWithBefore], A.Id, true, Now, At(9, 5), out _, out var stale);
+        Assert.False(stale);
+        Assert.Null(list[0].BeforeClaude);
+        Assert.False(list[0].NeedsReview);
+        Assert.Null(list[0].ClaudeChangedAt);
+    }
+
+    [Fact]
+    public void Pausieren_bei_bitte_pruefen_behaelt_den_Vorstand()
+    {
+        var list = AutoTaskEdits.SetActive([ToReviewWithBefore with { Active = true }], A.Id, false, Now, At(9, 5), out _, out _);
+        Assert.False(list[0].Active);
+        Assert.True(list[0].NeedsReview);
+        Assert.Equal(ToReviewWithBefore.BeforeClaude, list[0].BeforeClaude);
+    }
+
+    [Fact]
+    public void Veraltetes_Fortsetzen_laesst_den_Vorstand()
+    {
+        var before = new[] { ToReviewWithBefore };
+        var list = AutoTaskEdits.SetActive(before, A.Id, true, Now, At(9), out _, out var stale);
+        Assert.True(stale);
+        Assert.Same(before, list);
+        Assert.NotNull(list[0].BeforeClaude);
+    }
+
+    [Fact]
+    public void Speichern_im_Formular_entfernt_den_Vorstand()
+    {
+        var list = AutoTaskEdits.Save([ToReviewWithBefore], A.Id, Draft(A.Id, A.Name), Now, out var saved, out var errors);
+        Assert.Empty(errors);
+        Assert.Null(saved!.BeforeClaude);
+        Assert.Null(list[0].BeforeClaude);
+    }
+
+    [Fact]
+    public void Jede_Rueckgabe_haelt_beide_Invarianten()
+    {
+        var starts = new List<AutoTask>();
+        foreach (var active in new[] { true, false })
+        {
+            var task = A with { Active = active };
+            starts.Add(task);
+            starts.Add(task with { ClaudeChangedAt = At(9, 5) });
+            starts.Add(task with { ClaudeChangedAt = At(9, 5), NeedsReview = true });
+            starts.Add(task with { ClaudeChangedAt = At(9, 5), NeedsReview = true, BeforeClaude = AutoTaskBeforeClaude.Of(task with { Name = "Alt" }) });
+        }
+
+        var lists = 0;
+        void Check(IReadOnlyList<AutoTask> list)
+        {
+            lists++;
+            foreach (var task in list)
+            {
+                Assert.True(!task.NeedsReview || task.ClaudeChangedAt is not null, task.ToString());
+                Assert.True(task.BeforeClaude is null || task.NeedsReview, task.ToString());
+            }
+        }
+
+        foreach (var start in starts)
+        {
+            AutoTask[] tasks = [start, B];
+            foreach (var shown in new DateTimeOffset?[] { null, At(9, 5), At(9, 6) })
+            {
+                foreach (var active in new[] { true, false })
+                    Check(AutoTaskEdits.SetActive(tasks, A.Id, active, Now, shown, out _, out _));
+                foreach (var action in Enum.GetValues<AutoTaskReviewAction>())
+                    Check(AutoTaskEdits.Review(tasks, A.Id, action, shown, Now, out _, out _));
+            }
+            Check(AutoTaskEdits.Save(tasks, A.Id, Draft(A.Id, "Umbenannt"), Now, out _, out _));
+            Check(AutoTaskEdits.Save(tasks, null, Draft(name: "Neu"), Now, out _, out _));
+            Check(AutoTaskEdits.Save(tasks, A.Id, Draft(A.Id, B.Name), Now, out _, out var errors));   // Name vergeben: dieselbe Liste
+            Assert.NotEmpty(errors);
+        }
+        Assert.Equal(starts.Count * (3 * (2 + 3) + 3), lists);
     }
 }

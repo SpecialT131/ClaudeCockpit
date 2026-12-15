@@ -10,7 +10,7 @@
 //        Host nur mit http oder https.
 //        task-set-active mit wahlweisem changedAt (sonst verworfen),
 //        Durchlauf Datei mit Bruchteilen → tasks-state → task-set-active → SetActive (nicht veraltet), task-allow mit runId.
-// Stand: 2026-12-10
+// Stand: 2026-12-14
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClaudeCockpit.Core.AutoTasks;
@@ -32,7 +32,7 @@ public sealed class TasksWindowMessagesTests
     private static readonly string[] Accepted =
     [
         "tasks-ready", "task-run-now", "task-stop", "task-set-active", "task-delete", "task-save", "task-preview", "task-allow",
-        "task-seen", "task-detail", "task-continue", "task-open-folder", "open-link", "log", "clipboard-write",
+        "task-seen", "task-detail", "task-continue", "task-open-folder", "task-review", "task-rule-check", "open-link", "log", "clipboard-write",
     ];
 
     private const string Id = "0000000a";
@@ -65,7 +65,7 @@ public sealed class TasksWindowMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(135, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(137, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
     }
 
     [Fact]
@@ -353,6 +353,107 @@ public sealed class TasksWindowMessagesTests
                      "[\"\\ud800\"]", "[\"" + new string('a', 501) + "\"]", "[" + string.Join(",", Enumerable.Repeat("\"WebSearch\"", 101)) + "]" })
             Assert.Null(Allow(bad));
         Assert.Null(P("""{"type":"task-allow","taskId":"0000000a"}"""));
+    }
+
+    // ---- task-review, task-rule-check, task-allow mit approval
+
+    [Fact]
+    public void task_review_mit_den_drei_Aktionen()
+    {
+        Assert.Equal(new TaskReviewMessage(Id, AutoTaskReviewAction.Activate), P("""{"type":"task-review","taskId":"0000000a","action":"activate"}"""));
+        Assert.Equal(new TaskReviewMessage(Id, AutoTaskReviewAction.Revert), P("""{"type":"task-review","taskId":"0000000a","action":"revert"}"""));
+        Assert.Equal(new TaskReviewMessage(Id, AutoTaskReviewAction.Dismiss), P("""{"type":"task-review","taskId":"0000000a","action":"dismiss"}"""));
+        Assert.Equal("task-review", WebMessageParser.TypeName(new TaskReviewMessage(Id, AutoTaskReviewAction.Revert)));
+        Assert.False(WebMessageParser.IsTerminalMessage(new TaskReviewMessage(Id, AutoTaskReviewAction.Revert)));
+    }
+
+    [Fact]
+    public void task_review_mit_Stand_wie_task_set_active()
+    {
+        var shown = new DateTimeOffset(2026, 11, 17, 9, 5, 12, TimeSpan.FromHours(1));
+        Assert.Equal(new TaskReviewMessage(Id, AutoTaskReviewAction.Revert, shown),
+            P("""{"type":"task-review","taskId":"0000000a","action":"revert","changedAt":"2026-11-17T09:05:12+01:00"}"""));
+        Assert.Null(Assert.IsType<TaskReviewMessage>(P("""{"type":"task-review","taskId":"0000000a","action":"revert","changedAt":null}""")).ChangedAt);
+        Assert.Null(Assert.IsType<TaskReviewMessage>(P("""{"type":"task-review","taskId":"0000000a","action":"revert"}""")).ChangedAt);
+        foreach (var bad in new[] { "\"gestern\"", "\"\"", "\"2026-11-17T09:05:12\"", "1763366712", "true", "{}" })
+            Assert.Null(P("{\"type\":\"task-review\",\"taskId\":\"0000000a\",\"action\":\"dismiss\",\"changedAt\":" + bad + "}"));
+    }
+
+    [Fact]
+    public void task_review_verwirft_falsche_Aktion_und_Kennung()
+    {
+        foreach (var bad in new[] { "\"Revert\"", "\"REVERT\"", "\" revert\"", "\"delete\"", "\"\"", "5", "null", "true", "[]", "\"\\ud800\"" })
+            Assert.Null(P("{\"type\":\"task-review\",\"taskId\":\"0000000a\",\"action\":" + bad + "}"));
+        Assert.Null(P("""{"type":"task-review","taskId":"0000000a"}"""));
+        Assert.Null(P("""{"type":"task-review","action":"revert"}"""));
+        foreach (var bad in new[] { "\"0000000A\"", "\"000000a\"", "\"..\\\\0000\"", "\"\"", "12345678", "null" })
+            Assert.Null(P("{\"type\":\"task-review\",\"taskId\":" + bad + ",\"action\":\"revert\"}"));
+    }
+
+    [Fact]
+    public void task_rule_check_nimmt_null_bis_hundert_Regeln()
+    {
+        Assert.Equal(new TaskRuleCheckMessage(["Read(*)", "Bash(git *)"]), P("""{"type":"task-rule-check","rules":["Read(*)","Bash(git *)"]}"""));
+        Assert.Equal(new TaskRuleCheckMessage([]), P("""{"type":"task-rule-check","rules":[]}"""));
+        Assert.Equal("task-rule-check", WebMessageParser.TypeName(new TaskRuleCheckMessage([])));
+        Assert.False(WebMessageParser.IsTerminalMessage(new TaskRuleCheckMessage([])));
+        static WebMessage? Check(string rules) => P("{\"type\":\"task-rule-check\",\"rules\":" + rules + "}");
+        Assert.NotNull(Check("[\"" + new string('a', 500) + "\"]"));
+        Assert.NotNull(Check("[" + string.Join(",", Enumerable.Repeat("\"WebSearch\"", 100)) + "]"));
+        foreach (var bad in new[] { "null", "\"WebSearch\"", "[1]", "[\"\"]", "[\"  \"]", "[\"a\\nb\"]", "[\"a\\u0000\"]", "[\"\\ud800\"]",
+                     "[\"" + new string('a', 501) + "\"]", "[" + string.Join(",", Enumerable.Repeat("\"WebSearch\"", 101)) + "]" })
+            Assert.Null(Check(bad));
+        Assert.Null(P("""{"type":"task-rule-check"}"""));
+    }
+
+    [Fact]
+    public void task_allow_mit_Freigabemodus_Automatisch()
+    {
+        // F1 angenommen: approval nur "auto"; fehlt oder null = keiner.
+        Assert.Equal(new TaskAllowMessage(Id, ["WebSearch"], null, ApprovalMode.Auto),
+            P("""{"type":"task-allow","taskId":"0000000a","rules":["WebSearch"],"approval":"auto"}"""));
+        Assert.Null(Assert.IsType<TaskAllowMessage>(P("""{"type":"task-allow","taskId":"0000000a","rules":["WebSearch"]}""")).Approval);
+        Assert.Null(Assert.IsType<TaskAllowMessage>(P("""{"type":"task-allow","taskId":"0000000a","rules":["WebSearch"],"approval":null}""")).Approval);
+        // Mit Modus darf rules leer sein, ohne bleibt 1–100.
+        Assert.Equal(new TaskAllowMessage(Id, [], null, ApprovalMode.Auto),
+            P("""{"type":"task-allow","taskId":"0000000a","rules":[],"approval":"auto"}"""));
+        Assert.Null(P("""{"type":"task-allow","taskId":"0000000a","rules":[]}"""));
+        Assert.Null(P("""{"type":"task-allow","taskId":"0000000a","rules":[],"approval":null}"""));
+        // Mit Lauf zusammen.
+        Assert.Equal(new TaskAllowMessage(Id, [], "20261117-080005-2", ApprovalMode.Auto),
+            P("""{"type":"task-allow","taskId":"0000000a","rules":[],"runId":"20261117-080005-2","approval":"auto"}"""));
+        // Jeder andere Wert verwirft die Nachricht (nie bypassPermissions, nie still „ohne Modus“).
+        foreach (var bad in new[] { "\"bypassPermissions\"", "\"AUTO\"", "\"Auto\"", "\" auto\"", "\"default\"", "\"acceptEdits\"", "\"inherit\"", "\"\"",
+                     "1", "true", "{}", "[]", "\"\\ud800\"" })
+            Assert.Null(P("{\"type\":\"task-allow\",\"taskId\":\"0000000a\",\"rules\":[\"WebSearch\"],\"approval\":" + bad + "}"));
+        // Mit Modus bleiben die Regeln streng (Zahl, Leerraum, 101 Einträge).
+        foreach (var bad in new[] { "[1]", "[\"  \"]", "null", "[" + string.Join(",", Enumerable.Repeat("\"WebSearch\"", 101)) + "]" })
+            Assert.Null(P("{\"type\":\"task-allow\",\"taskId\":\"0000000a\",\"rules\":" + bad + ",\"approval\":\"auto\"}"));
+    }
+
+    [Fact]
+    public void Host_task_review_result_gepinnt()
+    {
+        Assert.Equal("""{"type":"task-review-result","taskId":"0000000a","action":"revert","result":"beforeInvalid","fields":["name"]}""",
+            HostMessages.TaskReviewResult("0000000a", AutoTaskReviewAction.Revert, "beforeInvalid", ["name"]));
+        Assert.Equal("""{"type":"task-review-result","taskId":"0000000a","action":"activate","result":"done","fields":[]}""",
+            HostMessages.TaskReviewResult("0000000a", AutoTaskReviewAction.Activate, AutoTaskReviewCodes.Done));
+        Assert.Equal("""{"type":"task-review-result","taskId":"0000000a","action":"dismiss","result":"stale","fields":[]}""",
+            HostMessages.TaskReviewResult("0000000a", AutoTaskReviewAction.Dismiss, AutoTaskReviewCodes.Stale, []));
+    }
+
+    [Fact]
+    public void Host_task_rule_hints_gepinnt()
+    {
+        Assert.Equal("""{"type":"task-rule-hints","hints":[{"rule":"Read(*)","codes":["workdirOnly"],"broad":false}]}""",
+            HostMessages.TaskRuleHints([AutoTaskRuleHints.Of("Read(*)")]));
+        Assert.Equal("""{"type":"task-rule-hints","hints":[]}""", HostMessages.TaskRuleHints([]));
+        // Reihenfolge der Anfrage bleibt.
+        using var doc = JsonDocument.Parse(HostMessages.TaskRuleHints([AutoTaskRuleHints.Of("Bash(*)"), AutoTaskRuleHints.Of("Read(*)")]));
+        var hints = doc.RootElement.GetProperty("hints");
+        Assert.Equal("Bash(*)", hints[0].GetProperty("rule").GetString());
+        Assert.True(hints[0].GetProperty("broad").GetBoolean());
+        Assert.Equal("Read(*)", hints[1].GetProperty("rule").GetString());
     }
 
     // ---- task-save

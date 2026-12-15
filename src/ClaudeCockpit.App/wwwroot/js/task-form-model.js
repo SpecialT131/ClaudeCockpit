@@ -4,7 +4,7 @@
 //        der Takt aus den Formfeldern in der Form von tasks.json, die lokale Prüfung (nur Pflichtfelder und Formate; die volle
 //        Prüfung macht der Host mit AutoTask.Validate), die Aufgabe für task-save, die Regeln aus Ablehnungen, Vorschläge aus
 //        den anderen Aufgaben, der geerbte Freigabemodus je Ordner und die Vorschau in Worten. task-form.js baut daraus Knoten.
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 
 import { formatWhen } from './tasks-format.js';
 import { formatDecimal, formatTime } from './format.js';
@@ -340,6 +340,23 @@ export function rulesOf(text) {
   return str(text).split(/\r?\n|\r/).map(line => line.trim()).filter(Boolean);
 }
 
+/**
+ * Regeltexte für task-rule-check aus dem Feld „Erlaubte Werkzeuge“: die Zeilen aus
+ * rulesOf(text), die validateRule bestehen, je Text einmal, höchstens RULES_MAX (100) – der Host verwürfe sonst die ganze
+ * Nachricht und antwortete nicht.
+ */
+export function ruleCheckList(text) {
+  const out = [];
+  const seen = new Set();
+  for (const rule of rulesOf(text)) {
+    if (seen.has(rule) || validateRule(rule) !== null) continue;
+    seen.add(rule);
+    out.push(rule);
+    if (out.length >= RULES_MAX) break;
+  }
+  return out;
+}
+
 /** Betrag „1,50“ oder „1.5“ → Zahl; sonst null. */
 function moneyOf(text) {
   const t = str(text).trim();
@@ -437,7 +454,7 @@ export function rulesFromDenials(denials, allowed) {
     if (!denial || typeof denial !== 'object') continue;
     const tool = str(denial.tool).trim();
     const suggestion = str(denial.suggestion).trim();
-    const from = [tool, str(denial.detail).trim()].filter(Boolean).join(' · ');
+    const from = denialFrom(denial);
     // cd-Hinweis: eine Liste rules gilt (leer = keine Regel, nie der Werkzeugname); sonst wie bisher.
     const rules = Array.isArray(denial.rules)
       ? denial.rules.map(r => str(r).trim()).filter(r => r !== '')
@@ -454,6 +471,98 @@ export function rulesFromDenials(denials, allowed) {
     }
   }
   return out;
+}
+
+/** Text der Herkunft einer Ablehnung („‹Werkzeug› · ‹Ziel›“, leer ohne beides) wie in rulesFromDenials. */
+function denialFrom(denial) {
+  return [str(denial.tool).trim(), str(denial.detail).trim()].filter(Boolean).join(' · ');
+}
+
+/**
+ * Breitere Vorschläge für „Erlauben und erneut starten“: aus denials[].broadRules
+ * je Regel einmal mit ihrer Herkunft, nie vorgewählt (take false), known = schon erlaubt (allowed); Regeln, die schon als
+ * enger Vorschlag dastehen (narrow: Regeltexte oder Zeilen aus rulesFromDenials, über alle Ablehnungen), fehlen. Ablehnungen
+ * ohne Liste broadRules (alte Form) liefern nichts.
+ */
+export function broadFromDenials(denials, allowed, narrow) {
+  const known = new Set((Array.isArray(allowed) ? allowed : []).filter(r => typeof r === 'string'));
+  const skip = new Set((Array.isArray(narrow) ? narrow : [])
+    .map(x => (typeof x === 'string' ? x : x && typeof x === 'object' ? str(x.rule) : '').trim()).filter(r => r !== ''));
+  const out = [];
+  const byRule = new Map();
+  for (const denial of Array.isArray(denials) ? denials : []) {
+    if (!denial || typeof denial !== 'object' || !Array.isArray(denial.broadRules)) continue;
+    const from = denialFrom(denial);
+    for (const rule of denial.broadRules.map(r => str(r).trim()).filter(r => r !== '')) {
+      if (skip.has(rule)) continue;
+      const seen = byRule.get(rule);
+      if (seen) {
+        if (from !== '' && !seen.from.includes(from)) seen.from.push(from);
+        continue;
+      }
+      const item = { rule, from: from === '' ? [] : [from], known: known.has(rule), take: false };
+      byRule.set(rule, item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/**
+ * Regelhinweise je Regeltext aus denials[].hints [{ rule, codes, broad }]: Map
+ * Regel → { codes, broad }. Die Hinweise sind eine reine Funktion der Regel (AutoTaskRuleHints im Kern), deshalb gilt der erste
+ * Eintrag je Regel. Kaputte Einträge (rule kein Text oder leer, codes keine Liste) fehlen; als Codes nur Texte; broad nur bei
+ * true. Ohne hints (alte Form) eine leere Map.
+ */
+export function hintsFromDenials(denials) {
+  const out = new Map();
+  for (const denial of Array.isArray(denials) ? denials : []) {
+    if (!denial || typeof denial !== 'object' || !Array.isArray(denial.hints)) continue;
+    for (const hint of denial.hints) {
+      if (!hint || typeof hint !== 'object' || typeof hint.rule !== 'string' || !Array.isArray(hint.codes)) continue;
+      const rule = hint.rule.trim();
+      if (rule === '' || out.has(rule)) continue;
+      out.set(rule, { codes: hint.codes.filter(code => typeof code === 'string'), broad: hint.broad === true });
+    }
+  }
+  return out;
+}
+
+/**
+ * Texte der Regelhinweise in der Folge der Codes: texts = Textmodul taskRulesTexts (Text je Code
+ * unter texts.hints). Ein unbekannter Code fehlt (nie geraten), jeder Code zählt einmal.
+ */
+export function hintTexts(codes, texts) {
+  const table = texts && typeof texts === 'object' && texts.hints && typeof texts.hints === 'object' ? texts.hints : null;
+  if (!table || !Array.isArray(codes)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const code of codes) {
+    if (typeof code !== 'string' || seen.has(code) || !Object.hasOwn(table, code) || typeof table[code] !== 'string') continue;
+    seen.add(code);
+    out.push(table[code]);
+  }
+  return out;
+}
+
+/**
+ * Braucht die Wahl im Dialog „Erlauben“ den Bestätigungshaken?
+ * chosen = gewählte Regeltexte, hints = Map Regel → { codes, broad } (hintsFromDenials und die Antworten von task-rule-hints),
+ * auto = „Auto“ gewählt (nur true zählt; bei einer Aufgabe mit „Auto“ gibt die Seite false). null, wenn zu einer gewählten Regel
+ * der Eintrag fehlt oder broad kein Wahrheitswert ist – erst alle Hinweise, dann entscheiden, nie „frei“; sonst true bei auto
+ * oder einer breiten Regel (auch einem engen Vorschlag mit Breit-Code, F2), false sonst. Leere Texte und Nicht-Texte zählen nicht.
+ */
+export function needsConfirm(chosen, hints, auto) {
+  const map = hints instanceof Map ? hints : null;
+  let broad = auto === true;
+  for (const item of Array.isArray(chosen) ? chosen : []) {
+    const rule = typeof item === 'string' ? item.trim() : '';
+    if (rule === '') continue;
+    const entry = map ? map.get(rule) : undefined;
+    if (!entry || typeof entry !== 'object' || typeof entry.broad !== 'boolean') return null;
+    if (entry.broad) broad = true;
+  }
+  return broad;
 }
 
 /** Werte eines Felds: erst die Vorschläge des Hosts (extra), dann aus den übrigen Aufgaben (ohne Leerraum am Rand, je einmal, in der Folge der Liste), höchstens max. */

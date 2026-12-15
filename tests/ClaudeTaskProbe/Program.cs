@@ -1,5 +1,5 @@
 ﻿// Program.cs – ClaudeTaskProbe: Ersatz für claude.exe in den Läufen automatischer Aufgaben
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -502,7 +502,7 @@ internal sealed class ProbeRun(int n, ClaudeArgs cli, ProbeMode mode, Output out
                {
                    w.WriteStartObject();
                    w.WriteString("tool_name", "Bash");
-                   w.WriteString("tool_use_id", "toolu_probe_cd");
+                   w.WriteString("tool_use_id", id);
                    w.WriteStartObject("tool_input");
                    w.WriteString("command", BashCdCommand);
                    w.WriteString("description", BashCdDescription);

@@ -1,5 +1,5 @@
 // AutoTaskRunPolicy.cs – Entscheidungen des Ausführers: Waisen, Höchstdauer, Start, Folgen eines Starts, erlaubte Regeln
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 using System.Globalization;
 using ClaudeCockpit.Core.Texts;
 using ClaudeCockpit.Core.Bridge;
@@ -34,7 +34,7 @@ public enum RunTaskCheck
 /// <summary>Entscheidungen des Ausführers. Regeln im Kopf der Datei.</summary>
 public static class AutoTaskRunPolicy
 {
-    /// <summary>Feldfolge für die Fehlermeldung von <see cref="AllowRules"/> (wie <c>AutoTaskLaunch.Create</c>).</summary>
+    /// <summary>Feldfolge für die Fehlermeldung von <c>AllowRulesWithReason</c> (wie <c>AutoTaskLaunch.Create</c>).</summary>
     private static readonly string[] FieldOrder = ["name", "prompt", "folder", "schedule", "allowedTools", "model", "effort", "maxBudgetUsd", "maxMinutes"];
 
     /// <summary>Waise übernehmen oder abschließen; nur für Läufe ohne <see cref="AutoTaskRunRecord.Ended"/>.</summary>
@@ -87,23 +87,39 @@ public static class AutoTaskRunPolicy
     /// <summary>Die Aufgabe mit den neuen Regeln aus <paramref name="rules"/>; bei <paramref name="error"/> ≠ null
     /// unverändert. Regeln im Kopf der Datei.</summary>
     /// <param name="runStarted">Start des Laufs, in dessen Detail „Erlauben …“ steht; null = unbekannt.</param>
-    public static AutoTask AllowRules(AutoTask task, IReadOnlyList<string> rules, DateTimeOffset? runStarted, out string? error)
+    public static AutoTask AllowRules(AutoTask task, IReadOnlyList<string> rules, DateTimeOffset? runStarted, out string? error) =>
+        AllowRules(task, rules, approval: null, runStarted, out error);
+
+    /// <summary>Wie <see cref="AllowRules(AutoTask, IReadOnlyList{string}, DateTimeOffset?, out string?)"/>, dazu der
+    /// Freigabemodus <paramref name="approval"/>. Regeln im Kopf der Datei.</summary>
+    public static AutoTask AllowRules(AutoTask task, IReadOnlyList<string> rules, ApprovalMode? approval, DateTimeOffset? runStarted,
+                                      out string? error)
     {
         // Hülle für die Anzeige: „bitte prüfen“ und „veraltet“ als Satz in der Sprache des Prozesses, bei
         // ungültigen Regeln der rohe Fehlertext.
-        var allowed = AllowRulesWithReason(task, rules, runStarted, out var rejection);
+        var allowed = AllowRulesWithReason(task, rules, approval, runStarted, out var rejection);
         error = rejection is null ? null
             : rejection.Code == AutoTaskRunNoteCodes.RulesRejected ? rejection.Values?["error"] ?? ""
             : AutoTaskRunNotes.Text(rejection, NoteSurface.Window);
         return allowed;
     }
 
-    /// <summary>Wie <see cref="AllowRules"/>, aber der Grund einer Ablehnung kommt als Code:
-    /// <c>needsReview</c>, <c>allowStale</c> oder <c>rulesRejected</c> mit <c>error</c>; sonst null. Das Verhalten ist dasselbe.</summary>
-    public static AutoTask AllowRulesWithReason(AutoTask task, IReadOnlyList<string> rules, DateTimeOffset? runStarted, out AutoTaskRunNote? rejection)
+    /// <summary>Wie <see cref="AllowRules(AutoTask, IReadOnlyList{string}, DateTimeOffset?, out string?)"/>, aber der Grund
+    /// einer Ablehnung kommt als Code: <c>needsReview</c>, <c>allowStale</c> oder <c>rulesRejected</c> mit
+    /// <c>error</c>; sonst null. Das Verhalten ist dasselbe.</summary>
+    public static AutoTask AllowRulesWithReason(AutoTask task, IReadOnlyList<string> rules, DateTimeOffset? runStarted, out AutoTaskRunNote? rejection) =>
+        AllowRulesWithReason(task, rules, approval: null, runStarted, out rejection);
+
+    /// <summary>Wie <see cref="AllowRulesWithReason(AutoTask, IReadOnlyList{string}, DateTimeOffset?, out AutoTaskRunNote?)"/>,
+    /// dazu der Freigabemodus <paramref name="approval"/> (null = der Modus der Aufgabe bleibt) mit denselben Prüfungen in
+    /// derselben Reihenfolge. Ein undefinierter Wert → <see cref="ArgumentOutOfRangeException"/>. Regeln im Kopf der Datei.</summary>
+    public static AutoTask AllowRulesWithReason(AutoTask task, IReadOnlyList<string> rules, ApprovalMode? approval, DateTimeOffset? runStarted,
+                                                out AutoTaskRunNote? rejection)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(rules);
+        if (approval is { } requested && !Enum.IsDefined(requested))
+            throw new ArgumentOutOfRangeException(nameof(approval), requested, "Unbekannter Freigabemodus.");   // ließe sich nicht speichern
         rejection = null;
         if (task.NeedsReview)
         {
@@ -116,16 +132,18 @@ public static class AutoTaskRunPolicy
             return task;
         }
 
+        var mode = approval ?? task.Approval;
         var known = new HashSet<string>(task.AllowedTools, StringComparer.Ordinal);
         var added = new List<string>();
         foreach (var rule in rules)
         {
             if (known.Add(rule)) added.Add(rule);
         }
-        if (added.Count == 0)
+        if (added.Count == 0 && mode == task.Approval)
             return task.ClaudeChangedAt is null ? task : task with { ClaudeChangedAt = null };
 
-        var changed = task with { AllowedTools = [.. task.AllowedTools, .. added], ClaudeChangedAt = null };
+        // Regeln und Modus gemeinsam oder gar nicht: Validate prüft das Ergebnis, eine Ablehnung lässt beides weg.
+        var changed = task with { AllowedTools = [.. task.AllowedTools, .. added], Approval = mode, ClaudeChangedAt = null };
         var errors = changed.Validate();
         if (errors.Count == 0) return changed;
 
@@ -180,13 +198,14 @@ public static class AutoTaskRunPolicy
 
     /// <summary><c>run.json</c> eines eben gestarteten Laufs: Zustand <c>Running</c> mit Prozess und Startzeit.</summary>
     public static AutoTaskRunRecord Started(PlannedRun planned, string runId, DateTimeOffset now, int pid, long createdUtcTicks, string? detail,
-                                            IReadOnlyList<AutoTaskRunNote>? notes = null)
+                                            IReadOnlyList<AutoTaskRunNote>? notes = null, IReadOnlyList<string>? allowedTools = null)
     {
         CheckIds(planned, runId);
         ArgumentOutOfRangeException.ThrowIfLessThan(pid, 1);
         return new AutoTaskRunRecord(planned.TaskId, runId, planned.Scheduled, planned.CatchUp, planned.Manual, Started: now,
                                      Ended: null, AutoTaskRunState.Running, ExitCode: null, Pid: pid,
-                                     ProcessCreatedUtcTicks: createdUtcTicks, JoinDetail(detail, null), notes is { Count: > 0 } ? notes : null);
+                                     ProcessCreatedUtcTicks: createdUtcTicks, JoinDetail(detail, null), notes is { Count: > 0 } ? notes : null,
+                                     allowedTools is { Count: > 0 } ? allowedTools : null);
     }
 
     /// <summary><c>run.json</c> eines Laufs ohne Prozess (Startfehler, abgelehnte Regeln): <c>Error</c>, Start = Ende =
@@ -344,7 +363,7 @@ public static class AutoTaskRunPolicy
         return run.Started is { } started && now > started ? now - started : TimeSpan.Zero;
     }
 
-    /// <summary><c>Detail</c> eines Laufs, dessen Regeln <see cref="AllowRules"/> abgelehnt hat.</summary>
+    /// <summary><c>Detail</c> eines Laufs, dessen Regeln <c>AllowRulesWithReason</c> abgelehnt hat.</summary>
     public static string RulesRejectedDetail(string error)
     {
         ArgumentNullException.ThrowIfNull(error);

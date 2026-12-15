@@ -3,7 +3,7 @@
 //        Jede Instanz hat ihre eigene Engine; Tests teilen also keinen Zustand und dürfen parallel laufen.
 //        Die Exporte der geladenen Module stehen zusätzlich als globale Namen bereit, damit Skript-Stücke
 //        (Evaluate, Check) sie wie nach einem „import“ benutzen können.
-// Stand: 2026-12-05
+// Stand: 2026-12-14
 using System.Text.Json;
 using Jint;
 using Jint.Native;
@@ -56,11 +56,13 @@ internal sealed class JsModule
     private static JsModule Create(TimeZoneInfo? zone, string? query, string[] files)
     {
         ArgumentOutOfRangeException.ThrowIfZero(files.Length);
-        // 60 s: Die Grenze schützt nur vor Endlosschleifen in Tests, sie misst keine Leistung;
-        // viele schwere Jint-Tests laufen parallel und werden dadurch einzeln langsamer.
+        // 180 s: Die Grenze schützt nur vor Endlosschleifen in Tests, sie misst keine Leistung;
+        // viele schwere Jint-Tests laufen parallel und werden dadurch einzeln langsamer. Gemessen 2026-12-14
+        // (24 logische Kerne, ≈ 15 Tests gleichzeitig): CentralStatsHintsTests.Seite_Nachricht_ohne_Nebenwirkung
+        // allein 10,3 s, im vollen Lauf über 60 s (Abbruch an der alten Grenze); andere Tests 4- bis 6-mal langsamer.
         var engine = new Engine(o =>
         {
-            o.EnableModules(Root).TimeoutInterval(TimeSpan.FromSeconds(60));
+            o.EnableModules(Root).TimeoutInterval(TimeSpan.FromSeconds(180));
             if (zone is not null) o.TimeZone = zone;
         });
         var module = new JsModule(engine);

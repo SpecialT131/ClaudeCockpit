@@ -1,5 +1,5 @@
 // McpTaskReaderTests.cs – lesende Werkzeuge list_tasks, get_task, get_run des Servers „cockpit-aufgaben“
-// Stand: 2026-11-18
+// Stand: 2026-12-12
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
@@ -142,6 +142,21 @@ public sealed class McpTaskReaderTests : IDisposable
         Assert.StartsWith("Eintrag 2 der Aufgaben-Datei ist unlesbar", warning);
         Assert.Equal(bytes, File.ReadAllBytes(_paths.TasksFile));
         Assert.Equal("list_tasks: 1 Aufgaben gelesen, 1 Warnungen.", Assert.Single(_log));
+    }
+
+    [Fact]
+    public void get_task_zeigt_keinen_Vorstand()
+    {
+        var plain = AutoTaskStoreTests.Sample() with { Active = false, ClaudeChangedAt = Now.AddMinutes(-30), NeedsReview = true };
+        SaveTasks(plain);
+        var without = Reader().Get("0000000a").Text;
+
+        SaveTasks(plain with { BeforeClaude = AutoTaskBeforeClaude.Of(AutoTaskStoreTests.Sample()) });
+
+        Assert.Contains("\"beforeClaude\"", File.ReadAllText(_paths.TasksFile));   // sonst wäre der Test leer
+        var with = Reader().Get("0000000a").Text;
+        Assert.Equal(without, with);
+        Assert.DoesNotContain("beforeClaude", with);
     }
 
     [Fact]

@@ -6,7 +6,7 @@
 //        Zeitzone Europe/Berlin. ein wartendes „Jetzt starten“ bleibt sichtbar, auch wenn ein Lauf
 //        „von Hand“ derselben Aufgabe läuft. Vermerke „von Claude“ und „bitte prüfen“ im Zustand.
 //        tasks-dot mit count und review.
-// Stand: 2026-12-04
+// Stand: 2026-12-13
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
@@ -146,6 +146,73 @@ public sealed class AutoTaskViewTests
         Assert.Equal(3, d.GetProperty("rules").GetArrayLength());
         Assert.True(d.GetProperty("folderChange").GetBoolean());
         Assert.Equal("Bash(pwd *)", d.GetProperty("suggestion").GetString());
+        Assert.Equal(["Bash"], d.GetProperty("broadRules").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    private static JsonElement DenialJson(AutoTaskRunRecord run, AutoTaskDenial denial, out JsonDocument doc)
+    {
+        var outcome = Outcome(AutoTaskRunState.ToolDenied, denials: [denial]);
+        doc = JsonDocument.Parse(HostMessages.TaskRunDetail(AutoTaskView.Detail(run, outcome, Berlin)));
+        return doc.RootElement.GetProperty("denials")[0];
+    }
+
+    [Fact]
+    public void Ablehnung_traegt_Hinweise_und_breite_Vorschlaege()
+    {
+        var run = Run("20261117-080000", AutoTaskRunState.ToolDenied, Nov(17, 9), Nov(17, 9), Nov(17, 9, 4));
+        var d = DenialJson(run, new("Bash", "npm", "npm run build"), out var doc);
+        using (doc)
+        {
+            Assert.Equal(["Bash(npm *)"], d.GetProperty("rules").EnumerateArray().Select(e => e.GetString()));
+            Assert.Equal(["Bash"], d.GetProperty("broadRules").EnumerateArray().Select(e => e.GetString()));
+            var hints = d.GetProperty("hints");
+            Assert.Equal(2, hints.GetArrayLength());
+            Assert.Equal("Bash(npm *)", hints[0].GetProperty("rule").GetString());
+            Assert.Equal(0, hints[0].GetProperty("codes").GetArrayLength());
+            Assert.False(hints[0].GetProperty("broad").GetBoolean());
+            Assert.Equal("Bash", hints[1].GetProperty("rule").GetString());
+            Assert.Equal(["broadShell"], hints[1].GetProperty("codes").EnumerateArray().Select(e => e.GetString()));
+            Assert.True(hints[1].GetProperty("broad").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public void Trotz_Regel_nur_mit_allowedTools_des_Laufs()
+    {
+        var denial = new AutoTaskDenial("mcp__claude_ai_Outlook__create_draft", null);
+        var plain = Run("20261117-080000", AutoTaskRunState.ToolDenied, Nov(17, 9), Nov(17, 9), Nov(17, 9, 4));
+        var with = plain with { AllowedTools = ["mcp__claude_ai_Outlook__*"] };
+
+        var d = DenialJson(with, denial, out var doc1);
+        using (doc1)
+        {
+            Assert.Equal("mcp__claude_ai_Outlook__*", d.GetProperty("coveredBy").GetString());
+            Assert.True(d.GetProperty("connector").GetBoolean());
+        }
+        d = DenialJson(plain, denial, out var doc2);
+        using (doc2)
+        {
+            Assert.Equal(JsonValueKind.Null, d.GetProperty("coveredBy").ValueKind);
+            Assert.True(d.GetProperty("connector").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public void Begruendung_in_der_Ansicht()
+    {
+        var run = Run("20261117-080000", AutoTaskRunState.ToolDenied, Nov(17, 9), Nov(17, 9), Nov(17, 9, 4));
+        var d = DenialJson(run, new("WebFetch", "example.com", Reason: "Organization policy requires approval", ReasonType: "rule"), out var doc);
+        using (doc)
+        {
+            Assert.Equal("Organization policy requires approval", d.GetProperty("reason").GetString());
+            Assert.Equal("rule", d.GetProperty("reasonType").GetString());
+        }
+        d = DenialJson(run, new("WebFetch", "example.com"), out var doc2);
+        using (doc2)
+        {
+            Assert.Equal(JsonValueKind.Null, d.GetProperty("reason").ValueKind);
+            Assert.Equal(JsonValueKind.Null, d.GetProperty("reasonType").ValueKind);
+        }
     }
 
     [Fact]
@@ -524,6 +591,35 @@ public sealed class AutoTaskViewTests
             Assert.Equal("Text", root.GetProperty("resultText").GetString());
             Assert.True(root.GetProperty("canContinue").GetBoolean());
         }
+    }
+
+    [Fact]
+    public void Zustand_traegt_den_Vorstand()
+    {
+        var changed = new DateTimeOffset(2026, 11, 17, 8, 5, 12, TimeSpan.Zero);
+        var before = AutoTaskBeforeClaude.Of(AutoTaskStoreTests.Sample("0000000a", "Alt", Daily9) with { Prompt = "Alter Auftrag", Model = "sonnet" });
+        var review = AutoTaskStoreTests.Sample("0000000a") with { Active = false, ClaudeChangedAt = changed, NeedsReview = true, BeforeClaude = before };
+        var plain = AutoTaskStoreTests.Sample("0000000b", "Zweite");
+
+        var state = State([new AutoTaskInput(review, []), new AutoTaskInput(plain, [])]);
+
+        var view = state.Tasks[0].BeforeClaude!;
+        Assert.Equal("Alter Auftrag", view.Prompt);
+        Assert.Equal(Daily9.Describe(), view.Describe);
+        Assert.Equal("daily", view.Schedule.Kind);
+        Assert.Equal("sonnet", view.Model);
+        Assert.True(view.Active);
+        Assert.Null(state.Tasks[1].BeforeClaude);
+
+        using var doc = JsonDocument.Parse(HostMessages.TasksState(state));
+        var tasks = doc.RootElement.GetProperty("tasks");
+        var json = tasks[0].GetProperty("beforeClaude");
+        Assert.Equal("Alter Auftrag", json.GetProperty("prompt").GetString());
+        Assert.Equal(Daily9.Describe(), json.GetProperty("describe").GetString());
+        Assert.Equal(tasks[0].GetProperty("schedule").GetProperty("kind").GetString(), json.GetProperty("schedule").GetProperty("kind").GetString());
+        Assert.Equal(["name", "prompt", "schedule", "describe", "model", "effort", "maxMinutes", "toastOnDone", "active"],
+            json.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(JsonValueKind.Null, tasks[1].GetProperty("beforeClaude").ValueKind);
     }
 
     [Fact]

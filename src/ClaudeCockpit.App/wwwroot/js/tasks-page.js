@@ -1,16 +1,18 @@
 // tasks-page.js – Seitenlogik des Fensters „Aufgaben“ und
 //                 Baustein des Bereichs „Aufgaben“ der Zentrale
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 
 import { el, onPress, setText, setAttr, dropAttr, setHidden, setData, placeInOrder, scrollWithin } from './dom.js';
 import { createBannerBar } from './banner-bar.js';
 import { TOO_LONG_NOTE, createDetailMarkdown, createDetailMarkdownDom } from './detail-markdown.js';
 import { setIcon } from './icons.js';
 import {
-  HINT_COPIED_MS, HINT_TEXTS, REVIEW_NOTE, RUNS_SHOWN, TASK_ACTION_TEXTS, approvalLabel, claudeNote, deleteQuestion, detailHead, formatBudget, formatWhen,
+  HINT_COPIED_MS, HINT_TEXTS, REVIEW_NOTE, RUNS_SHOWN, TASK_ACTION_TEXTS, approvalLabel, claudeNote, deleteQuestion, denialNotes, detailHead, formatBudget, formatWhen,
   mcpStatusView, mcpSummary, moreLabel, parseRowKey, reviewNote, runLine, runUnseen, runnerLine, runnerNote, taskActions, taskFlag,
   taskLine, taskRows, tasksKeyAction, treeStep,
 } from './tasks-format.js';
+import { taskReviewTexts } from './texts/task-review.js';
+import { taskRulesTexts } from './texts/task-rules.js';
 
 /** Wartezeit nach der Wahl eines Laufs per Pfeil, bevor task-detail geht (ms). */
 export const DETAIL_DELAY_MS = 150;
@@ -46,8 +48,6 @@ export const TASKS_PAGE_IDS = Object.freeze({
 export const TASKS_PAGE_TEXTS = Object.freeze({
   ...TASK_ACTION_TEXTS,
   create: 'Neue Aufgabe anlegen',
-  // „bitte prüfen“ mit einem Lauf gewählt – erst die Aufgabe mit dem Auftrag zeigen.
-  reviewShow: 'Claude hat den Auftrag geändert: erst rechts prüfen, dann „Geprüft, aktivieren“.',
   runRequested: name => `Lauf von „${name}“ angefordert.`,
   taskGone: 'Die Aufgabe gibt es nicht mehr.',
   fileLink: 'Datei-Links aus dem Ergebnis öffnet dieses Fenster nicht; „Ordner“ zeigt den Ordner der Aufgabe.',
@@ -200,7 +200,13 @@ function folderButton(ctx) {
   return detailButton('Ordner', { title: 'Ordner der Aufgabe im Explorer zeigen', action: () => ctx.act.openFolder() });
 }
 
-function taskView(task, ctx) {
+/** Textknopf „Auftrag prüfen …“: öffnet den Prüf-Dialog der Aufgabe; Sperre und Titel aus taskActions(...).review. */
+function reviewButton(task, actions, ctx) {
+  const entry = actions && actions.review && typeof actions.review === 'object' ? actions.review : { reason: null, title: taskReviewTexts.entry.title };
+  return detailButton(taskReviewTexts.entry.label, { reason: entry.reason ?? null, title: taskReviewTexts.entry.title, action: () => ctx.act.review(task.id) });
+}
+
+function taskView(task, ctx, actions) {
   const nowMs = ctx.now();
   const line = taskLine(task, nowMs);
   const next = Array.isArray(task.nextRuns) ? task.nextRuns.map(at => formatWhen(at, nowMs)).filter(Boolean) : [];
@@ -224,7 +230,7 @@ function taskView(task, ctx) {
   const byClaude = claudeNote(task, nowMs);
   const flag = byClaude === null ? null : el('p', { className: 'tk-dflag', text: byClaude, dataset: { tone: 'info' } });
   const review = reviewNote(task) === null ? null
-    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }));
+    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), reviewButton(task, actions, ctx));
   return [
     el('div', { className: 'tk-dhead' }, el('h2', { className: 'tk-dtitle', text: line.name }), flag, review, status, missed, metaList(pairs)),
     section('Auftrag', el('pre', { className: 'tk-prompt', text: typeof task.prompt === 'string' ? task.prompt : '' })),
@@ -232,7 +238,7 @@ function taskView(task, ctx) {
   ];
 }
 
-function waitingView(task, run, ctx) {
+function waitingView(task, run, ctx, actions) {
   const nowMs = ctx.now();
   const view = runLine(run, nowMs);
   const scheduled = formatWhen(run ? run.scheduled : null, nowMs);
@@ -240,9 +246,13 @@ function waitingView(task, run, ctx) {
   if (run && run.catchUp === true && scheduled) pairs.push(['Nachlauf für', scheduled]);
   else if (run && run.manual === true) pairs.push(['Gestartet', 'von Hand']);
   else if (scheduled) pairs.push(['Termin', scheduled]);
+  // Fix 1: derselbe Einstieg wie im Detail der Aufgabe.
+  const review = reviewNote(task) === null ? null
+    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), reviewButton(task, actions, ctx));
   return [
     el('div', { className: 'tk-dhead' },
       el('h2', { className: 'tk-dtitle', text: `${task.name} · ${scheduled || 'von Hand'}` }),
+      review,
       el('p', { className: 'tk-dstate', dataset: { tone: view.tone } }, symbol(view.icon), el('span', { text: view.label })),
       metaList(pairs)),
     el('p', { className: 'tk-muted', text: 'Der Lauf wartet in der Warteschlange; es läuft immer nur ein Lauf auf einmal.' }),
@@ -272,7 +282,7 @@ function ruleLine(denial) {
   if (Array.isArray(denial.rules)) {
     const rules = denial.rules.filter(r => typeof r === 'string' && r !== '');
     if (rules.length === 0) {
-      return el('div', { className: 'tk-denial__rule tk-denial__rule--none', text: denial.folderChange === true ? T.folderNone : T.none });
+      return el('div', { className: 'tk-denial__rule tk-denial__rule--none', text: denial.folderChange === true ? taskRulesTexts.denial.folderNone : taskRulesTexts.denial.none });
     }
     const label = denial.folderChange === true ? T.rest : rules.length === 1 ? T.one : T.many;
     const parts = [label];
@@ -287,6 +297,29 @@ function ruleLine(denial) {
     : null;
 }
 
+/**
+ * Zeilen unter der Regelzeile: breiter (Regeln in code), trotz Regel (Warnung), Konnektor (Hinweis), Begründung von Claude Code
+ * (eigener span mit lang="en", nur Text). Einträge aus denialNotes; ältere Läufe ohne die neuen Felder: keine Zeilen.
+ */
+function noteLines(denial) {
+  const D = taskRulesTexts.denial;
+  return denialNotes(denial, taskRulesTexts).map(note => {
+    const cls = `tk-denial__note tk-denial__note--${note.kind}`;
+    if (note.kind === 'broader') {
+      const parts = [note.text];
+      note.rules.forEach((rule, i) => {
+        if (i > 0) parts.push(', ');
+        parts.push(el('code', { className: 'tk-code', text: rule }));
+      });
+      return el('div', { className: cls }, ...parts);
+    }
+    if (note.kind === 'reason') {
+      return el('div', { className: cls }, D.reason, el('span', { className: 'tk-denial__reason', text: note.text, attrs: { lang: 'en' } }));
+    }
+    return el('div', { className: cls }, symbol(note.kind === 'covered' ? 'warn' : 'info', note.kind === 'covered' ? 'warn' : 'info'),
+      el('span', { className: 'tk-denial__notetext', text: note.text }));
+  });
+}
 /** Kasten „Auftrag anpassen statt erlauben“ mit „Hinweis kopieren“. */
 function hintBox(hint, ctx) {
   const T = HINT_TEXTS;
@@ -300,7 +333,7 @@ function hintBox(hint, ctx) {
   });
   return el('div', { className: 'tk-hint tk-hint--order', attrs: { role: 'note' } },
     el('strong', { className: 'tk-hint__title', text: T.title }),
-    el('p', { className: 'tk-hint__text', text: T.body }),
+    el('p', { className: 'tk-hint__text', text: taskRulesTexts.denial.hintBody }),
     el('div', { className: 'tk-hint__actions' }, button,
       el('details', { className: 'tk-hint__more' },
         el('summary', { className: 'tk-mcp__summary', text: T.show }),
@@ -314,12 +347,16 @@ function denialsView(model, d, ctx) {
     typeof denial.command === 'string' && denial.command !== ''
       ? el('pre', { className: 'tk-denial__cmd', text: denial.command })
       : typeof denial.detail === 'string' && denial.detail ? el('div', { className: 'tk-denial__detail', text: denial.detail }) : null,
-    ruleLine(denial)));
+    ruleLine(denial),
+    ...noteLines(denial)));
   const hint = typeof d.folderHint === 'string' && d.folderHint !== '' ? hintBox(d.folderHint, ctx) : null;
   // bei „bitte prüfen“ statt des Knopfs der Grund – erst prüfen und aktivieren. tabindex -1: Weicht der
   // Knopf mit dem Fokus, bekommt ihn der Satz.
+  // daneben der Textknopf „Auftrag prüfen …“ (aktiv wie pausiert); der Satz bleibt der Ersatz des Fokus.
   const action = allow.review
-    ? el('p', { className: 'tk-muted tk-review-lock', text: ctx.texts.reviewLock, attrs: { tabindex: '-1' } })
+    ? el('div', { className: 'tk-inline tk-review-entry' },
+      el('p', { className: 'tk-muted tk-review-lock', text: ctx.texts.reviewLock, attrs: { tabindex: '-1' } }),
+      reviewButton(model.task, model.actions, ctx))
     : el('p', { className: 'tk-inline' }, detailButton('Erlauben und erneut starten …', {
       reason: allow.reason,
       title: allow.title,
@@ -381,14 +418,14 @@ function goneView(task) {
 /** Pause-Knopf: zuletzt gezeichnete Beschriftung je Knopf (Wort und Symbol nur beim Wechsel neu; der Platz des Symbols bleibt). */
 const pauseLabels = new WeakMap();
 
-/** Pausieren (aktiv) bzw. Aktivieren (pausiert), bei „bitte prüfen“ „Geprüft, aktivieren“; Symbole pause bzw. check. */
-function setPauseLabel(button, active, review) {
-  const key = active ? 'pause' : review ? 'review' : 'resume';
+/** Pausieren (aktiv) bzw. Aktivieren (pausiert), bei pausiert + „bitte prüfen“ „Auftrag prüfen …“; Symbole pause bzw. check. */
+function setPauseLabel(button, active, toReview) {
+  const key = active ? 'pause' : toReview ? 'review' : 'resume';
   if (pauseLabels.get(button) === key) return;
   pauseLabels.set(button, key);
   const slot = buttonSlot(button);
   drawSymbol(slot, active ? 'pause' : 'check');
-  button.replaceChildren(slot, active ? 'Pausieren' : review ? 'Geprüft, aktivieren' : 'Aktivieren');
+  button.replaceChildren(slot, active ? 'Pausieren' : toReview ? taskReviewTexts.entry.label : 'Aktivieren');
 }
 
 /** Die Zeichenfunktionen des Fensters „Aufgaben“ (Standard der Option view). */
@@ -499,8 +536,8 @@ export const WINDOW_VIEW = Object.freeze({
   detail(model, ctx) {
     if (!model.state) return [el('p', { className: 'tk-muted', text: 'Lade die Aufgaben …' })];
     switch (model.kind) {
-      case 'task': return taskView(model.task, ctx);
-      case 'waiting': return waitingView(model.task, model.run, ctx);
+      case 'task': return taskView(model.task, ctx, model.actions);
+      case 'waiting': return waitingView(model.task, model.run, ctx, model.actions);
       case 'run': return runView(model, ctx);
       case 'loading': return loadingView(model, ctx);
       case 'gone': return goneView(model.task);
@@ -517,7 +554,7 @@ export const WINDOW_VIEW = Object.freeze({
     if (parts.runNow) { setButtonIcon(parts.runNow, 'play'); setEnabled(parts.runNow, actions.runNow.enabled, actions.runNow.title); }
     if (parts.edit) { setButtonIcon(parts.edit, 'changed'); setEnabled(parts.edit, actions.edit.enabled, actions.edit.title); }
     if (parts.pause) {
-      setPauseLabel(parts.pause, !actions.pause.resume, actions.allow.review === true);
+      setPauseLabel(parts.pause, !actions.pause.resume, actions.pause.toReview === true);
       setEnabled(parts.pause, actions.pause.enabled, actions.pause.title);
     }
     if (parts.delete) { setButtonIcon(parts.delete, 'deleted'); setEnabled(parts.delete, actions.remove.enabled, actions.remove.title); }
@@ -886,8 +923,19 @@ export function createTasksPage({
 
   function openForm(request) {
     if (!formHandle || typeof formHandle.open !== 'function') return false;
-    formHandle.open(request);
-    return true;
+    return formHandle.open(request) !== false; // false = nichts geöffnet; ein Formular ohne Rückgabe (älter) zählt als geöffnet
+  }
+
+  /**
+   * Der Einstieg „Auftrag prüfen …“: öffnet den Prüf-Dialog für taskId, sonst für die gewählte Aufgabe, ohne die Wahl
+   * zu ändern. Frei nur nach taskActions(…).review (Vermerk, Formular); Rückgabe true, wenn der Dialog offen ist.
+   */
+  function review(taskId) {
+    const task = typeof taskId === 'string' && taskId !== '' ? taskById(taskId) : selectedTask();
+    if (!task) return false;
+    const entry = taskActions(task, { selectionKind: 'task', runner: state ? state.runner : undefined, hasForm: !!formHandle, texts: say }).review;
+    if (!entry.enabled) return false;
+    return openForm({ mode: 'review', task });
   }
 
   function runNow() {
@@ -903,12 +951,9 @@ export function createTasksPage({
     const task = selectedTask();
     const pause = actionsNow().pause;
     if (!task || !pause.enabled) return false;
-    if (pause.showTask) {
-      // Fortsetzen bestätigt den gezeigten Auftrag – im Detail eines Laufs steht er nicht. Erst die Aufgabe zeigen.
-      select(`t:${task.id}`);
-      notify.notice(say.reviewShow);
-      return true;
-    }
+    // Fortsetzen einer PAUSIERTEN Aufgabe mit Vermerk bestätigt keinen Auftrag, den das Fenster nicht zeigt –
+    // es öffnet den Prüf-Dialog und sendet nichts. „Pausieren“ einer aktiven Aufgabe mit Vermerk hält wie in 1.4.0 sofort an.
+    if (pause.toReview) return review(task.id);
     forceNext = true;
     const fields = { taskId: task.id, active: pause.resume };
     // der Stand „von Claude“ aus diesem tasks-state, nur wenn das Detail die Aufgabe zeigt.
@@ -977,7 +1022,7 @@ export function createTasksPage({
   }
 
   const act = Object.freeze({
-    copyHint, runNow, togglePause, stop: stopRun, edit: editTask, remove: removeTask, openFolder, continueRun, allow, toTask, create: createTask,
+    copyHint, runNow, togglePause, review, stop: stopRun, edit: editTask, remove: removeTask, openFolder, continueRun, allow, toTask, create: createTask,
   });
 
   // Fußknöpfe des Fensters (fehlen in der Zentrale): Knopf → Handlung.
@@ -1113,7 +1158,8 @@ export function createTasksPage({
       case 'run': sig = `run:${selection.key}${reviewNote(model.task) !== null ? ':review' : ''}`; break;
       case 'gone': sig = `gone:${selection.key}`; break;
       case 'loading': sig = `load:${selection.key}`; break;
-      case 'waiting': sig = `wait:${selection.key}:${JSON.stringify(model.run)}:${model.task.name}`; break;
+      // Fix 1: Vermerk und Zustand gehören dazu – die Zeile „Auftrag prüfen …“ kommt und geht mit ihnen.
+      case 'waiting': sig = `wait:${selection.key}:${JSON.stringify(model.run)}:${model.task.name}:${reviewNote(model.task) !== null}:${model.task.active === false}`; break;
       case 'task': {
         const { runs, ...definition } = model.task;
         sig = `task:${JSON.stringify(definition)}`;

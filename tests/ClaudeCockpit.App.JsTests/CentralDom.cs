@@ -22,7 +22,7 @@
 //        fünfter Reiter „Statistik“ #central-tab-stats (E9D2, ohne Zahl und Punkt) und sein Bereich
 //        #central-panel-stats mit dem festen Gerüst aus central.html (Rollfläche, Kopf mit h1 und Chips, Quellen- und Zählzeile, Leisten,
 //        Sprungleiste, Inhalt mit drei stillen Platzhaltern, leerem Zustand und Abschnitten).
-// Stand: 2026-12-04
+// Stand: 2026-12-13
 namespace ClaudeCockpit.App.JsTests;
 
 internal static class CentralDom
@@ -357,6 +357,8 @@ internal static class CentralDom
           // Teil 7b, Task 3/7: Bereich „Aufgaben“ (CentralMessages.Accepts, Q-11; Pre-flight K-5) – ohne central-tasks-open
           'central-task-continue', 'task-run-now', 'task-stop', 'task-set-active', 'task-delete', 'task-save', 'task-preview', 'task-allow',
           'task-seen', 'task-detail', 'task-open-folder',
+          // Aufgaben-Freigaben, Task 10: Prüf-Dialog (CentralMessages.Accepts); Task 12B: Regelhinweise im Dialog „Erlauben“
+          'task-review', 'task-rule-check',
           // Teil 7a-2, Task 6: Rahmen (CentralMessages.Accepts)
           'central-frame-bounds', 'central-side-toggle', 'central-side-front', 'central-side-end', 'central-release', 'central-reframe',
           'central-area', 'central-side-with',

@@ -1,5 +1,5 @@
 // AutoTaskOutputReaderTests.cs – Ausgabe eines Laufs lesen (AutoTaskOutputReader)
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 using System.Text;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -55,6 +55,8 @@ public sealed class AutoTaskOutputReaderTests : IDisposable
 
     private const string DeniedWebFetch =
         """{"type":"system","subtype":"permission_denied","tool_name":"WebFetch","tool_use_id":"toolu_2","decision_reason_type":"asyncAgent","decision_reason":"no approval surface in this session; permission request denied automatically","message":"Permission for this tool use was denied.","uuid":"u-14","session_id":"6f1d2c3b-0a4e-4b5f-9c8d-7e6f5a4b3c2d"}""";
+
+    private const string AsyncReason = "no approval surface in this session; permission request denied automatically";
 
     private readonly TempDir _dir = new();
 
@@ -150,9 +152,9 @@ public sealed class AutoTaskOutputReaderTests : IDisposable
         Assert.Equal("abgelehnt", o.Summary);
         Assert.Equal("abgelehnt", o.ResultText);
         Assert.Null(o.ErrorText);
-        // Gleiche Paare (zweimal WebFetch auf example.com) nur einmal; Bash mit dem ersten Wort des Befehls.
+        // Gleiche Paare (zweimal WebFetch auf example.com) nur einmal, auch wenn nur die erste eine Meldung mit Begründung hat; Bash mit dem ersten Wort des Befehls.
         Assert.Equal<AutoTaskDenial>(
-            [new("WebFetch", "example.com"), new("Bash", "git", "  git push origin main"), new("mcp__pruefserver__suche", null)],
+            [new("WebFetch", "example.com", Reason: AsyncReason, ReasonType: "asyncAgent"), new("Bash", "git", "  git push origin main"), new("mcp__pruefserver__suche", null)],
             o.Denials);
         Assert.Equal("WebFetch", o.LastTool);
     }
@@ -165,7 +167,7 @@ public sealed class AutoTaskOutputReaderTests : IDisposable
         var o = AutoTaskOutputReader.Read(path, 1);
 
         Assert.Equal(AutoTaskRunState.Error, o.State);
-        Assert.Equal<AutoTaskDenial>([new("WebFetch", null)], o.Denials);
+        Assert.Equal<AutoTaskDenial>([new("WebFetch", null, Reason: AsyncReason, ReasonType: "asyncAgent")], o.Denials);
     }
 
     [Fact]
@@ -183,8 +185,8 @@ public sealed class AutoTaskOutputReaderTests : IDisposable
         }
         Assert.True(scan.LiveDenialsHeld <= AutoTaskOutputReader.MaxDenials, scan.LiveDenialsHeld.ToString());
 
-        var expected = new List<AutoTaskDenial> { new("Werkzeug0", null), new("WebFetch", null) };
-        for (var i = 1; expected.Count < AutoTaskOutputReader.MaxDenials; i++) expected.Add(new($"Werkzeug{i}", null));
+        var expected = new List<AutoTaskDenial> { new("Werkzeug0", null, Reason: AsyncReason, ReasonType: "asyncAgent"), new("WebFetch", null, Reason: AsyncReason, ReasonType: "asyncAgent") };
+        for (var i = 1; expected.Count < AutoTaskOutputReader.MaxDenials; i++) expected.Add(new($"Werkzeug{i}", null, Reason: AsyncReason, ReasonType: "asyncAgent"));
         Assert.Equal<AutoTaskDenial>(expected, scan.Outcome(1).Denials);
 
         // Mit einer Ergebnisnachricht ohne Liste zählen die Meldungen weiter als Ablehnung.
@@ -198,6 +200,115 @@ public sealed class AutoTaskOutputReaderTests : IDisposable
         Assert.Equal(AutoTaskRunState.ToolDenied, o.State);
         Assert.Equal(AutoTaskOutputReader.MaxDenials, o.Denials.Count);
         Assert.Equal(new AutoTaskDenial("Bash", "befehl0", "befehl0 x"), o.Denials[0]);
+    }
+
+    // ── Begründung an der Ablehnung ──
+
+    private static string DeniedMsg(string? id, string tool, object? type, object? reason)
+    {
+        var o = new Dictionary<string, object?> { ["type"] = "system", ["subtype"] = "permission_denied", ["tool_name"] = tool };
+        if (id is not null) o["tool_use_id"] = id;
+        if (type is not null) o["decision_reason_type"] = type;
+        if (reason is not null) o["decision_reason"] = reason;
+        return JsonSerializer.Serialize(o);
+    }
+
+    [Fact]
+    public void Begruendung_haengt_an_der_Ablehnung_mit_derselben_tool_use_id()
+    {
+        const string denials =
+            """[{"tool_name":"mcp__claude_ai_X__t","tool_use_id":"toolu_9","tool_input":{}},{"tool_name":"Bash","tool_use_id":"toolu_10","tool_input":{"command":"ls -la"}}]""";
+        var path = Write(Init, DeniedMsg("toolu_9", "mcp__claude_ai_X__t", "rule", "Organization policy requires approval"),
+            Result("success", false, result: "abgelehnt", denials: denials));
+
+        var o = AutoTaskOutputReader.Read(path, 0);
+
+        Assert.Equal<AutoTaskDenial>(
+            [new("mcp__claude_ai_X__t", null, Reason: "Organization policy requires approval", ReasonType: "rule"),
+             new("Bash", "ls", "ls -la")],
+            o.Denials);
+    }
+
+    [Fact]
+    public void Begruendung_ohne_tool_use_id_wird_nicht_zugeordnet()
+    {
+        const string denials = """[{"tool_name":"Bash","tool_input":{"command":"ls"}},{"tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":"pwd"}}]""";
+        var path = Write(Init, DeniedMsg(null, "Bash", "rule", "ohne Kennung"), Result("success", false, result: "x", denials: denials));
+
+        var o = AutoTaskOutputReader.Read(path, 0);
+
+        Assert.All(o.Denials, d => { Assert.Null(d.Reason); Assert.Null(d.ReasonType); });
+        Assert.Equal(2, o.Denials.Count);
+    }
+
+    [Fact]
+    public void Begruendung_gekuerzt_und_ohne_Steuerzeichen()
+    {
+        var reason = "ab\u0007c\nd" + new string('x', 1000);
+        var path = Write(Init, DeniedMsg("toolu_1", "Bash", "rule", reason),
+            Result("success", false, result: "x", denials: """[{"tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":"ls"}}]"""));
+
+        var d = Assert.Single(AutoTaskOutputReader.Read(path, 0).Denials);
+
+        Assert.NotNull(d.Reason);
+        Assert.Equal(AutoTaskOutputReader.ReasonMax, d.Reason!.Length);
+        Assert.EndsWith("…", d.Reason, StringComparison.Ordinal);
+        Assert.StartsWith("abc d", d.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain(d.Reason, c => char.IsControl(c));
+    }
+
+    [Fact]
+    public void Ohne_Liste_traegt_die_Meldung_ihre_Begruendung()
+    {
+        var path = Write(Init, DeniedMsg("toolu_3", "Edit", "rule", "Grund"));
+
+        var d = Assert.Single(AutoTaskOutputReader.Read(path, 1).Denials);
+
+        Assert.Equal(new AutoTaskDenial("Edit", null, Reason: "Grund", ReasonType: "rule"), d);
+    }
+
+    [Fact]
+    public void Begruendung_ist_kein_Text()
+    {
+        var path = Write(Init, DeniedMsg("toolu_3", "Edit", new { }, 5));
+
+        var d = Assert.Single(AutoTaskOutputReader.Read(path, 1).Denials);
+
+        Assert.Null(d.Reason);
+        Assert.Null(d.ReasonType);
+    }
+
+    [Fact]
+    public void Hoechstens_MaxDenials_Begruendungen()
+    {
+        var scan = new AutoTaskOutputReader.Scan();
+        scan.Line(Init);
+        for (var i = 0; i < 5_000; i++) scan.Line(DeniedMsg($"toolu_{i}", "Bash", "rule", "Grund " + i));
+        Assert.Equal(AutoTaskOutputReader.MaxDenials, scan.ReasonsHeld);
+    }
+
+    [Fact]
+    public void Der_erste_Grund_je_Kennung_gilt()
+    {
+        var path = Write(Init, DeniedMsg("toolu_1", "Bash", "a", "erster"), DeniedMsg("toolu_1", "Bash", "b", "zweiter"),
+            Result("success", false, result: "x", denials: """[{"tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":"ls"}}]"""));
+
+        var d = Assert.Single(AutoTaskOutputReader.Read(path, 0).Denials);
+
+        Assert.Equal(("erster", "a"), (d.Reason, d.ReasonType));
+    }
+
+    [Fact]
+    public void Entdoppeln_ohne_Begruendung_und_eine_spaetere_fuellt_auf()
+    {
+        // gleiche Paare ohne Grund erst, dann mit Grund -> ein Eintrag mit dem Grund.
+        const string denials =
+            """[{"tool_name":"Bash","tool_use_id":"toolu_a","tool_input":{"command":"ls"}},{"tool_name":"Bash","tool_use_id":"toolu_b","tool_input":{"command":"ls"}}]""";
+        var path = Write(Init, DeniedMsg("toolu_b", "Bash", "rule", "Grund B"), Result("success", false, result: "x", denials: denials));
+
+        var d = Assert.Single(AutoTaskOutputReader.Read(path, 0).Denials);
+
+        Assert.Equal(new AutoTaskDenial("Bash", "ls", "ls", Reason: "Grund B", ReasonType: "rule"), d);
     }
 
     [Fact]

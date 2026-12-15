@@ -5,7 +5,7 @@
 //        agent-window-open und agent-window-target tragen optional bzw. immer „frame“ (null oder „background“).
 //        Terminalbezogene Nachrichten tragen die Terminal-Kennung `term`.
 //        Die Link-Regeln stehen in UrlPolicy.cs.
-// Stand: 2026-12-10
+// Stand: 2026-12-13
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Agents;
@@ -346,7 +346,17 @@ public sealed record TaskPreviewRequest(AutoTaskSchedule? Schedule, string? Erro
 /// <summary>„Erlauben und erneut starten“: Regeln für „Erlaubte Werkzeuge“ (1–100, je 1–500 Zeichen, nicht nur Leerraum,
 /// ohne Steuerzeichen), dann ein Lauf. Gespeichert als <see cref="ValueList"/> (Vergleich nach Inhalt). <paramref name="RunId"/> =
 /// der Lauf, in dessen Detail der Knopf steht; null = keiner genannt.</summary>
-public sealed record TaskAllowMessage(string TaskId, IReadOnlyList<string> Rules, string? RunId = null) : WebMessage
+public sealed record TaskAllowMessage(string TaskId, IReadOnlyList<string> Rules, string? RunId = null, ApprovalMode? Approval = null) : WebMessage
+{
+    public IReadOnlyList<string> Rules { get; init => field = new ValueList(value ?? throw new ArgumentNullException(nameof(Rules))); } =
+        new ValueList(Rules ?? throw new ArgumentNullException(nameof(Rules)));
+}
+
+/// <summary>Prüf-Aktion im Dialog „Auftrag prüfen“.</summary>
+public sealed record TaskReviewMessage(string TaskId, AutoTaskReviewAction Action, DateTimeOffset? ChangedAt = null) : WebMessage;
+
+/// <summary>Regelhinweise für Entwurfsregeln.</summary>
+public sealed record TaskRuleCheckMessage(IReadOnlyList<string> Rules) : WebMessage
 {
     public IReadOnlyList<string> Rules { get; init => field = new ValueList(value ?? throw new ArgumentNullException(nameof(Rules))); } =
         new ValueList(Rules ?? throw new ArgumentNullException(nameof(Rules)));
@@ -939,6 +949,8 @@ public static partial class WebMessageParser
             TaskSaveMessage => "task-save",
             TaskPreviewRequest => "task-preview",
             TaskAllowMessage => "task-allow",
+            TaskReviewMessage => "task-review",
+            TaskRuleCheckMessage => "task-rule-check",
             TaskSeenMessage => "task-seen",
             TaskDetailRequest => "task-detail",
             TaskContinueMessage => "task-continue",
@@ -1584,9 +1596,17 @@ public static partial class WebMessageParser
             ? new TaskPreviewRequest(AutoTaskStore.ReadDraftSchedule(schedule, out var scheduleError), scheduleError, ReadPreviewFolder(m))
             : null,
         // runId wahlweise (der Lauf, in dessen Detail der Knopf steht); ungültig → verworfen.
-        "task-allow" => ReadTaskId(m) is { } allowId && ReadTaskRules(m) is { } rules && ReadOptionalRunId(m, out var allowRun)
-            ? new TaskAllowMessage(allowId, rules, allowRun)
+        // approval wahlweise, nur "auto"; mit "auto" darf rules leer sein.
+        "task-allow" => ReadTaskId(m) is { } allowId && ReadOptionalRunId(m, out var allowRun) && ReadAllowApproval(m, out var allowApproval)
+                        && ReadTaskRules(m, allowEmpty: allowApproval is not null) is { } rules
+            ? new TaskAllowMessage(allowId, rules, allowRun, allowApproval)
             : null,
+        // action genau activate/revert/dismiss, changedAt wie bei task-set-active.
+        "task-review" => ReadTaskId(m) is { } reviewId && ReadReviewAction(m) is { } reviewAction && ReadOptionalTime(m, "changedAt", out var reviewChanged)
+            ? new TaskReviewMessage(reviewId, reviewAction, reviewChanged)
+            : null,
+        // 0–100 echte Regeln wie bei task-allow mit Modus; Leerraum verwirft die Nachricht.
+        "task-rule-check" => ReadTaskRules(m, allowEmpty: true) is { } checkRules ? new TaskRuleCheckMessage(checkRules) : null,
         "task-seen" => ReadTaskId(m) is { } seenId && ReadRunId(m) is { } seenRun ? new TaskSeenMessage(seenId, seenRun) : null,
         "task-detail" => ReadTaskId(m) is { } detailId && ReadRunId(m) is { } detailRun ? new TaskDetailRequest(detailId, detailRun) : null,
         "task-continue" => ReadTaskId(m) is { } continueId && ReadRunId(m) is { } continueRun
@@ -1638,14 +1658,32 @@ public static partial class WebMessageParser
         return true;
     }
 
-    /// <summary><c>rules</c> von <c>task-allow</c>: JSON-Array aus 1–100 echten Texten mit je 1–500 Zeichen, nicht nur
+    /// <summary>Wahlweise <c>approval</c> von <c>task-allow</c>: fehlt oder null → true mit null;
+    /// genau der Text <c>"auto"</c> (ordinal) → true mit <see cref="ApprovalMode.Auto"/>; jede andere Form → false (verworfen;
+    /// nie ein anderer Modus, nie still „ohne Modus“).</summary>
+    private static bool ReadAllowApproval(JsonElement m, out ApprovalMode? approval)
+    {
+        approval = null;
+        if (!m.TryGet("approval", out var v) || v.ValueKind == JsonValueKind.Null) return true;
+        if (!v.TryGetString(out var text) || !string.Equals(text, "auto", StringComparison.Ordinal)) return false;
+        approval = ApprovalMode.Auto;
+        return true;
+    }
+
+    /// <summary><c>action</c> von <c>task-review</c>: echter JSON-Text, genau einer der Namen aus
+    /// <see cref="AutoTaskReviewCodes.TryParseAction"/>; sonst null.</summary>
+    private static AutoTaskReviewAction? ReadReviewAction(JsonElement m) =>
+        m.TryGet("action", out var v) && v.TryGetString(out var name) && AutoTaskReviewCodes.TryParseAction(name, out var action) ? action : null;
+
+    /// <summary><c>rules</c> von <c>task-allow</c> und <c>task-rule-check</c>: JSON-Array aus 1–100 (mit
+    /// <c>allowEmpty</c>: 0–100) echten Texten mit je 1–500 Zeichen, nicht nur
     /// Leerraum, ohne Steuerzeichen (wie AutoTaskRequest es verlangt); sonst null. Ob eine Regel als Regel gilt, prüft
     /// AutoTask.Validate beim Ausführer.</summary>
-    private static string[]? ReadTaskRules(JsonElement m)
+    private static string[]? ReadTaskRules(JsonElement m, bool allowEmpty = false)
     {
         if (!m.TryGet("rules", out var v) || v.ValueKind != JsonValueKind.Array) return null;
         var count = v.GetArrayLength();
-        if (count is 0 or > AutoTaskStore.DraftMaxRules) return null;
+        if (count > AutoTaskStore.DraftMaxRules || (count == 0 && !allowEmpty)) return null;
         var rules = new string[count];
         var i = 0;
         foreach (var e in v.EnumerateArray())
@@ -2442,6 +2480,28 @@ public static string BannerClear(string scope) => Serialize(new { type = "banner
             claudeError = d.ClaudeError,
             folderHint = d.FolderHint,
             notStarted = d.NotStarted,
+        });
+    }
+
+    /// <summary>Antwort auf <c>task-review</c>: <c>result</c> ist ein Code aus
+    /// <see cref="AutoTaskReviewCodes"/>, <c>action</c> der Name aus <see cref="AutoTaskReviewCodes.ActionName"/> (nie die
+    /// Zahl des Enums), <c>fields</c> immer eine Liste (nur bei <c>beforeInvalid</c> nicht leer). Nie Name, Auftrag oder Regeln.</summary>
+    public static string TaskReviewResult(string taskId, AutoTaskReviewAction action, string result, IReadOnlyList<string>? fields = null)
+    {
+        ArgumentNullException.ThrowIfNull(taskId);
+        ArgumentNullException.ThrowIfNull(result);
+        return Serialize(new { type = "task-review-result", taskId, action = AutoTaskReviewCodes.ActionName(action), result, fields = fields ?? [] });
+    }
+
+    /// <summary>Antwort auf <c>task-rule-check</c>: je Regel der Anfrage <c>rule</c>, <c>codes</c>
+    /// (<see cref="AutoTaskRuleHints"/>) und <c>broad</c>, in der Reihenfolge der Anfrage; nie ein Satz.</summary>
+    public static string TaskRuleHints(IReadOnlyList<AutoTaskRuleHint> hints)
+    {
+        ArgumentNullException.ThrowIfNull(hints);
+        return Serialize(new
+        {
+            type = "task-rule-hints",
+            hints = hints.Select(h => new { rule = h.Rule, codes = h.Codes, broad = h.Broad }).ToList(),
         });
     }
 

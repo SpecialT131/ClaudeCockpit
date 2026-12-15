@@ -1,5 +1,5 @@
 // CentralTasksFormatTests.cs – Tests der reinen Regeln des Bereichs „Aufgaben“ der Zentrale
-// Stand: 2026-12-04
+// Stand: 2026-12-13
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -322,7 +322,8 @@ public sealed class CentralTasksFormatTests
 
     /// <summary>Wie Check, dazu tasks-format.js (taskActions mit dem Wortlaut der Zentrale, wie ihn die Seite gibt).</summary>
     private static void CheckDetail(string body) =>
-        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "central-tasks-format.js", "tasks-format.js").Check(Data + """
+        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "central-tasks-format.js", "tasks-format.js", "texts/task-review.js",
+            "texts/task-rules.js").Check(Data + """
             const actsOf = (t, f = {}) => taskActions(t, { selectionKind: 'task', runner: 'self', hasForm: true, texts: CENTRAL_PAGE_TEXTS, ...f });
             const btns = view => view.buttons.map(b => [b.act, b.label, !!b.primary, b.reason]);
 
@@ -378,12 +379,11 @@ public sealed class CentralTasksFormatTests
         const rv = taskDetailView(review, { nowMs: NOW, actions: actsOf(review), runner: 'self' });
         eq([rv.icon, rv.tone, rv.chips[0].text, rv.chips[0].tone, rv.callout.level, rv.callout.icon, rv.callout.title, rv.callout.text], ['\uE7BA', 'review',
           'Bitte prüfen', 'review', 'warn', '\uE7BA', 'Von Claude geändert – bitte prüfen',
-          'Claude hat den Auftrag geändert, deshalb ist die Aufgabe pausiert. Lies den Auftrag unten; „Geprüft, aktivieren“ gibt sie wieder frei – es zählt der nächste Termin.'],
-          'bitte prüfen: Kasten Warnung');
-        eq(btns(rv), [['activate', 'Geprüft, aktivieren', true, null], ['edit', 'Bearbeiten', false, null],
-          ['run-now', 'Jetzt starten', false, 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.'], ['reveal', 'Im Explorer zeigen', false, null],
-          ['more', 'Weitere Aktionen', false, null]], '„Geprüft, aktivieren“; „Jetzt starten“ gesperrt mit Grund');
-        eq([rv.buttons[0].title, rv.prompt.review, rv.prompt.clamp], ['Claudes geänderter Auftrag gilt damit als geprüft; es zählt der nächste Termin', true, false],
+          taskReviewTexts.callout.paused], 'bitte prüfen: Kasten Warnung (Text aus dem Textmodul des Prüf-Dialogs)');
+        eq(btns(rv), [['review', 'Auftrag prüfen …', true, null], ['edit', 'Bearbeiten', false, null],
+          ['run-now', 'Jetzt starten', false, 'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.'], ['reveal', 'Im Explorer zeigen', false, null],
+          ['more', 'Weitere Aktionen', false, null]], '„Auftrag prüfen …“ primär (Task 11B); „Jetzt starten“ gesperrt mit Grund');
+        eq([rv.buttons[0].title, rv.prompt.review, rv.prompt.clamp], [taskReviewTexts.entry.title, true, false],
           'Auftrag bei „bitte prüfen“ immer ganz offen');
         eq(taskDetailView(task('d0000007', { prompt: long }), { nowMs: NOW, actions: actsOf(task('d0000007')) }).prompt.clamp, true, 'über 16 Zeilen: zugeklappt');
         const none = taskDetailView(t, { nowMs: NOW, actions: actsOf(t, { runner: 'none' }), runner: 'none' });
@@ -425,8 +425,8 @@ public sealed class CentralTasksFormatTests
           { icon: '\uE9CE', tone: 'unknown', name: 'x', word: 'seltsam' }]], 'MCP-Server mit Symbolen aus 4.12');
         const review = task('e0000002', { name: 'Geprüft?', needsReview: true, active: false });
         const rv = view({ ...denied, taskId: review.id }, { task: review });
-        eq([rv.callout.text, rv.callout.action, btns(rv)], ['Claude durfte in diesem Lauf ein Werkzeug nicht benutzen. Erst prüfen und aktivieren – Claude hat den Auftrag geändert.',
-          { act: 'review', label: 'Auftrag prüfen' }, [['continue', 'Im Gespräch fortsetzen', false, null], ['reveal', 'Im Explorer zeigen', false, null]]],
+        eq([rv.callout.text, rv.callout.action, btns(rv)], ['Claude durfte in diesem Lauf ein Werkzeug nicht benutzen. Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.',
+          { act: 'review', label: 'Auftrag prüfen …' }, [['continue', 'Im Gespräch fortsetzen', false, null], ['reveal', 'Im Explorer zeigen', false, null]]],
           'bitte prüfen: kein „Erlauben …“, der Grund und „Auftrag prüfen“ im Kasten, keine gefüllte Hauptaktion (UX K5)');
         eq(rv.lock, true, 'der Satz trägt die Sperre (Fokusersatz)');
         const two = view(det('toolDenied', { denials: [{ tool: 'A' }, { tool: 'B' }] }));
@@ -500,6 +500,17 @@ public sealed class CentralTasksFormatTests
         eq([clean.denials[0].rules, clean.denials[0].folderChange, clean.folderHint], [['Bash(npm *)'], false, null], 'nur nicht leere Texte; Wahrheitswert nur bei true; leerer Hinweis ist keiner');
         """);
 
+    [Fact]   // gleiche Einträge wie das Fenster (denialNotes); ohne die neuen Felder kein Schlüssel notes (alte Form)
+    public void Lauf_mit_Konnektor_und_Begruendung() => CheckDetail(DenialRig + """
+        const D = taskRulesTexts.denial;
+        const v = view(det([{ ...NPM, broadRules: ['Bash'], coveredBy: 'mcp__claude_ai_X__*', connector: true, reason: 'Organization policy requires approval', reasonType: 'rule' }, NPM, CD]));
+        eq(v.denials[0].notes, [{ kind: 'broader', text: D.broader, rules: ['Bash'] },
+          { kind: 'covered', text: D.covered({ rule: 'mcp__claude_ai_X__*' }) + ' ' + D.coveredConnector },
+          { kind: 'reason', text: 'Organization policy requires approval' }], 'Einträge wie denialNotes');
+        eq([Object.hasOwn(v.denials[1], 'notes'), Object.hasOwn(v.denials[2], 'notes')], [false, false], 'alte Form: kein Schlüssel notes');
+        eq(view(det([{ ...NPM, connector: true }])).denials[0].notes, [{ kind: 'connector', text: D.connector }], 'Konnektor allein');
+        """);
+
     [Fact]
     public void RunDetail_alte_Form() => CheckDetail(DenialRig + """
         const v = view(det([{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }, { tool: 'Read' }]));
@@ -512,12 +523,14 @@ public sealed class CentralTasksFormatTests
 
     [Fact]
     public void Callout_ohne_Regel_mit_Hinweis() => CheckDetail(DenialRig + """
-        const v = view(det([CD], { folderHint: 'Hinweis' }));
-        eq(v.callout.text, 'Claude durfte in diesem Lauf ein Werkzeug nicht benutzen. Keine Regel hilft – gib den Hinweis unten der Sitzung, die die Aufgabe angelegt hat.', 'Satz mit Hinweis');
-        eq([v.callout.title, v.callout.level, v.buttons[0].act, v.buttons[0].reason], ['Werkzeug abgelehnt', 'warn', 'allow',
-          'Für diese Ablehnungen gibt es keine passende Regel – siehe den Hinweis zum Auftrag.'], '„Erlauben …“ gesperrt mit dem Grund aus taskActions');
+        const v = view(det([{ ...CD, broadRules: ['Bash'] }], { folderHint: 'Hinweis' }));
+        eq(v.callout.text, 'Claude durfte in diesem Lauf ein Werkzeug nicht benutzen. ' + taskRulesTexts.denial.calloutNoRule, 'Satz mit Hinweis');
+        eq(taskRulesTexts.denial.calloutNoRule, 'Keine enge Regel hilft – gib den Hinweis unten der Sitzung, die die Aufgabe angelegt hat, oder erlaube breiter über „Erlauben und erneut starten …“.',
+          'Wortlaut aus dem Textmodul');
+        eq([v.callout.title, v.callout.level, v.buttons[0].act, v.buttons[0].reason, v.buttons[0].primary], ['Werkzeug abgelehnt', 'warn', 'allow', null, true],
+          '„Erlauben …“ frei (taskActions ohne noRulesHint)');
         const rv = view(det([CD], { folderHint: 'Hinweis' }), task('e0000010', { needsReview: true, active: false }));
-        eq(rv.callout.text.endsWith('Erst prüfen und aktivieren – Claude hat den Auftrag geändert.'), true, 'bitte prüfen geht vor');
+        eq(rv.callout.text.endsWith('Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.'), true, 'bitte prüfen geht vor');
         eq(view(det([], { folderHint: 'Hinweis' })).callout.text.endsWith('Für diesen Lauf sind keine abgelehnten Werkzeuge gespeichert – es gibt keine Regel zum Übernehmen.'), true,
           'ohne Ablehnungen wie heute');
         """);
@@ -525,8 +538,11 @@ public sealed class CentralTasksFormatTests
     [Fact]
     public void Callout_ohne_Regel_ohne_Hinweis() => CheckDetail(DenialRig + """
         const v = view(det([{ ...CD, folderChange: false }]));
-        eq([v.folderHint, v.callout.text], [null, 'Claude durfte in diesem Lauf ein Werkzeug nicht benutzen. Für diese Ablehnungen gibt es keine passende Regel.'], 'Satz ohne Hinweis');
-        eq(v.buttons[0].reason, 'Für diese Ablehnungen gibt es keine passende Regel.', 'Grund der Sperre');
+        eq([v.folderHint, v.callout.text], [null, 'Claude durfte in diesem Lauf ein Werkzeug nicht benutzen. ' + taskRulesTexts.denial.calloutNoRulePlain],
+          'Satz ohne Hinweis');
+        eq(taskRulesTexts.denial.calloutNoRulePlain, 'Für diese Ablehnungen gibt es keine enge Regel – „Erlauben und erneut starten …“ bietet breitere an.',
+          'Wortlaut aus dem Textmodul');
+        eq([v.buttons[0].act, v.buttons[0].reason], ['allow', null], '„Erlauben …“ frei');
         """);
 
     [Fact]
@@ -547,8 +563,8 @@ public sealed class CentralTasksFormatTests
         eq(items(taskMenuItems(paused, actsOf(paused)))[2], ['activate', 'Aktivieren', null, false], 'pausiert: „Aktivieren“');
         const review = task('f0000003', { active: false, needsReview: true });
         const rv = taskMenuItems(review, actsOf(review));
-        eq([items(rv)[0], items(rv)[2], rv[0].title], [['run-now', 'Jetzt starten', 'Strg+Eingabe', true], ['review', 'Auftrag prüfen', null, false],
-          'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.'], 'bitte prüfen: „Jetzt starten“ gesperrt, „Auftrag prüfen“ statt „Aktivieren“');
+        eq([items(rv)[0], items(rv)[2], rv[0].title], [['run-now', 'Jetzt starten', 'Strg+Eingabe', true], ['review', 'Auftrag prüfen …', null, false],
+          'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.'], 'bitte prüfen: „Jetzt starten“ gesperrt, „Auftrag prüfen“ statt „Aktivieren“');
         const t = task('f0000004', { runs: [run('r2', 'running'), run('r1', 'toolDenied')] });
         const runItems = (r, f = {}) => items(runMenuItems(r, t, { actions: actsOf(t, { selectionKind: 'run', detail: f.detail ?? null }), selected: f.selected === true }));
         eq(runItems(t.runs[1]), [['continue', 'Im Gespräch fortsetzen', null, false], ['allow', 'Erlauben und erneut starten …', null, false], '—',
@@ -562,6 +578,74 @@ public sealed class CentralTasksFormatTests
         eq(items(runMenuItems(rt.runs[0], rt, { actions: actsOf(rt, { selectionKind: 'run' }) })).map(i => i[0] ?? i),
           ['continue', '—', 'to-task'], 'bitte prüfen: kein „Erlauben …“');
         eq(items(runMenuItems(run(null, 'waiting'), t, { actions: actsOf(t) })), [['to-task', 'Zur Aufgabe', null, false]], 'eingereiht: nur „Zur Aufgabe“');
+        """);
+
+    [Fact]   // Detail bei Vermerk – „Auftrag prüfen …“ primär; aktiv behält „Pausieren“, pausiert hat nur den Einstieg
+    public void Detail_bei_Vermerk_mit_Auftrag_pruefen() => CheckDetail("""
+        const paused = task('i0000001', { active: false, needsReview: true, claudeChangedAt: loc(21, '11:05') });
+        const active = task('i0000002', { active: true, needsReview: true, claudeChangedAt: loc(21, '11:05'), nextRuns: [loc(21, '17:00')] });
+        const view = t => taskDetailView(t, { nowMs: NOW, actions: actsOf(t), runner: 'self' });
+        const pv = view(paused);
+        const av = view(active);
+        eq(pv.buttons.map(b => b.act), ['review', 'edit', 'run-now', 'reveal', 'more'], 'pausiert + Vermerk: der Einstieg vorn, kein „Aktivieren“');
+        eq(av.buttons.map(b => b.act), ['review', 'edit', 'pause', 'run-now', 'reveal', 'more'],
+          'aktiv + Vermerk: der Einstieg vorn, „Pausieren“ bleibt erreichbar (Ruling P2, D3 umgekehrt)');
+        eq([pv.buttons[0].label, pv.buttons[0].primary, pv.buttons[0].reason, pv.buttons[0].title, pv.buttons[0].icon],
+          [taskReviewTexts.entry.label, true, null, taskReviewTexts.entry.title, '\uE73E'], 'Einstieg: Wort aus dem Textmodul, primär, frei');
+        eq([av.buttons[0].primary, av.buttons.filter(b => b.primary).length, av.buttons[2].primary, av.buttons[2].reason, av.buttons[2].label],
+          [true, 1, false, null, 'Pausieren'], 'nur der Einstieg ist gefüllt; „Pausieren“ nie gesperrt und nie gefüllt');
+        eq([pv.callout.level, pv.callout.title, pv.callout.text, pv.callout.action ?? null],
+          ['warn', 'Von Claude geändert – bitte prüfen', taskReviewTexts.callout.paused, null], 'Kasten pausiert (Wortlaut des Prüf-Dialogs)');
+        eq([av.callout.level, av.callout.text, av.tone, av.chips[0].text], ['warn', taskReviewTexts.callout.active, 'review', 'Bitte prüfen'],
+          'Kasten aktiv: „… ist die Aufgabe pausiert“ steht dort nicht');
+        eq([pv.buttons[2].reason, av.buttons[3].reason], [taskReviewTexts.entry.lock, taskReviewTexts.entry.lock], '„Jetzt starten“ gesperrt mit entry.lock');
+        eq([pv.prompt.review, av.prompt.review, av.prompt.clamp], [true, true, false], 'Auftrag ganz gezeigt');
+        const running = { ...active, runs: [run('r1', 'running', { started: loc(21, '12:05') })] };
+        eq(view(running).buttons.map(b => b.act), ['stop', 'review', 'edit', 'pause', 'run-now', 'reveal', 'more'], 'mit laufendem Lauf: „Stoppen“ vorn');
+        eq(view({ ...paused, runs: running.runs }).buttons.map(b => b.act), ['stop', 'review', 'edit', 'run-now', 'reveal', 'more'], 'pausiert mit Lauf: „Stoppen“ vorn');
+        const noForm = taskDetailView(paused, { nowMs: NOW, actions: actsOf(paused, { hasForm: false }), runner: 'self' }).buttons[0];
+        eq([noForm.act, noForm.reason], ['review', 'Das Formular für Aufgaben ist noch nicht da.'], 'ohne Formular gesperrt mit Grund');
+        // alte Form: ohne Vermerk wie in 1.4.0
+        const old = task('i0000003', { active: false });
+        eq(btns(view(old)).map(b => b[0]), ['activate', 'run-now', 'edit', 'reveal', 'more'], 'alte Form, pausiert ohne Vermerk: „Aktivieren“');
+        eq(btns(view(task('i0000004'))).map(b => b[0]), ['run-now', 'edit', 'pause', 'reveal', 'more'], 'alte Form, aktiv ohne Vermerk');
+        eq(view(old).buttons.some(b => b.act === 'review'), false, 'kein Einstieg ohne Vermerk');
+        """);
+
+    [Fact]   // Kasten eines Laufs und eines eingereihten Laufs bei Vermerk führen zum Dialog
+    public void Lauf_und_Eingereiht_bei_Vermerk_fuehren_zum_Dialog() => CheckDetail("""
+        const review = task('j0000001', { active: false, needsReview: true, claudeChangedAt: loc(21, '11:05'), runs: [run(null, 'waiting', { started: null, manual: true })] });
+        const w = waitingDetailView(review, review.runs[0], NOW);
+        eq(w.callout.action, { act: 'review', label: 'Auftrag prüfen …' }, 'eingereiht: Textknopf im Kasten');
+        eq([w.callout.level, w.callout.title, w.callout.text], ['warn', 'Von Claude geändert – bitte prüfen', taskReviewTexts.callout.paused], 'Kasten eingereiht, pausiert');
+        const act = { ...review, active: true };
+        eq(waitingDetailView(act, act.runs[0], NOW).callout.text, taskReviewTexts.callout.active, 'Kasten eingereiht, aktiv');
+        const plain = task('j0000002', { runs: [run(null, 'waiting', { started: null, manual: true })] });
+        eq(waitingDetailView(plain, plain.runs[0], NOW).callout ?? null, null, 'alte Form: ohne Vermerk kein Kasten');
+        eq(Object.keys(waitingDetailView(plain, plain.runs[0], NOW)).includes('callout'), false, 'alte Form: Form des Ergebnisses unverändert');
+        const done = { taskId: review.id, runId: 'r1', state: 'done', ended: loc(21, '02:04'), canContinue: true, denials: [] };
+        const rv = runDetailView({ task: review, run: null, detail: done, nowMs: NOW, runner: 'self',
+          actions: taskActions(review, { selectionKind: 'run', runner: 'self', hasForm: true, texts: CENTRAL_PAGE_TEXTS, detail: done }) });
+        eq(rv.callout, null, 'ein fertiger Lauf trägt keinen Kasten (nur Zustände mit Kasten führen zum Dialog)');
+        const stopped = runDetailView({ task: review, run: null, detail: { ...done, state: 'stopped' }, nowMs: NOW, runner: 'self', actions: null });
+        eq(stopped.callout.action, { act: 'review', label: 'Auftrag prüfen …' }, 'Kasten eines Laufs: dasselbe Wort');
+        """);
+
+    [Fact]
+    public void Kontextmenue_Auftrag_pruefen() => CheckDetail("""
+        const idsOf = list => list.filter(i => i.kind !== 'separator').map(i => i.id);
+        const paused = task('k0000001', { active: false, needsReview: true, claudeChangedAt: loc(21, '11:05') });
+        const active = task('k0000002', { active: true, needsReview: true, claudeChangedAt: loc(21, '11:05') });
+        const pm = taskMenuItems(paused, actsOf(paused));
+        const am = taskMenuItems(active, actsOf(active));
+        eq(idsOf(pm), ['run-now', 'edit', 'review', 'reveal', 'remove'], 'pausiert + Vermerk: nur „Auftrag prüfen …“, kein „Aktivieren“');
+        eq(idsOf(am), ['run-now', 'edit', 'review', 'pause', 'reveal', 'remove'], 'aktiv + Vermerk: „Auftrag prüfen …“ und „Pausieren“ (nie schwerer als 1.4.0)');
+        eq([pm[2].id, pm[2].label, pm[2].disabled], ['review', 'Auftrag prüfen …', false], 'Eintrag review');
+        const pause = am.find(i => i.id === 'pause');
+        eq([pause.label, pause.disabled, pause.title ?? null], ['Pausieren', false, null], '„Pausieren“ frei');
+        const noForm = taskMenuItems(paused, actsOf(paused, { hasForm: false })).find(i => i.id === 'review');
+        eq([noForm.disabled, noForm.title], [true, 'Das Formular für Aufgaben ist noch nicht da.'], 'ohne Formular gesperrt mit Grund');
+        eq(idsOf(taskMenuItems(task('k0000003', { active: false }), actsOf(task('k0000003', { active: false })))), ['run-now', 'edit', 'activate', 'reveal', 'remove'], 'alte Form: „Aktivieren“');
         """);
 
     [Fact]   // 4.8: Ordner-Chips der Zentrale – zuerst die Projekte des Bands (zuletzt aktive fünf; Nebeneinander: die Spalten), dann Ordner anderer Aufgaben
@@ -581,14 +665,14 @@ public sealed class CentralTasksFormatTests
 
     [Fact]
     public void Wortlaut_der_Seite_in_der_Zentrale() => Check("""
-        eq([CENTRAL_PAGE_TEXTS.noDenials, CENTRAL_PAGE_TEXTS.continueLoading, CENTRAL_PAGE_TEXTS.reviewShow, CENTRAL_PAGE_TEXTS.reviewLock,
+        eq([CENTRAL_PAGE_TEXTS.noDenials, CENTRAL_PAGE_TEXTS.continueLoading, CENTRAL_PAGE_TEXTS.reviewLock,
             CENTRAL_PAGE_TEXTS.continueRunning, CENTRAL_PAGE_TEXTS.continueNoSession, CENTRAL_PAGE_TEXTS.noTask],
           ['Für diesen Lauf sind keine abgelehnten Werkzeuge gespeichert – es gibt keine Regel zum Übernehmen.', 'Erst möglich, wenn der Lauf geladen ist.',
-            'Claude hat den Auftrag geändert – lies ihn im Detail und gib die Aufgabe dann mit „Geprüft, aktivieren“ frei.',
-            'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.', 'Erst nach dem Ende des Laufs möglich.',
+            'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.', 'Erst nach dem Ende des Laufs möglich.',
             'Ohne Sitzungskennung (Lauf ohne Ergebnis) lässt sich der Lauf nicht fortsetzen.', 'Erst in der Liste eine Aufgabe wählen.'], 'Sätze');
         eq(Object.values(CENTRAL_PAGE_TEXTS).filter(v => typeof v === 'string' && /[▶⏸⚠✕✓]/.test(v)), [], 'keine Zeichen (Nachtrag 9)'); // Zeichen: Abwesenheit
         eq(Object.isFrozen(CENTRAL_PAGE_TEXTS), true, 'eingefroren');
+        eq(['reviewShow', 'reviewResume'].filter(k => k in CENTRAL_PAGE_TEXTS), [], 'Task 11B: die alten Sätze zu „Geprüft, aktivieren“ entfallen');
         """);
 
     [Fact]
@@ -599,7 +683,7 @@ public sealed class CentralTasksFormatTests
           ['stop', 'activate', 'run-now', 'edit', 'reveal', 'more'], 'pausiert mit laufendem Lauf: „Stoppen“ zuerst');
         const reviewBusy = task('h0000002', { active: false, needsReview: true, runs: [run('r1', 'running', { started: loc(21, '12:05') })] });
         eq(btns(taskDetailView(reviewBusy, { nowMs: NOW, actions: actsOf(reviewBusy), runner: 'self' })).map(b => b[0]),
-          ['stop', 'activate', 'edit', 'run-now', 'reveal', 'more'], 'bitte prüfen mit laufendem Lauf: „Stoppen“ zuerst');
+          ['stop', 'review', 'edit', 'run-now', 'reveal', 'more'], 'bitte prüfen mit laufendem Lauf: „Stoppen“ zuerst');
         // R8-2: „Werkzeug abgelehnt“ ohne gespeicherte Ablehnungen – der Kasten nennt den Grund statt des „Erlauben …“-Satzes.
         const t = task('h0000003', { name: 'Nachtbuild' });
         const det = (state, f = {}) => ({ taskId: t.id, runId: 'r1', state, scheduled: loc(21, '02:00'), started: loc(21, '02:00'), ended: loc(21, '02:04'),
@@ -618,7 +702,7 @@ public sealed class CentralTasksFormatTests
         // UX K5: jeder Kasten eines Laufs bei „bitte prüfen“ führt zum Auftrag; keine gefüllte Hauptaktion.
         const review = task('h0000004', { name: 'Geprüft?', needsReview: true, active: false });
         const stopped = view(det('stopped', { taskId: review.id }), review);
-        eq([stopped.callout.title, stopped.callout.action, btns(stopped).map(b => b[2])], ['Gestoppt', { act: 'review', label: 'Auftrag prüfen' }, [false, false]],
+        eq([stopped.callout.title, stopped.callout.action, btns(stopped).map(b => b[2])], ['Gestoppt', { act: 'review', label: 'Auftrag prüfen …' }, [false, false]],
           'gestoppt bei „bitte prüfen“: „Auftrag prüfen“ im Kasten');
         eq([view(det('done')).callout, btns(view(det('done')))[0][2]], [null, true], 'ohne „bitte prüfen“ wie bisher');
         // UX K8: Titel eines laufenden Laufs mit der Startzeit (wie beendet), die Dauer trägt der Chip.

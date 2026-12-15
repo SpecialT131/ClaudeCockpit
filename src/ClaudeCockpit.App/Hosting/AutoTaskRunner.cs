@@ -1,5 +1,5 @@
 // AutoTaskRunner.cs – Ausführer der automatischen Aufgaben: genau ein Cockpit je Benutzer startet die Läufe
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
@@ -451,12 +451,14 @@ internal sealed class AutoTaskRunner : IDisposable
                     break;
                 case AutoTaskRequest.RunNow when !enabled:
                 case AutoTaskRequest.AllowAndRun when !enabled:
+                case AutoTaskRequest.AllowAutoAndRun when !enabled:   // F1 angenommen
                     PostLog(false, $"Aufgaben: Anfrage „{request.Kind}“ für {request.TaskId} verworfen (in diesem Cockpit ausgeschaltet).");
                     break;
                 case AutoTaskRequest.RunNow:
                     EnqueueManual(request.TaskId);
                     break;
                 case AutoTaskRequest.AllowAndRun:
+                case AutoTaskRequest.AllowAutoAndRun:   // dazu der Freigabemodus „Automatisch“
                     AllowAndRun(request);
                     break;
             }
@@ -497,9 +499,12 @@ internal sealed class AutoTaskRunner : IDisposable
         {
             if (!string.Equals(task.Id, request.TaskId, StringComparison.Ordinal)) return task;
             found = true;
-            var allowed = AutoTaskRunPolicy.AllowRulesWithReason(task, request.Rules!, runStarted, out rejection);   // frisch gelesene Aufgabe
-            // „übernommen“ nur bei neuen Regeln – fällt nur der Vermerk „von Claude“, waren sie schon vorhanden.
-            changed = !allowed.AllowedTools.SequenceEqual(task.AllowedTools, StringComparer.Ordinal);
+            // der Modus nur aus der Art der Anfrage (request.Approval: „Automatisch“ bei
+            // allow-auto-and-run, sonst null = der Modus der Aufgabe bleibt); dieselben Prüfungen, Regeln und Modus gemeinsam.
+            var allowed = AutoTaskRunPolicy.AllowRulesWithReason(task, request.Rules!, request.Approval, runStarted, out rejection);   // frisch gelesene Aufgabe
+            // „übernommen“ nur bei neuen Regeln oder neuem Modus – fällt nur der Vermerk „von Claude“,
+            // waren sie schon vorhanden.
+            changed = !allowed.AllowedTools.SequenceEqual(task.AllowedTools, StringComparer.Ordinal) || allowed.Approval != task.Approval;
             return allowed;
         }).ToList(), StoreWait);
 
@@ -530,7 +535,9 @@ internal sealed class AutoTaskRunner : IDisposable
             RecordWithoutProcess(manual, null, null, rejection);   // der Hinweis ist das Detail
             return;
         }
-        PostLog(false, changed ? $"Aufgaben: Regeln für {request.TaskId} übernommen." : $"Aufgaben: Regeln für {request.TaskId} schon vorhanden.");
+        // allow-and-run wörtlich wie 1.4.0, nur allow-auto-and-run mit „Regeln/Freigabemodus“.
+        var what = request.Kind == AutoTaskRequest.AllowAutoAndRun ? "Regeln/Freigabemodus" : "Regeln";   // de: Protokoll
+        PostLog(false, changed ? $"Aufgaben: {what} für {request.TaskId} übernommen." : $"Aufgaben: {what} für {request.TaskId} schon vorhanden.");   // de: Protokoll
         EnqueueManual(request.TaskId);
     }
 
@@ -713,7 +720,8 @@ internal sealed class AutoTaskRunner : IDisposable
             return;
         }
 
-        var record = AutoTaskRunPolicy.Started(next, runId, now, process.Pid, process.CreatedUtcTicks, detail, notes);
+        // die Regeln, mit denen dieser Lauf startete, in run.json (nur mit ≥ 1 Regel).
+        var record = AutoTaskRunPolicy.Started(next, runId, now, process.Pid, process.CreatedUtcTicks, detail, notes, task.AllowedTools);
         var run = new ActiveRun(folder, task.Id, runId, record, process, AutoTaskRunPolicy.MaxMinutesOf(task), TimeSpan.Zero, now);
         _active.Add(run);
         WriteRecord(folder, task.Id, runId, record);

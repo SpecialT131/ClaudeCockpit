@@ -1,5 +1,5 @@
 // McpTaskReader.cs – die lesenden Werkzeuge list_tasks, get_task und get_run des Servers „cockpit-aufgaben“
-// Stand: 2026-11-18
+// Stand: 2026-12-12
 using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;

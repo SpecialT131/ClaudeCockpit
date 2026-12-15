@@ -1,5 +1,5 @@
 // McpTaskEdits.cs – Anlegen, Ändern, Pausieren und Fortsetzen durch Claude (create_task, update_task, set_task_active)
-// Stand: 2026-11-18
+// Stand: 2026-12-12
 using System.Collections.ObjectModel;
 using ClaudeCockpit.Core.AutoTasks;
 
@@ -104,6 +104,8 @@ public static class McpTaskEdits
             Active = old.Active && !pause,
             ClaudeChangedAt = WholeSecond(now),
             NeedsReview = old.NeedsReview || pause,
+            // Vorstand nur beim Übergang zu „bitte prüfen“; sonst bleibt der vorhandene.
+            BeforeClaude = pause && !old.NeedsReview ? AutoTaskBeforeClaude.Of(old) : old.BeforeClaude,
         };
         // ForSave behält Id, CreatedAt, LastScheduledRun und setzt ActiveSince nur bei neuem Takt.
         var result = AutoTaskEdits.Save(tasks, taskId, draft, now, out var saved, out var errors);

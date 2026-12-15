@@ -1,6 +1,6 @@
 // AutoTaskView.cs – Zustand und Detail für das Fenster „Aufgaben“ (tasks-state, task-run-detail, task-preview-result,
 //                   task-prefill) als reine Abbildung
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 using System.Globalization;
 using System.Text.Json.Serialization;
 using ClaudeCockpit.Core.Launch;
@@ -35,13 +35,19 @@ public sealed record AutoTaskRunView(string? RunId, string? Scheduled, string? S
     decimal? CostUsd, long? DurationMs, bool CatchUp, bool Manual, bool Seen, string? LastTool, string? Detail,
     [property: JsonIgnore] IReadOnlyList<AutoTaskRunNote>? Notes = null);
 
+/// <summary>Stand vor Claudes Änderung: die sieben Felder, die Claude ändern darf, mit Takt in der
+/// Form von <c>tasks.json</c>, <c>Describe</c> = Beschreibung des Takts und dem Aktivzustand von damals.</summary>
+public sealed record AutoTaskBeforeClaudeView(string Name, string Prompt, AutoTaskScheduleView Schedule, string Describe,
+    string? Model, string? Effort, int MaxMinutes, bool ToastOnDone, bool Active);
+
 /// <summary>Eine Aufgabe im Zustand des Fensters: Definition, Termine, geerbter Modus, Läufe; dazu die Vermerke:
 /// <c>ClaudeChangedAt</c> „von Claude“ als ISO in Ortszeit auf die Sekunde (null = kein Vermerk), <c>NeedsReview</c>
 /// „bitte prüfen“.</summary>
 public sealed record AutoTaskTaskView(string Id, string Name, string Prompt, string Folder, AutoTaskScheduleView Schedule,
     string? Model, string? Effort, string Approval, IReadOnlyList<string> AllowedTools, decimal? MaxBudgetUsd, int MaxMinutes,
     bool ToastOnDone, bool Active, string Describe, IReadOnlyList<string> NextRuns, string? InheritedMode, int Missed,
-    string? MissedNote, IReadOnlyList<AutoTaskRunView> Runs, string? ClaudeChangedAt = null, bool NeedsReview = false);
+    string? MissedNote, IReadOnlyList<AutoTaskRunView> Runs, string? ClaudeChangedAt = null, bool NeedsReview = false,
+    AutoTaskBeforeClaudeView? BeforeClaude = null);
 
 /// <summary>Zustand des Fensters (<c>tasks-state</c>); <c>Warnings</c> = Warnungen der Aufgaben-Datei
 /// (<see cref="AutoTaskFile.Warnings"/>, ohne Inhalte der Aufgaben). <c>CockpitFolder</c> = Arbeitsordner dieses Cockpits, <c>Suggestions</c> = Vorschläge für Modell und Effort; beides
@@ -51,8 +57,12 @@ public sealed record AutoTaskStateView(string Runner, string? NextRun, IReadOnly
 
 /// <summary>Eine Ablehnung mit den vorgeschlagenen Regeln: <c>Rules</c> je Teil des
 /// Befehls (auch leer), <c>Suggestion</c> die erste (null ohne Regel), <c>Command</c> der Befehl ohne Steuerzeichen (höchstens
-/// 300 Zeichen; null ohne Befehl), <c>FolderChange</c> = der Befehl wechselt irgendwo den Ordner.</summary>
-public sealed record AutoTaskDenialView(string Tool, string? Detail, string? Suggestion, string? Command, IReadOnlyList<string> Rules, bool FolderChange);
+/// 300 Zeichen; null ohne Befehl), <c>FolderChange</c> = der Befehl wechselt irgendwo den Ordner. <c>BroadRules</c> (breite
+/// Vorschläge), <c>Hints</c> (Einstufung je Regel aus <c>Rules</c>, dann <c>BroadRules</c>), <c>CoveredBy</c> (Regel des Laufs, die das Werkzeug
+/// schon abdeckt), <c>Connector</c>, <c>Reason</c>/<c>ReasonType</c> (Begründung von Claude, nur Daten).</summary>
+public sealed record AutoTaskDenialView(string Tool, string? Detail, string? Suggestion, string? Command, IReadOnlyList<string> Rules,
+    bool FolderChange, IReadOnlyList<string>? BroadRules = null, IReadOnlyList<AutoTaskRuleHint>? Hints = null,
+    string? CoveredBy = null, bool Connector = false, string? Reason = null, string? ReasonType = null);
 
 /// <summary>Detail eines Laufs (<c>task-run-detail</c>, Antwort auf <c>task-detail</c>).</summary>
 public sealed record AutoTaskRunDetailView(string TaskId, string RunId, string State, string? Scheduled, string? Started, string? Ended,
@@ -107,7 +117,7 @@ public static class AutoTaskView
                 next.Select(t => Iso(t, zone)).ToArray(),
                 task.Approval == ApprovalMode.Inherit ? InheritedModeText(input.Permission) : null,
                 input.Missed, AutoTaskRunPolicy.MissedNote(input.Missed), runs.ToArray(),
-                IsoOf(task.ClaudeChangedAt, zone), task.NeedsReview));
+                IsoOf(task.ClaudeChangedAt, zone), task.NeedsReview, BeforeView(task.BeforeClaude)));
         }
         return new AutoTaskStateView(runnerName, first is { } f ? Iso(f, zone) : null, views.ToArray(), warnings.ToArray());
     }
@@ -122,7 +132,7 @@ public static class AutoTaskView
         ArgumentNullException.ThrowIfNull(zone);
         var view = RunView(new AutoTaskRunInput(run, true, outcome, lastTool), zone);
         var denials = (outcome?.Denials ?? []).Where(d => d is not null)
-            .Select(DenialView).ToArray();
+            .Select(d => DenialView(d, run.AllowedTools)).ToArray();
         var servers = (outcome?.McpServers ?? []).Where(s => s is not null).ToArray();
         return new AutoTaskRunDetailView(run.TaskId, run.RunId, view.State, view.Scheduled, view.Started, view.Ended, run.CatchUp,
             run.Manual, view.Summary, view.CostUsd, view.DurationMs, view.LastTool, view.Detail, outcome?.ResultText,
@@ -134,12 +144,14 @@ public static class AutoTaskView
             run.Pid is null && run.State == AutoTaskRunState.Error, run.Notes);
     }
 
-    private static AutoTaskDenialView DenialView(AutoTaskDenial d)
+    private static AutoTaskDenialView DenialView(AutoTaskDenial d, IReadOnlyList<string>? allowedTools)
     {
         var advice = AutoTaskRules.For(d);
+        var hints = AutoTaskRuleHints.Of(advice.Rules.Concat(advice.Broad));
         return new AutoTaskDenialView(d.Tool, d.Detail, advice.Rules.Count > 0 ? advice.Rules[0] : null,
             d.Command is null ? null : AutoTaskFolderHint.CleanCommand(d.Command, AutoTaskFolderHint.CommandMax, "\n"),
-            advice.Rules, advice.FolderChange);
+            advice.Rules, advice.FolderChange, advice.Broad, hints, AutoTaskRuleHints.Covering(d.Tool, allowedTools),
+            AutoTaskRuleHints.IsConnectorTool(d.Tool), d.Reason, d.ReasonType);
     }
 
     /// <summary>Vorschau für <c>task-preview-result</c>: <paramref name="readError"/> aus dem Leser, sonst der Satz von
@@ -228,6 +240,9 @@ public static class AutoTaskView
     /// <summary>Ende − Start in Millisekunden, wenn beide da sind und das Ende nicht vor dem Start liegt.</summary>
     private static long? Span(AutoTaskRunRecord run) =>
         run is { Started: { } start, Ended: { } end } && end >= start ? (long)(end - start).TotalMilliseconds : null;
+
+    private static AutoTaskBeforeClaudeView? BeforeView(AutoTaskBeforeClaude? b) => b is null ? null : new(
+        b.Name, b.Prompt, ScheduleView(b.Schedule), b.Schedule.Describe(), b.Model, b.Effort, b.MaxMinutes, b.ToastOnDone, b.Active);
 
     private static AutoTaskScheduleView ScheduleView(AutoTaskSchedule s) => new(
         AutoTaskStore.KindName(s.Kind), s.Interval, s.Times?.Select(AutoTaskStore.ClockText).ToArray(),

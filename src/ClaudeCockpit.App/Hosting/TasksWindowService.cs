@@ -1,5 +1,5 @@
 // TasksWindowService.cs – Datei- und Mutex-Arbeit des Fensters „Aufgaben“ und der Punkt am Knopf, nie auf dem UI-Thread
-// Stand: 2026-11-28
+// Stand: 2026-12-13
 using System.IO;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.Core.Archive;
@@ -16,6 +16,10 @@ internal sealed record TasksStateResult(string Json, AutoTaskRunnerState Runner,
 
 /// <summary>Ergebnis von „Speichern“: die Kennung oder die Fehler je Feld.</summary>
 internal sealed record TaskSaveOutcome(string? TaskId, IReadOnlyDictionary<string, string> Errors);
+
+/// <summary>Ergebnis einer Prüf-Aktion: <c>Result</c> ist ein Code aus
+/// <see cref="AutoTaskReviewCodes"/>, <c>Fields</c> nur bei <c>beforeInvalid</c> nicht leer (Feldnamen, nie Werte).</summary>
+internal sealed record TaskReviewOutcome(string Result, IReadOnlyList<string> Fields);
 
 internal sealed class TasksWindowService
 {
@@ -162,6 +166,32 @@ internal sealed class TasksWindowService
         return (string?)null;
     });
 
+    /// <summary>Prüf-Aktion aus dem Dialog „Auftrag prüfen“ (Kopf, „Prüfen“): <paramref name="changedAt"/> = Stand „von
+    /// Claude“, den der Dialog gezeigt hat (null = keiner → stale). Ergebnis als Code; geschrieben wird nur bei done.</summary>
+    public Task<TaskReviewOutcome> ReviewAsync(string taskId, AutoTaskReviewAction action, DateTimeOffset? changedAt) => Enqueue(() =>
+    {
+        var result = AutoTaskReviewResult.NotFound;
+        IReadOnlyList<string> fields = [];
+        var now = TimeProvider.System.GetLocalNow();
+        var file = AutoTaskStore.Update(_paths.TasksFile, list =>
+        {
+            // Mit der frisch gelesenen Liste unter dem Mutex: nie eine Aktion auf einen Auftrag, den der Dialog nicht zeigte.
+            var next = AutoTaskEdits.Review(list, taskId, action, changedAt, now, out var r, out var f);
+            result = r;
+            fields = f;
+            return next;
+        }, MutexWait);
+        var name = AutoTaskReviewCodes.ActionName(action);
+        if (file is null)
+        {
+            _log.Warn($"Aufgaben: Prüfung „{name}“ für {taskId} nicht gespeichert (Aufgaben-Datei belegt oder unlesbar).");   // de: Protokoll
+            return new TaskReviewOutcome(AutoTaskReviewCodes.Busy, []);
+        }
+        var code = AutoTaskReviewCodes.Of(result);
+        _log.Info($"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code}.");   // de: Protokoll; nie Felder, Auftrag oder Namen
+        return new TaskReviewOutcome(code, result == AutoTaskReviewResult.BeforeInvalid ? fields : []);
+    });
+
     /// <summary>Aufgabe samt Läufen löschen (Kopf, „Löschen“); null = erledigt, sonst ein Hinweis für die Seite.</summary>
     public Task<string?> DeleteAsync(string taskId) => Enqueue(() =>
     {
@@ -224,12 +254,15 @@ internal sealed class TasksWindowService
         AutoTaskStore.Read(_paths.TasksFile).Tasks.FirstOrDefault(t => string.Equals(t.Id, taskId, StringComparison.Ordinal))?.Folder);
 
     /// <summary>Vorprüfung für „Erlauben und erneut starten“: null = in Ordnung, sonst ein Hinweis für die Seite (kann eine
-    /// Regel nennen – nie ins Protokoll). <paramref name="runId"/> = der Lauf, in dessen Detail der Knopf steht.</summary>
-    public Task<string?> AllowCheckAsync(string taskId, IReadOnlyList<string> rules, string? runId) => Enqueue(() =>
+    /// Regel nennen – nie ins Protokoll). <paramref name="runId"/> = der Lauf, in dessen Detail der Knopf steht. <paramref name="approval"/> =
+    /// gewünschter Freigabemodus
+    /// – dieselben Prüfungen wie der Ausführer.</summary>
+    public Task<string?> AllowCheckAsync(string taskId, IReadOnlyList<string> rules, string? runId, ApprovalMode? approval) => Enqueue(() =>
     {
         var task = AutoTaskStore.Read(_paths.TasksFile).Tasks.FirstOrDefault(t => string.Equals(t.Id, taskId, StringComparison.Ordinal));
         if (task is null) return HostTexts.TaskGone;
-        AutoTaskRunPolicy.AllowRules(task, rules, AutoTaskRunFolders.StartOfExisting(_paths.RunsRoot, taskId, runId, TimeProvider.System.GetLocalNow()), out var error);
+        AutoTaskRunPolicy.AllowRules(task, rules, approval,
+            AutoTaskRunFolders.StartOfExisting(_paths.RunsRoot, taskId, runId, TimeProvider.System.GetLocalNow()), out var error);
         return error;
     });
 

@@ -1,7 +1,7 @@
 ; ClaudeCockpit.iss – Setup des Cockpits mit Inno Setup 7.1.0 (NuGet Tools.InnoSetup 7.1.0)
 ; Aufruf: nur über scripts\build.ps1 -Setup [-Pruefung] (installer\ClaudeCockpit.Installer.proj), mit den Defines
 ;         AppVersion (x.y.z), PublishDir (Ordner aus dotnet publish) und Pruefung (0 oder 1).
-; Stand: 2026-12-08
+; Stand: 2026-12-14
 
 #ifndef AppVersion
   #error "AppVersion fehlt (/DAppVersion=x.y.z)."
@@ -35,7 +35,9 @@ AppVersion={#AppVersion}
 AppPublisher=SpecialT131
 AppCopyright=Copyright 2026 SpecialT131
 ; Lizenzseite (PolyForm Strict 1.0.0): erscheint nur im sichtbaren Setup; /VERYSILENT überspringt sie, ein stilles Update läuft durch.
-LicenseFile=..\LICENSE
+; LICENSE.rtf gibt den Wortlaut von ..\LICENSE formatiert wieder (Überschriften, Hervorhebungen statt Markdown-Zeichen);
+; LicenseTests vergleicht beide Absatz für Absatz. Im Programmordner liegt weiter die Textdatei LICENSE ([Files]).
+LicenseFile=LICENSE.rtf
 ; Name in „Einstellungen → Apps“ ohne Versionsnummer; die Version steht dort eigens.
 UninstallDisplayName={#AppName}
 VersionInfoVersion={#AppVersion}

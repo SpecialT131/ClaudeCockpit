@@ -16,7 +16,7 @@
 //        Pausieren schickt den gezeigten Stand wie Fortsetzen; weicht „Erlauben …“ dem
 //        Grund, bekommt der Satz den Fokus. changedAt geht nur mit, wenn das Detail die Aufgabe zeigt, nicht einen
 //        Lauf (Test Fortsetzen_schickt_den_gezeigten_Stand).
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class TasksPageTests
@@ -97,7 +97,9 @@ public sealed class TasksPageTests
         const A = '0000000a', B = '0000000b';
         const R1 = '20261021-090000', R2 = '20261021-050000';
         const allowed = ['tasks-ready', 'task-run-now', 'task-stop', 'task-set-active', 'task-delete', 'task-save', 'task-preview', 'task-allow',
-          'task-seen', 'task-detail', 'task-continue', 'task-open-folder', 'open-link', 'log', 'command', 'clipboard-write'];
+          'task-seen', 'task-detail', 'task-continue', 'task-open-folder', 'open-link', 'log', 'command', 'clipboard-write',
+          'task-review', // Aufgaben-Freigaben, Task 10: Prüf-Dialog (TasksWindowMessages.Accepts)
+          'task-rule-check']; // Aufgaben-Freigaben, Task 12B: Regelhinweise im Dialog „Erlauben“ (TasksWindowMessages.Accepts)
         const onlyAllowed = () => eq(sent().filter(m => !allowed.includes(m.type) || (m.type === 'command' && m.name !== 'close')).map(m => m.type), [],
           'nur Nachrichten der festen Liste (TasksWindowMessages)');
         const noLogs = () => eq(sent().filter(m => m.type === 'log').map(m => m.text), [], 'nichts im Protokoll');
@@ -105,7 +107,12 @@ public sealed class TasksPageTests
         """;
 
     private static void Check(string body) =>
-        JsModule.Load("tasks-page.js", "tasks-format.js", "icons.js", "bridge.js").Check(AgentWindowDom.FakeDom + Setup + body);
+        JsModule.Load("tasks-page.js", "tasks-format.js", "icons.js", "bridge.js", "texts/task-review.js", "texts/task-rules.js").Check(AgentWindowDom.FakeDom + Setup + body);
+
+    // mit dem echten Formular.
+    private static void CheckWithForm(string body) =>
+        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "tasks-page.js", "tasks-format.js", "task-form.js", "icons.js", "bridge.js",
+            "texts/task-review.js", "texts/task-rules.js", "task-review-model.js").Check(AgentWindowDom.FakeDom + Setup + body);
 
     [Fact]
     public void Handschlag_Liste_und_Detail_der_Aufgabe() => Check("""
@@ -445,7 +452,7 @@ public sealed class TasksPageTests
 
     private const string Review = """
         const C = '0000000c';
-        const LOCK = 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.';
+        const LOCK = taskReviewTexts.entry.lock; // Task 11A: „Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.“
         const flagOf = key => one(rowEl(key), 'tk-task__flag');
         const review = (f = {}) => ({ claudeChangedAt: iso(300), needsReview: true, active: false, nextRuns: [], ...f });
 
@@ -482,7 +489,9 @@ public sealed class TasksPageTests
         const dhead = one(detailEl, 'tk-dhead');
         eq(/^von Claude · \d\d:\d\d$/.test(text(dhead, 'tk-dflag')), true, '„von Claude · Zeit“ im Kopf: ' + text(dhead, 'tk-dflag'));
         eq(one(dhead, 'tk-dflag').dataset.tone, 'info', 'Farbe über data-tone');
-        eq([plainWords(text(dhead, 'tk-dreview')), glyphOf(one(dhead, 'tk-dreview')).textContent], ['von Claude geändert – bitte prüfen', ICONS.warn], 'bitte prüfen im Kopf');
+        eq([plainWords(one(dhead, 'tk-dreview').childNodes[1].textContent), glyphOf(one(dhead, 'tk-dreview')).textContent], ['von Claude geändert – bitte prüfen', ICONS.warn], 'bitte prüfen im Kopf');
+        eq(plainWords(buttonIn(one(dhead, 'tk-dreview'), 'Auftrag prüfen …').textContent), 'Auftrag prüfen …', 'Einstieg in der Zeile des Vermerks (P1)');
+        eq(buttonIn(one(detailEl, 'tk-dhead'), 'Auftrag prüfen …').getAttribute('aria-disabled'), 'true', 'ohne Formular gesperrt, mit Grund');
         eq([one(dhead, 'tk-dreview').dataset.tone, one(dhead, 'tk-dreview').childNodes[0].getAttribute('aria-hidden')], ['warn', 'true'],
            'Symbol, Text und Farbe');
         eq(dhead.children.map(n => n.className.split(' ')[0]), ['tk-dtitle', 'tk-dflag', 'tk-dreview', 'tk-dstate', 'tk-meta'], 'Hinweise unter dem Namen');
@@ -504,7 +513,7 @@ public sealed class TasksPageTests
         runNowButton.click();
         press(rowEl('t:' + A), 'Enter', { ctrlKey: true });
         eq(count('task-run-now'), 0, 'weder Klick noch Strg+Enter');
-        eq([plainWords(pauseButton.textContent), pauseButton.getAttribute('aria-disabled')], ['Geprüft, aktivieren', null], 'Aktivieren bleibt frei');
+        eq([plainWords(pauseButton.textContent), pauseButton.getAttribute('aria-disabled')], [taskReviewTexts.entry.label, null], 'pausiert + Vermerk: der Knopf führt in den Dialog');
         eq(editButton.getAttribute('aria-disabled'), null, 'Ändern bleibt frei');
         rowEl(`r:${A}:${R1}`).click();
         detailMsg(A, R1, { state: 'toolDenied', denials: [{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }] });
@@ -520,6 +529,10 @@ public sealed class TasksPageTests
         stateMsg([task(A, 'A', [run(R1, { state: 'toolDenied' })], review({ claudeChangedAt: iso(400) }))]);
         eq([buttonIn(detailEl, 'Erlauben und erneut starten …') === null, text(detailEl, 'tk-review-lock')], [true, LOCK], 'neuer Vermerk: Knopf weg');
         eq([count('task-detail'), calls], [before, []], 'kein neues Detail, kein Formular');
+        // Task 11A (P1): im Sperrsatz des Laufs der Textknopf, er öffnet den Dialog der Aufgabe
+        eq(plainWords(one(detailEl, 'tk-review-entry').textContent), LOCK + taskReviewTexts.entry.label, 'Satz und Knopf');
+        buttonIn(detailEl, taskReviewTexts.entry.label).click();
+        eq([calls, count('task-set-active')], [['review'], 0], 'Knopf öffnet den Dialog, sendet nichts');
         onlyAllowed();
         noLogs();
         """);
@@ -547,29 +560,20 @@ public sealed class TasksPageTests
         """);
 
     [Fact]
-    public void Fortsetzen_schickt_den_gezeigten_Stand() => Check(Review + """
-        open();
+    public void Fortsetzen_bei_Vermerk_oeffnet_den_Dialog_sonst_mit_Stand() => Check(Review + """
+        const calls = [];
+        open({ form: () => ({ open: request => { calls.push([request.mode, request.task.id]); return true; }, isOpen: () => false }) });
         const shown = '2026-10-21T12:05:12+02:00';
-        stateMsg([task(A, 'A', [run(R1)], review({ claudeChangedAt: shown }))]);
-        eq(pauseButton.getAttribute('title'), 'Claudes geänderter Auftrag gilt damit als geprüft; es zählt der nächste Termin',
-           'Titel sagt, was Fortsetzen bedeutet');
-        pauseButton.click();
-        eq(last('task-set-active'), { type: 'task-set-active', taskId: A, active: true, changedAt: shown }, 'Stand unverändert als Text');
-        // Claude ändert erneut: die Seite zeigt den neuen Auftrag und schickt dessen Stand.
         const later = '2026-10-21T12:07:00+02:00';
-        stateMsg([task(A, 'A', [run(R1)], review({ claudeChangedAt: later, prompt: 'Neuer Auftrag' }))]);
-        eq(text(detailEl, 'tk-prompt'), 'Neuer Auftrag', 'neuer Auftrag gezeigt');
+        // Task 11A (D3 umgekehrt): pausiert + Vermerk – Fortsetzen öffnet den Prüf-Dialog und sendet nichts, aus Aufgabe wie aus Lauf.
+        stateMsg([task(A, 'A', [run(R1)], review({ claudeChangedAt: shown }))]);
+        eq(pauseButton.getAttribute('title'), taskReviewTexts.entry.title, 'Titel führt in den Dialog');
         pauseButton.click();
-        eq(last('task-set-active'), { type: 'task-set-active', taskId: A, active: true, changedAt: later }, 'Stand des gezeigten Auftrags');
-        // Ist ein Lauf gewählt, steht der Auftrag nicht im Detail: erst die Aufgabe zeigen, nichts senden.
+        eq([count('task-set-active'), calls], [0, [['review', A]]], 'Dialog geöffnet, nichts gesendet');
         rowEl(`r:${A}:${R1}`).click();
-        const sentBefore = count('task-set-active');
         pauseButton.click();
-        eq(count('task-set-active'), sentBefore, 'aus dem Lauf heraus nichts gesendet');
-        eq([rowEl('t:' + A).getAttribute('aria-selected'), text(detailEl, 'tk-prompt')], ['true', 'Neuer Auftrag'], 'Aufgabe mit dem Auftrag gezeigt');
-        eq(banners.textContent.includes('Claude hat den Auftrag geändert: erst rechts prüfen, dann „Geprüft, aktivieren“.'), true, 'Hinweis');
-        pauseButton.click();
-        eq([count('task-set-active'), last('task-set-active').changedAt], [sentBefore + 1, later], 'danach mit Stand');
+        eq([count('task-set-active'), calls.length, rowEl(`r:${A}:${R1}`).getAttribute('aria-selected')], [0, 2, 'true'], 'aus dem Lauf: Dialog, die Wahl bleibt');
+        eq(banners.textContent.includes('erst rechts prüfen'), false, 'kein Hinweis „erst rechts prüfen“ mehr');
         // „von Claude“ ohne „bitte prüfen“: Fortsetzen schickt den Stand ebenso (R-B12), auch aus einem Lauf.
         stateMsg([task(A, 'A', [run(R1)], { claudeChangedAt: later, active: false, nextRuns: [] })]);
         eq(pauseButton.getAttribute('title'), 'Aktivieren: es zählt der nächste Termin', 'Titel wie bisher');
@@ -621,6 +625,96 @@ public sealed class TasksPageTests
         eq(byClass(detailEl, 'tk-review-lock').length, 0, 'kein Grund statt des Knopfs');
         buttonIn(detailEl, 'Erlauben und erneut starten …').click();
         eq(calls, [['allow', R1]], '„Erlauben …“ wie bisher');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    // ---------- Einstiege bei Vermerk ----------
+
+    private const string DialogSetup = """
+        const $ = id => document.getElementById(id);
+        const shown = () => { const start = $('tk-r-panel'); if (!start) return false; for (let n = start; n && n !== document.body; n = n.parentNode) if (n.hidden) return false; return true; };
+        const closeDialog = () => press($('tk-r-rows'), 'Escape');
+        const CH = '2026-10-21T09:05:00+02:00';
+        const before = { name: 'A', prompt: 'Alt bitte prüfen.', schedule: { kind: 'daily' }, describe: 'täglich um 15:00', model: null,
+          effort: null, maxMinutes: 30, toastOnDone: false, active: true };
+        const waitingRun = () => run(null, { state: 'waiting', started: null, ended: null, manual: true, durationMs: null, costUsd: null, summary: null });
+        const dlg = f => task(A, 'A', [run(R1), waitingRun()], review({ claudeChangedAt: CH, beforeClaude: { ...before }, ...f }));
+        const LABEL = taskReviewTexts.entry.label;
+
+        """;
+
+    [Fact]
+    public void Bei_Vermerk_oeffnet_jeder_Weg_den_Dialog() => CheckWithForm(Review + DialogSetup + """
+        const page = open({ form: api => createTaskForm(api) });
+        stateMsg([dlg()]);
+        // pausiert + Vermerk: der Knopf der Leiste, aus Aufgabe, Lauf und eingereihtem Lauf
+        for (const key of ['t:' + A, `r:${A}:${R1}`, `w:${A}:0`]) {
+          rowEl(key).click();
+          eq(plainWords(pauseButton.textContent), LABEL, 'Knopf bei ' + key);
+          pauseButton.click();
+          eq([shown(), count('task-set-active'), rowEl(key).getAttribute('aria-selected')], [true, 0, 'true'], 'Dialog bei ' + key + ', nichts gesendet, Wahl bleibt');
+          closeDialog();
+          eq(shown(), false, 'Esc schließt');
+        }
+        // aktiv + Vermerk: act.review, Textknopf der Aufgabe, Textknopf im Sperrsatz des Laufs
+        stateMsg([dlg({ active: true, nextRuns: [iso(3600)] })]);
+        rowEl('t:' + A).click();
+        eq(plainWords(pauseButton.textContent), 'Pausieren', 'aktiv: Knopf bleibt „Pausieren“');
+        eq(page.act.review(), true, 'act.review (gewählte Aufgabe)');
+        eq(shown(), true, 'Dialog');
+        closeDialog();
+        buttonIn(one(detailEl, 'tk-dreview'), LABEL).click();
+        eq(shown(), true, 'Textknopf in der Zeile des Vermerks');
+        closeDialog();
+        rowEl(`r:${A}:${R1}`).click();
+        detailMsg(A, R1, { state: 'toolDenied', denials: [{ tool: 'WebFetch', detail: 'example.com', suggestion: 'WebFetch(domain:example.com)' }] });
+        buttonIn(one(detailEl, 'tk-review-entry'), LABEL).click();
+        eq(shown(), true, 'Textknopf im Sperrsatz des Laufs');
+        closeDialog();
+        eq(count('task-set-active'), 0, 'kein Weg sendet etwas');
+        // act.review(taskId): eine nicht gewählte Aufgabe, die Wahl bleibt; ohne Vermerk und unbekannt false (A7)
+        stateMsg([dlg(), task(B, 'B', [], {})]);
+        rowEl('t:' + B).click();
+        eq(page.act.review(A), true, 'nicht gewählte Aufgabe');
+        eq([shown(), page.selection().key], [true, 't:' + B], 'Dialog, Wahl unverändert');
+        closeDialog();
+        eq([page.act.review(B), page.act.review('ffffffff'), shown()], [false, false, false], 'ohne Vermerk, unbekannt: false, nichts offen');
+        eq(page.act.review(A), true, 'wieder offen');
+        eq(page.act.review(A), false, 'schon offen: false (open liefert false)');
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]   // eingereihter Lauf im Fenster – bei Vermerk dieselbe Zeile mit „Auftrag prüfen …“; sie folgt dem Stand
+    public void Eingereihter_Lauf_zeigt_den_Einstieg_und_folgt_dem_Vermerk() => CheckWithForm(Review + DialogSetup + """
+        const page = open({ form: api => createTaskForm(api) });
+        stateMsg([dlg({ needsReview: false })]);
+        rowEl(`w:${A}:0`).click();
+        eq(!!one(detailEl, 'tk-dreview'), false, 'ohne Vermerk keine Zeile');
+        stateMsg([dlg()]);
+        const line = one(detailEl, 'tk-dreview') ?? null;
+        eq([line !== null, line !== null && plainWords(line.textContent).includes('von Claude geändert – bitte prüfen'), line !== null && buttonIn(line, LABEL) !== null],
+          [true, true, true], 'Vermerk kommt bei offenem Detail: Zeile mit Knopf');
+        buttonIn(line, LABEL).click();
+        eq([shown(), count('task-set-active'), rowEl(`w:${A}:0`).getAttribute('aria-selected')], [true, 0, 'true'], 'öffnet den Dialog, sendet nichts, Wahl bleibt');
+        closeDialog();
+        stateMsg([dlg({ needsReview: false })]);
+        eq(!!one(detailEl, 'tk-dreview'), false, 'Vermerk geht: Zeile weg');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Pausieren_bei_aktiv_und_Vermerk_haelt_sofort_an() => CheckWithForm(Review + DialogSetup + """
+        const page = open({ form: api => createTaskForm(api) });
+        stateMsg([dlg({ active: true, nextRuns: [iso(3600)] })]);
+        eq([plainWords(pauseButton.textContent), pauseButton.getAttribute('aria-disabled')], ['Pausieren', null], 'Knopf „Pausieren“');
+        pauseButton.click();
+        eq(sent().filter(m => m.type === 'task-set-active'), [{ type: 'task-set-active', taskId: A, active: false, changedAt: CH }],
+           'genau ein task-set-active wie in 1.4.0 (mit dem gezeigten Stand)');
+        eq(shown(), false, 'der Dialog bleibt zu');
+        const t = page.state().tasks[0];
+        eq([t.needsReview, t.claudeChangedAt, t.beforeClaude.prompt], [true, CH, 'Alt bitte prüfen.'], 'Vermerk und Vorstand bleiben in den Daten der Seite');
         onlyAllowed();
         noLogs();
         """);
@@ -718,7 +812,10 @@ public sealed class TasksPageTests
         eq([plainWords(pauseButton.textContent), glyphOf(pauseButton).textContent, glyphOf(pauseButton).parentNode === slot, document.activeElement === pauseButton],
            ['Aktivieren', ICONS.check, true, true], 'Wechsel: derselbe Platz und Knopf, Fokus bleibt');
         stateMsg([task(A, 'A', [run(R1)], { active: false, nextRuns: [], claudeChangedAt: iso(300), needsReview: true })]);
-        eq(plainWords(pauseButton.textContent), 'Geprüft, aktivieren', 'bei „bitte prüfen“');
+        eq(plainWords(pauseButton.textContent), taskReviewTexts.entry.label, 'pausiert + „bitte prüfen“: Auftrag prüfen …');
+        eq(glyphOf(pauseButton).textContent, ICONS.check, 'Symbol check');
+        stateMsg([task(A, 'A', [run(R1)], { active: true, nextRuns: [], claudeChangedAt: iso(300), needsReview: true })]);
+        eq([plainWords(pauseButton.textContent), glyphOf(pauseButton).textContent], ['Pausieren', ICONS.pause], 'aktiv + Vermerk: weiter „Pausieren“');
         const html = names.map(([b]) => b.textContent).join('');
         eq(html.includes('Fortsetzen'), false, 'kein „Fortsetzen“ am Knopf');
         noLogs();
@@ -795,10 +892,36 @@ public sealed class TasksPageTests
     public void Ordnerwechsel_ohne_Regel() => Check(CdSetup + """
         showRun({ denials: [cdDenial, { ...npmDenial, rules: [], folderChange: false }], folderHint: HINT });
         const lines = ruleLines();
-        eq(lines.map(n => n.textContent), ['Kein Vorschlag: Der Befehl wechselt den Ordner – das erlaubt keine Regel.',
-          'Kein Vorschlag: Für diesen Befehl passt keine Regel sicher – trag sie bei Bedarf selbst unter „Bearbeiten“ ein.'], 'zwei Sätze');
+        // Task 14 (P4, bewusst geändert): die Sätze stehen in taskRulesTexts.denial und sagen „Kein enger Vorschlag“ (neben „Breiter erlauben“).
+        eq(lines.map(n => n.textContent), [taskRulesTexts.denial.folderNone, taskRulesTexts.denial.none], 'zwei Sätze');
+        eq(lines.map(n => n.textContent.startsWith('Kein enger Vorschlag: ')), [true, true], 'enger Vorschlag, nicht „Kein Vorschlag“');
         eq(lines.map(n => n.className.split(' ').includes('tk-denial__rule--none')), [true, true], 'Merkmal none');
         eq(lines.map(n => walk(n, x => x.tagName === 'CODE').length), [0, 0], 'ohne code');
+        """);
+
+    // Zeilen unter der Ablehnung (breiter, trotz Regel, Konnektor, Begründung); alles nur als Text.
+    [Fact]
+    public void Ablehnung_mit_Begruendung_und_trotz_Regel() => Check(CdSetup + """
+        const D = taskRulesTexts.denial;
+        const notes = () => byClass(detailEl, 'tk-denial__note');
+        showRun({ denials: [{ ...npmDenial, coveredBy: 'Bash(*)', connector: true, reason: '<b>x</b>', reasonType: 'rule', broadRules: ['Bash'] }], folderHint: null });
+        eq(notes().map(n => n.className.split(' ').filter(c => c.startsWith('tk-denial__note--'))),
+          [['tk-denial__note--broader'], ['tk-denial__note--covered'], ['tk-denial__note--reason']], 'drei Zeilen in fester Folge');
+        eq(notes().map(n => n.textContent.replace(/[\uE000-\uF8FF]/g, '')), [D.broader + 'Bash', D.covered({ rule: 'Bash(*)' }) + ' ' + D.coveredConnector, D.reason + '<b>x</b>'], 'Texte');
+        eq(walk(notes()[0], n => n.tagName === 'CODE').map(n => n.textContent), ['Bash'], 'Regel in code');
+        const why = byClass(detailEl, 'tk-denial__reason')[0];
+        eq([why.textContent, why.getAttribute('lang'), walk(detailEl, n => n.tagName === 'B').length], ['<b>x</b>', 'en', 0], 'Begründung als Text, lang=en, kein Element');
+        eq(walk(notes()[1], n => (n.className || '').includes('tk-sym')).length, 1, 'Symbol vorweg');
+        detailMsg(A, R1, { state: 'toolDenied', denials: [{ ...npmDenial, connector: true }] });
+        eq(notes().map(n => [n.className.includes('tk-denial__note--connector'), n.textContent.replace(/[\uE000-\uF8FF]/g, '')]), [[true, D.connector]], 'Konnektor allein');
+        """);
+
+    [Fact]
+    public void Ablehnung_alte_Form_ohne_neue_Felder_hat_keine_Hinweiszeilen() => Check(CdSetup + """
+        showRun({ denials: [npmDenial, cdDenial], folderHint: HINT });
+        eq(byClass(detailEl, 'tk-denial__note').length, 0, 'keine Zeilen wie in 1.4.0');
+        detailMsg(A, R1, { state: 'toolDenied', denials: [{ ...npmDenial, reason: 5, broadRules: [], coveredBy: '', connector: false }] });
+        eq(byClass(detailEl, 'tk-denial__note').length, 0, 'leere und falsche Felder zählen nicht');
         """);
 
     [Fact]

@@ -1,5 +1,5 @@
 // ClaudeTaskProbeTests.cs – Prüfprogramm claude-task-probe.exe gegen den Leser der Läufe (AutoTaskOutputReader)
-// Stand: 2026-12-07
+// Stand: 2026-12-13
 using System.Diagnostics;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -177,7 +177,7 @@ public sealed class ClaudeTaskProbeTests : IDisposable
         Assert.Equal(0, first.ExitCode);
         Assert.Equal(AutoTaskRunState.ToolDenied, first.Outcome.State);
         var denial = Assert.Single(first.Outcome.Denials);
-        Assert.Equal(new AutoTaskDenial("WebFetch", "example.com"), denial);
+        Assert.Equal(new AutoTaskDenial("WebFetch", "example.com", Reason: "no approval surface in this session; permission request denied automatically", ReasonType: "asyncAgent"), denial);
         Assert.Equal("WebFetch", first.Outcome.LastTool);
         Assert.Equal("default", first.Outcome.PermissionMode);
         Assert.Contains("\n## ", first.Outcome.ResultText);
@@ -208,6 +208,8 @@ public sealed class ClaudeTaskProbeTests : IDisposable
         Assert.Equal("Bash", denial.Tool);
         Assert.Equal("cd \"sub dir\" && mkdir neu", denial.Command);
         Assert.Equal("Bash", ran.Outcome.LastTool);
+        Assert.Equal("asyncAgent", denial.ReasonType);
+        Assert.Equal("no approval surface in this session; permission request denied automatically", denial.Reason);
 
         var again = await RunAsync(NewTask() with { AllowedTools = ["Bash(mkdir *)"] }, "DENIED-CD", "cd-regel");
         Assert.Equal(AutoTaskRunState.ToolDenied, again.Outcome.State);

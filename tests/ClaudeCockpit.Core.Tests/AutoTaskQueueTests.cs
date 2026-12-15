@@ -1,5 +1,5 @@
 // AutoTaskQueueTests.cs – Warteschlange der Läufe (AutoTaskQueue) und Anfrage-Dateien an den Ausführer (AutoTaskRequest)
-// Stand: 2026-12-04
+// Stand: 2026-12-13
 using System.Text;
 using ClaudeCockpit.Core.AutoTasks;
 using Xunit;
@@ -510,6 +510,125 @@ public sealed class AutoTaskQueueTests
         var text = File.ReadAllText(path);
         Assert.Contains("\"kind\": \"allow-and-run\"", text);
         Assert.DoesNotContain("runId", text);   // nicht gesetzt: nicht geschrieben
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Erlauben mit „Automatisch“: eigene Art statt eines neuen Felds
+
+    private static readonly string AllowAndRun140 = """
+        {
+          "kind": "allow-and-run",
+          "taskId": "0000000a",
+          "runId": "20261117-080000",
+          "rules": [
+            "Read",
+            "mcp__ä_ö__größe"
+          ]
+        }
+        """.ReplaceLineEndings("\r\n");
+
+    [Fact]
+    public void Erlauben_ohne_Modus_bleibt_wie_1_4_0()
+    {
+        // Schutztest, vorher grün: ohne Modus dieselbe Datei wie 1.4.0, Byte für Byte; ohne Regeln wirft Write wie bisher.
+        using var dir = new TempDir();
+        var request = AutoTaskRequest.Allow("0000000a", "20261117-080000", ["Read", "mcp__ä_ö__größe"], null);
+        Assert.Equal(new AutoTaskRequest(AutoTaskRequest.AllowAndRun, "0000000a", "20261117-080000", ["Read", "mcp__ä_ö__größe"]), request);
+        Assert.Null(request.Approval);
+        var path = AutoTaskRequest.Write(dir.Root, request);
+        Assert.Equal(new UTF8Encoding(false).GetBytes(AllowAndRun140), File.ReadAllBytes(path));
+        Assert.Equal(request, Assert.Single(Take(dir.Root).Requests));
+
+        Assert.Throws<ArgumentException>(() => AutoTaskRequest.Write(dir.Root, AutoTaskRequest.Allow("0000000a", null, [], null)));
+        Assert.Empty(Files(dir.Root));
+    }
+
+    [Fact]
+    public void Erlauben_mit_Automatisch_hat_eigene_Art()
+    {
+        using var dir = new TempDir();
+        // Mit Regel: eigene Art, kein Feld „approval“ (ein Ausführer 1.4.0 übergeht unbekannte Schlüssel, löscht aber eine
+        // unbekannte Art – er übernimmt nie Regeln ohne den Modus).
+        var withRule = AutoTaskRequest.Allow("0000000a", "20261117-080000", ["Read"], ApprovalMode.Auto);
+        var text = File.ReadAllText(AutoTaskRequest.Write(dir.Root, withRule));
+        Assert.Contains("\"kind\": \"allow-auto-and-run\"", text);
+        Assert.DoesNotContain("approval", text);
+        Assert.Equal(AutoTaskRequest.AllowAutoAndRun, withRule.Kind);
+        Assert.Equal(ApprovalMode.Auto, withRule.Approval);
+        var taken = Assert.Single(Take(dir.Root).Requests);
+        Assert.Equal(withRule, taken);
+        Assert.Equal(ApprovalMode.Auto, taken.Approval);
+
+        // Ohne Regel: nur der Modus; „rules“ steht als leere Liste in der Datei.
+        var modeOnly = AutoTaskRequest.Allow("0000000a", "20261117-080000", [], ApprovalMode.Auto);
+        text = File.ReadAllText(AutoTaskRequest.Write(dir.Root, modeOnly));
+        Assert.Contains("\"kind\": \"allow-auto-and-run\"", text);
+        Assert.Contains("\"rules\": []", text);
+        Assert.DoesNotContain("approval", text);
+        var (requests, warnings) = Take(dir.Root);
+        Assert.Empty(warnings);
+        taken = Assert.Single(requests);
+        Assert.Equal(modeOnly, taken);
+        Assert.Equal(ApprovalMode.Auto, taken.Approval);
+        Assert.Empty(taken.Rules!);
+        Assert.Empty(Files(dir.Root));
+
+        // Von Hand mit fremdem Feld „approval“: übergangen, die Art entscheidet.
+        File.WriteAllText(dir.Combine(Guid.NewGuid().ToString("D") + ".json"),
+                          """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":[],"approval":"default"}""", new UTF8Encoding(false));
+        Assert.Equal(ApprovalMode.Auto, Assert.Single(Take(dir.Root).Requests).Approval);
+
+        // Ausgeschalteter Ausführer: die gültige Anfrage bleibt unberührt liegen.
+        var waiting = AutoTaskRequest.Write(dir.Root, modeOnly);
+        var refusedWarnings = new List<string>();
+        Assert.Empty(AutoTaskRequest.TakeAll(dir.Root, refusedWarnings.Add, kind => AutoTaskRunPolicy.TakesRequest(kind, enabled: false)));
+        Assert.Empty(refusedWarnings);
+        Assert.True(File.Exists(waiting));
+        Assert.Equal(modeOnly, Assert.Single(Take(dir.Root).Requests));
+
+        // Von Hand ungültig: gelöscht mit Warnung (nur der Dateiname).
+        foreach (var bad in new[]
+                 {
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a"}""",                         // ohne „rules“
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":null}""",            // null gilt als fehlend
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":["Read",""]}""",     // leere Regel
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":[" "]}""",
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":["Re\u0007ad"]}""",  // Steuerzeichen
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":["\ud800"]}""",      // einzelnes Ersatzzeichen
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","rules":"Read"}""",
+                     """{"kind":"allow-auto-and-run","taskId":"0000000A","rules":[]}""",
+                     """{"kind":"allow-auto-and-run","taskId":"0000000a","runId":"..\\x","rules":[]}""",
+                 })
+        {
+            var name = Guid.NewGuid().ToString("D");
+            File.WriteAllText(dir.Combine(name + ".json"), bad, new UTF8Encoding(false));
+            var (none, badWarnings) = Take(dir.Root);
+            Assert.Empty(none);
+            Assert.Contains(name, Assert.Single(badWarnings));
+            Assert.Empty(Files(dir.Root));
+        }
+
+        // Write lehnt dieselben Fälle ab.
+        Assert.Throws<ArgumentException>(() => AutoTaskRequest.Write(dir.Root, new AutoTaskRequest(AutoTaskRequest.AllowAutoAndRun, "0000000a", null, null)));
+        Assert.Throws<ArgumentException>(() => AutoTaskRequest.Write(dir.Root, AutoTaskRequest.Allow("0000000a", null, [" "], ApprovalMode.Auto)));
+        Assert.Throws<ArgumentException>(() => AutoTaskRequest.Write(dir.Root, AutoTaskRequest.Allow("0000000a", null, ["Re\u0007ad"], ApprovalMode.Auto)));
+        Assert.Empty(Files(dir.Root));
+    }
+
+    [Fact]
+    public void Erlauben_nur_ohne_Modus_oder_mit_Automatisch()
+    {
+        // Allow kennt nur „Automatisch“ (eigene Art) oder keinen Modus (allow-and-run); jeder andere Modus wirft.
+        foreach (var mode in new[] { ApprovalMode.Inherit, ApprovalMode.Default, ApprovalMode.AcceptEdits, (ApprovalMode)99 })
+            Assert.Throws<ArgumentOutOfRangeException>(() => AutoTaskRequest.Allow("0000000a", null, ["Read"], mode));
+        Assert.Throws<ArgumentNullException>(() => AutoTaskRequest.Allow(null!, null, ["Read"], null));
+        Assert.Throws<ArgumentNullException>(() => AutoTaskRequest.Allow("0000000a", null, null!, ApprovalMode.Auto));
+
+        // Nur die neue Art trägt einen Modus.
+        Assert.Null(new AutoTaskRequest(AutoTaskRequest.RunNow, "0000000a", null, null).Approval);
+        Assert.Null(new AutoTaskRequest(AutoTaskRequest.Stop, "0000000a", null, null).Approval);
+        Assert.Null(new AutoTaskRequest(AutoTaskRequest.AllowAndRun, "0000000a", null, ["Read"]).Approval);
+        Assert.Equal(ApprovalMode.Auto, new AutoTaskRequest(AutoTaskRequest.AllowAutoAndRun, "0000000a", null, []).Approval);
     }
 
     [Fact]

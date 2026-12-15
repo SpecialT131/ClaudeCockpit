@@ -1,12 +1,12 @@
 // CentralTasksTests.cs – Tests des Bereichs „Aufgaben“ der Zentrale im Schein-DOM
-// Stand: 2026-11-28
+// Stand: 2026-12-13
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed partial class CentralTasksTests
 {
     private static void Check(string body) =>
         JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "central-page.js", "central-detail.js", "bridge.js", "central-areas.js",
-            "central-tasks.js")
+            "central-tasks.js", "texts/task-rules.js")
             .Check(AgentWindowDom.FakeDom + CentralDom.Build + CentralDom.Rig + Rig + body);
 
     /// <summary>Projekte Alpha und Beta, eine Sitzung ohne Ordner, Aufgaben wie vom Host.</summary>

@@ -1,6 +1,6 @@
 // CentralWindow.Tasks.cs – Bereich „Aufgaben“ der Zentrale im Host: TasksPageHost mit dem Dienst der Zentrale, Stufen des
 //                          Lesens, Wege der task-*-Nachrichten, „Im Gespräch fortsetzen“ im Rahmen, Ziel eines Toasts
-// Stand: 2026-12-07
+// Stand: 2026-12-13
 using System.Windows;
 using System.Windows.Threading;
 using ClaudeCockpit.App.Hosting;
@@ -91,7 +91,7 @@ public partial class CentralWindow
 
     // ── Nachrichten ───────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Eine der zehn task-* der Tür (Kopf, „Nachrichten“).</summary>
+    /// <summary>Eine der zwölf task-* der Tür (Kopf, „Nachrichten“).</summary>
     private void RouteTasks(WebMessage message, string type)
     {
         var handled = false;

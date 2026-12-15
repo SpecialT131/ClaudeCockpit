@@ -1,8 +1,5 @@
 // AutoTaskRunNoteTests.cs – Hinweise eines Laufs als Code
-// Zweck: notes wird geschrieben und gelesen, ein altes oder kaputtes notes lässt den Lauf in der Liste und zeigt detail wie
-//        gespeichert; die Texte je Code stimmen auf Deutsch zeichengleich mit dem bisherigen
-//        detail überein; AllowRulesWithReason liefert die Gründe als Code; die Zentrale bildet Läufe mit notes neu.
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 using System.Text;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -280,6 +277,107 @@ public sealed class AutoTaskRunNoteTests : IDisposable
         Assert.DoesNotContain("Regeln ungültig", error);   // roher Fehler, nicht der Satz
         AutoTaskRunPolicy.AllowRulesWithReason(FullTask(), ["WebSearch"], null, out var rejection);
         Assert.Equal(rejection!.Values!["error"], error);
+    }
+
+    // ── Erlauben mit „Automatisch“ ──
+
+    [Fact]
+    public void Automatisch_setzt_den_Freigabemodus()
+    {
+        // Claudes Änderung vor dem Start des Laufs: erlaubt, „von Claude“ fällt; sonst ändert sich nur der Modus (und die Regel).
+        var task = Task() with { Approval = ApprovalMode.Default, ClaudeChangedAt = Start.AddMinutes(-5) };
+        var auto = AutoTaskRunPolicy.AllowRulesWithReason(task, [], ApprovalMode.Auto, Start, out var rejection);
+        Assert.Null(rejection);
+        Assert.Equal(ApprovalMode.Auto, auto.Approval);
+        Assert.Null(auto.ClaudeChangedAt);
+        Assert.Equal(task with { Approval = ApprovalMode.Auto, ClaudeChangedAt = null }, auto);
+
+        var both = AutoTaskRunPolicy.AllowRulesWithReason(task, ["Read"], ApprovalMode.Auto, Start, out rejection);
+        Assert.Null(rejection);
+        Assert.Equal(task with { Approval = ApprovalMode.Auto, AllowedTools = ["Read"], ClaudeChangedAt = null }, both);
+
+        // Die Hülle mit Satz (Vorprüfung im Fenster) liefert dasselbe.
+        Assert.Equal(both, AutoTaskRunPolicy.AllowRules(task, ["Read"], ApprovalMode.Auto, Start, out var error));
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Automatisch_mit_denselben_Pruefungen()
+    {
+        // Reihenfolge wie ohne Modus: needsReview, allowStale, dann Validate; jede Ablehnung = dieselbe Instanz (Modus bleibt).
+        var review = Task() with { Approval = ApprovalMode.Default, Active = false, NeedsReview = true, ClaudeChangedAt = Start.AddMinutes(-5) };
+        Assert.Same(review, AutoTaskRunPolicy.AllowRulesWithReason(review, [], ApprovalMode.Auto, Start, out var rejection));
+        Assert.Equal(AutoTaskRunNoteCodes.NeedsReview, rejection!.Code);
+
+        var stale = Task() with { Approval = ApprovalMode.Default, ClaudeChangedAt = Start.AddMilliseconds(400) };   // Sekunde des Starts
+        Assert.Same(stale, AutoTaskRunPolicy.AllowRulesWithReason(stale, [], ApprovalMode.Auto, Start, out rejection));
+        Assert.Equal(AutoTaskRunNoteCodes.AllowStale, rejection!.Code);
+        Assert.Same(stale, AutoTaskRunPolicy.AllowRulesWithReason(stale, ["Read"], ApprovalMode.Auto, null, out rejection));   // ohne Start
+        Assert.Equal(AutoTaskRunNoteCodes.AllowStale, rejection!.Code);
+
+        var plain = Task() with { Approval = ApprovalMode.Default };
+        Assert.Same(plain, AutoTaskRunPolicy.AllowRulesWithReason(plain, ["-x"], ApprovalMode.Auto, Start, out rejection));
+        Assert.Equal(AutoTaskRunNoteCodes.RulesRejected, rejection!.Code);
+
+        // Zu viele Regeln: weder die Regel noch der Modus wird übernommen (nie halb).
+        var full = FullTask() with { Approval = ApprovalMode.Default };
+        Assert.Same(full, AutoTaskRunPolicy.AllowRulesWithReason(full, ["WebSearch"], ApprovalMode.Auto, null, out rejection));
+        Assert.Equal("Höchstens 100 Regeln.", rejection!.Values!["error"]);
+
+        // Nur der Modus ist neu, ein anderes Feld ist ungültig (von Hand bearbeitet): abgelehnt mit Feldnamen.
+        var broken = plain with { MaxMinutes = 999 };
+        Assert.Same(broken, AutoTaskRunPolicy.AllowRulesWithReason(broken, [], ApprovalMode.Auto, Start, out rejection));
+        Assert.NotNull(rejection);
+        Assert.Equal(AutoTaskRunNoteCodes.RulesRejected, rejection.Code);
+        Assert.StartsWith("Aufgabe ungültig: maxMinutes: ", rejection.Values!["error"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Automatisch_bei_schon_automatisch_ohne_neue_Regel()
+    {
+        // nichts Neues → dieselbe Instanz; mit Vermerk „von Claude“ eine neue nur ohne ihn.
+        var auto = Task() with { Approval = ApprovalMode.Auto, AllowedTools = ["Read"] };
+        Assert.Same(auto, AutoTaskRunPolicy.AllowRulesWithReason(auto, [], ApprovalMode.Auto, Start, out var rejection));
+        Assert.Null(rejection);
+        Assert.Same(auto, AutoTaskRunPolicy.AllowRulesWithReason(auto, ["Read"], ApprovalMode.Auto, Start, out rejection));
+        Assert.Null(rejection);
+
+        var byClaude = auto with { ClaudeChangedAt = Start.AddMinutes(-5) };
+        var cleared = AutoTaskRunPolicy.AllowRulesWithReason(byClaude, [], ApprovalMode.Auto, Start, out rejection);
+        Assert.Null(rejection);
+        Assert.NotSame(byClaude, cleared);
+        Assert.Equal(auto, cleared);
+
+        // Gegenprobe: bei einem anderen Modus ist „Automatisch“ neu.
+        var edits = auto with { Approval = ApprovalMode.AcceptEdits };
+        Assert.Equal(auto, AutoTaskRunPolicy.AllowRulesWithReason(edits, [], ApprovalMode.Auto, Start, out rejection));
+        Assert.Null(rejection);
+    }
+
+    [Fact]
+    public void Anderes_Feld_ungueltig_meldet_rulesRejected_mit_Feldnamen()
+    {
+        // Schutztest, vorher grün: Den Satz liefert schon die Fassung ohne Modus.
+        var broken = Task() with { MaxMinutes = 999 };
+        Assert.Same(broken, AutoTaskRunPolicy.AllowRulesWithReason(broken, ["Read"], Start, out var rejection));
+        Assert.Equal(AutoTaskRunNoteCodes.RulesRejected, rejection!.Code);
+        Assert.StartsWith("Aufgabe ungültig: maxMinutes: ", rejection.Values!["error"], StringComparison.Ordinal);
+
+        Assert.Same(broken, AutoTaskRunPolicy.AllowRulesWithReason(broken, ["Read"], ApprovalMode.Auto, Start, out rejection));
+        Assert.Equal(AutoTaskRunNoteCodes.RulesRejected, rejection!.Code);
+        Assert.StartsWith("Aufgabe ungültig: maxMinutes: ", rejection.Values!["error"], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Unbekannter_Modus_ist_ein_Programmierfehler()
+    {
+        // Argumente vor allen Prüfungen; ein unbekannter Wert ließe sich nicht speichern.
+        var review = Task() with { NeedsReview = true, ClaudeChangedAt = Start };
+        Assert.Throws<ArgumentOutOfRangeException>(() => AutoTaskRunPolicy.AllowRulesWithReason(Task(), ["Read"], (ApprovalMode)99, Start, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AutoTaskRunPolicy.AllowRulesWithReason(review, ["Read"], (ApprovalMode)99, Start, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AutoTaskRunPolicy.AllowRules(Task(), ["Read"], (ApprovalMode)99, Start, out _));
+        Assert.Throws<ArgumentNullException>(() => AutoTaskRunPolicy.AllowRulesWithReason(Task(), null!, ApprovalMode.Auto, Start, out _));
+        Assert.Throws<ArgumentNullException>(() => AutoTaskRunPolicy.AllowRulesWithReason(null!, ["Read"], ApprovalMode.Auto, Start, out _));
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 // McpTaskEditsTests.cs
-// Stand: 2026-11-18
+// Stand: 2026-12-12
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Mcp;
@@ -459,6 +459,38 @@ public sealed class McpTaskEditsTests
     }
 
     [Fact]
+    public void Vorstand_nur_beim_Uebergang_zu_bitte_pruefen()
+    {
+        var old = Rights() with { Model = "sonnet" };
+        var saved = Updated(old, Changes(prompt: NewPrompt, setModel: true, model: "opus"), Now, out var outcome);
+        Assert.True(outcome.PausedForReview);
+        Assert.True(saved.NeedsReview);
+        Assert.Equal(AutoTaskBeforeClaude.Of(old), saved.BeforeClaude);
+        Assert.Equal("sonnet", saved.BeforeClaude!.Model);
+    }
+
+    [Fact]
+    public void Vorstand_bleibt_bei_weiteren_Aenderungen()
+    {
+        var old = Rights();
+        var first = Updated(old, Changes(prompt: NewPrompt), Now, out _);
+        var second = Updated(first, Changes(prompt: "Noch ein Auftrag.", name: "Anderer Name"), Later, out _);
+        Assert.Equal(AutoTaskBeforeClaude.Of(old), second.BeforeClaude);
+        Assert.Equal(LaterStamp, second.ClaudeChangedAt);
+        Assert.True(second.NeedsReview);
+    }
+
+    [Fact]
+    public void Ohne_Uebergang_kein_Vorstand()
+    {
+        Assert.Null(Updated(NoRights(), Changes(prompt: NewPrompt), Now, out _).BeforeClaude);
+        Assert.Null(Updated(Rights(), Changes(name: "Neuer Name"), Now, out _).BeforeClaude);
+        // Stand von 1.4.0: Vermerk ohne Vorstand bleibt ohne Vorstand.
+        var legacy = Rights() with { ClaudeChangedAt = T0, NeedsReview = true };
+        Assert.Null(Updated(legacy, Changes(prompt: NewPrompt), Now, out _).BeforeClaude);
+    }
+
+    [Fact]
     public void Jede_Rueckgabe_haelt_die_Invariante()   // NeedsReview ⇒ ClaudeChangedAt
     {
         var starts = new List<AutoTask>();
@@ -470,6 +502,7 @@ public sealed class McpTaskEditsTests
             starts.Add(task);
             starts.Add(task with { ClaudeChangedAt = T0 });
             starts.Add(task with { ClaudeChangedAt = T0, NeedsReview = true });
+            starts.Add(task with { ClaudeChangedAt = T0, NeedsReview = true, BeforeClaude = AutoTaskBeforeClaude.Of(task with { Name = "Alt" }) });
         }
 
         var checkedLists = 0;
@@ -480,6 +513,7 @@ public sealed class McpTaskEditsTests
             foreach (var task in list)
             {
                 Assert.True(!task.NeedsReview || task.ClaudeChangedAt is not null, task.ToString());
+                Assert.True(task.BeforeClaude is null || task.NeedsReview, task.ToString());
                 if (task.NeedsReview) reviews++;
             }
         }

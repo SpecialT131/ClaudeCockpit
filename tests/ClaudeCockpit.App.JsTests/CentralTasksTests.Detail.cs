@@ -14,7 +14,10 @@
 //        „Auftrag prüfen“ im Kasten eines Laufs, „Im Explorer zeigen“ und „Weitere Aktionen“ zusammen.
 //        Auftrag mit Vermerk „von Claude“ nie gekürzt; ein Wechsel der
 //        Wahl verwirft eine wartende Wahl im Menü (kein später Hinweis, kein später Start); Datei- und Mail-Links nicht trivial geprüft.
-// Stand: 2026-12-02
+//        „Erlauben …“ in der Fläche der Zentrale mit „Vorschläge“, „Breiter erlauben“ und Hinweisen.
+// Stand: 2026-12-13
+using System.Text.RegularExpressions;
+
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed partial class CentralTasksTests
@@ -32,6 +35,12 @@ public sealed partial class CentralTasksTests
     }
 
     private static void CheckDetail(string body) => Check(DetailRig + body);
+
+    /// <summary>Wie CheckDetail, dazu texts/task-rules.js.</summary>
+    private static void CheckDetailWithRules(string body) =>
+        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "central-page.js", "central-detail.js", "bridge.js", "central-areas.js",
+            "central-tasks.js", "texts/task-rules.js")
+            .Check(AgentWindowDom.FakeDom + CentralDom.Build + CentralDom.Rig + Rig + DetailRig + body);
 
     /// <summary>Detail eines Laufs wie vom Host und Helfer für Detail und Menü.</summary>
     private const string DetailRig = """
@@ -55,6 +64,7 @@ public sealed partial class CentralTasksTests
         const fregion = () => walk(byId('central-tasks-form'), n => n.getAttribute('role') === 'region' && !n.hidden)[0] ?? null;
         const toastTexts = () => walk(toasts, n => n.className === 'banner__text').map(n => n.textContent);
         const setVal = (id, value) => { const n = byId(id); n.value = value; n.fire('input'); };
+        const reviewShown = () => { const start = byId('tk-r-panel'); if (!start) return false; for (let n = start; n && n !== document.body; n = n.parentNode) if (n.hidden) return false; return byId('central-tasks-form').hidden === false; };
 
         """;
 
@@ -87,17 +97,18 @@ public sealed partial class CentralTasksTests
         dbtn('reveal').fire('click', { detail: 1 });
         eq(last('task-open-folder'), { type: 'task-open-folder', taskId: 'a0000002' }, '„Im Explorer zeigen“');
         trow('t:a0000004').fire('click', { detail: 1 });
-        eq([dacts(), dlabel('activate'), dbtn('activate').className, dbtn('run-now').getAttribute('aria-disabled'), dbtn('run-now').getAttribute('title'),
+        eq([dacts(), dlabel('review'), dbtn('review').className, dbtn('run-now').getAttribute('aria-disabled'), dbtn('run-now').getAttribute('title'),
             text(tdetail, 'wb-callout__title'), one(tdetail, 'wb-tarea__prompt').className, dchips()[0]],
-          [['activate', 'edit', 'run-now', 'reveal', 'more'], 'Geprüft, aktivieren', 'wb-btn wb-btn--primary', 'true',
-            'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.', 'Von Claude geändert – bitte prüfen', 'wb-tarea__prompt wb-tarea__prompt--review',
-            'Bitte prüfen'], 'bitte prüfen: „Geprüft, aktivieren“, „Jetzt starten“ gesperrt, Auftrag offen mit Strich');
+          [['review', 'edit', 'run-now', 'reveal', 'more'], 'Auftrag prüfen …', 'wb-btn wb-btn--primary', 'true',
+            'Erst „Auftrag prüfen …“ – Claude hat den Auftrag geändert.', 'Von Claude geändert – bitte prüfen', 'wb-tarea__prompt wb-tarea__prompt--review',
+            'Bitte prüfen'], 'bitte prüfen: „Auftrag prüfen …“, „Jetzt starten“ gesperrt, Auftrag offen mit Strich');
         const runs = count('task-run-now');
         dbtn('run-now').fire('click', { detail: 1 });
         eq(count('task-run-now'), runs, 'gesperrt: nichts');
-        dbtn('activate').fire('click', { detail: 1 });
-        eq(last('task-set-active'), { type: 'task-set-active', taskId: 'a0000004', active: true, changedAt: loc(21, '11:05') },
-          '„Geprüft, aktivieren“ mit dem Stand „von Claude“ aus dem Detail (R-F1, R-F10)');
+        // Task 11B: „Auftrag prüfen …“ öffnet den Prüf-Dialog im Formularbereich der Zentrale und sendet nichts.
+        const sets = count('task-set-active');
+        dbtn('review').fire('click', { detail: 1 });
+        eq([count('task-set-active'), reviewShown()], [sets, true], 'pausiert + Vermerk: „Auftrag prüfen …“ öffnet den Dialog, kein task-set-active');
         trow('t:a0000003').fire('click', { detail: 1 });
         eq([dacts(), walk(one(tdetail, 'wb-actions'), n => n.className.includes('wb-btn--primary')).length, dbtn('run-now').getAttribute('title')],
           [['stop', 'run-now', 'edit', 'pause', 'reveal', 'more'], 0, 'Reiht einen weiteren Lauf ein – er startet nach dem laufenden'],
@@ -397,8 +408,75 @@ public sealed partial class CentralTasksTests
         eq(text(region, 'wb-tform-fintro'), 'In diesem Lauf durfte Claude diese Werkzeuge nicht benutzen. Prüfe die vorgeschlagenen Regeln und passe sie an – '
           + 'erst „Übernehmen und erneut starten“ trägt die gewählten unter „Erlaubte Werkzeuge“ der Aufgabe ein und reiht einen neuen Lauf ein.', 'Einleitung (UX K4)');
         press(byId('tk-a-rule-0'), 'Enter', { ctrlKey: true });
+        // Aufgaben-Freigaben, Task 12B (Ruling P3): Detail ohne hints – erst task-rule-check, task-allow nach der Antwort.
+        eq([count('task-allow'), last('task-rule-check')], [0, { type: 'task-rule-check', rules: ['WebFetch(domain:example.com)'] }], 'erst die Regelhinweise');
+        host('task-rule-hints', { hints: [{ rule: 'WebFetch(domain:example.com)', codes: [], broad: false }] });
         eq([last('task-allow'), fregion()], [{ type: 'task-allow', taskId: 'a0000001', rules: ['WebFetch(domain:example.com)'], runId: '20261021-0200' }, null],
           'Strg+Eingabe übernimmt');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Abschnitte und Hinweise in der Fläche der Zentrale (Klassen wb-tform-…)
+    public void Erlauben_in_der_Zentrale_mit_breitem_Abschnitt() => CheckDetailWithRules("""
+        const R = taskRulesTexts;
+        showTasks();
+        tstate(TASKS().map(t => (t.id === 'a0000001' ? { ...t, runs: [run('20261021-0200', 'toolDenied', { seen: true })] } : t)));
+        trow('t:a0000001').fire('click', { detail: 1 });
+        press(trow('t:a0000001'), 'ArrowRight');
+        trow('r:a0000001:20261021-0200').fire('click', { detail: 1 });
+        host('task-run-detail', det('a0000001', '20261021-0200', 'toolDenied', { denials: [{ tool: 'Bash', detail: 'npm', command: 'npm run build',
+          suggestion: 'Bash(npm *)', rules: ['Bash(npm *)'], broadRules: ['Bash'], folderChange: false,
+          hints: [{ rule: 'Bash(npm *)', codes: [], broad: false }, { rule: 'Bash', codes: ['broadShell'], broad: true }] }] }));
+        dbtn('allow').fire('click', { detail: 1 });
+        const region = fregion();
+        eq(region.id, 'tk-a-panel', 'Fläche „Erlauben …“');
+        eq(walk(region, n => n.tagName === 'H3' && !n.hidden).map(n => [n.id, n.className, n.textContent]),
+          [['tk-a-suggestions', 'wb-tform-asection', R.allow.suggestions], ['tk-a-broader', 'wb-tform-asection', R.allow.broader]], 'zwei Überschriften');
+        eq([byId('tk-a-rules').className, byId('tk-a-broad').className, byId('tk-a-own').className],
+          ['wb-tform-arules', 'wb-tform-arules wb-tform-arules--broad', 'wb-tform-arules wb-tform-arules--own'], 'Listen mit dem Präfix der Zentrale');
+        eq([0, 1].map(i => [byId('tk-a-rule-' + i).value, byId('tk-a-take-' + i).checked, byId('tk-a-rule-' + i + '-from').textContent,
+            byId('tk-a-rule-' + i).parentNode.dataset.kind]),
+          [['Bash(npm *)', true, 'aus: Bash', 'suggestion'], ['Bash', false, 'aus: Bash', 'broad']], 'Vorschlag gewählt, breite Zeile nicht');
+        const hints = byId('tk-a-rule-1-hints');
+        eq([hints.className, hints.hidden, hints.children.map(n => [n.className, n.dataset.tone, plainWords(n.textContent)])],
+          ['wb-tform-arule__hints', false, [['wb-tform-ffield__hint wb-tform-arule__hint', 'warn', R.hints.broadShell]]], 'Hinweis mit Klassen der Zentrale');
+        eq(byId('tk-a-rule-0-hints').hidden, true, 'ohne Code kein Hinweis');
+        press(byId('tk-a-rule-0'), 'Enter', { ctrlKey: true });
+        eq([last('task-allow'), fregion()], [{ type: 'task-allow', taskId: 'a0000001', rules: ['Bash(npm *)'], runId: '20261021-0200' }, null],
+          'Strg+Eingabe übernimmt nur die gewählte enge Regel');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Zeile „Auto“, Haken und Sperre in der Fläche der Zentrale
+    public void Erlauben_in_der_Zentrale_nur_nach_Haken() => CheckDetailWithRules("""
+        const R = taskRulesTexts;
+        const tick = (id, on) => { byId(id).checked = on; byId(id).fire('change'); };
+        const locked = () => [byId('tk-a-apply').getAttribute('aria-disabled'), byId('tk-a-apply').getAttribute('title')];
+        showTasks();
+        tstate(TASKS().map(t => (t.id === 'a0000001' ? { ...t, runs: [run('20261021-0200', 'toolDenied', { seen: true })] } : t)));
+        trow('t:a0000001').fire('click', { detail: 1 });
+        press(trow('t:a0000001'), 'ArrowRight');
+        trow('r:a0000001:20261021-0200').fire('click', { detail: 1 });
+        host('task-run-detail', det('a0000001', '20261021-0200', 'toolDenied', { denials: [{ tool: 'Bash', detail: 'npm', command: 'npm run build',
+          suggestion: 'Bash(npm *)', rules: ['Bash(npm *)'], broadRules: ['Bash'], folderChange: false,
+          hints: [{ rule: 'Bash(npm *)', codes: [], broad: false }, { rule: 'Bash', codes: ['broadShell'], broad: true }] }] }));
+        dbtn('allow').fire('click', { detail: 1 });
+        eq([byId('tk-a-auto-row').className, byId('tk-a-auto-row').hidden, byId('tk-a-auto').parentNode.className, byId('tk-a-auto-warn').className],
+          ['wb-tform-aauto', false, 'wb-tform-fcheck wb-tform-aauto__take', 'wb-tform-ffield__hint wb-tform-aauto__warn'], 'Zeile „Auto“ mit den Klassen der Zentrale');
+        eq([byId('tk-a-confirm-row').className, byId('tk-a-confirm-row').hidden, locked()], ['wb-tform-aconfirm', true, [null, null]], 'ohne Breites kein Haken');
+        tick('tk-a-take-1', true);
+        eq([byId('tk-a-confirm-row').hidden, locked(), byId('tk-a-lock').className], [false, ['true', R.allow.confirmLock], 'wb-tform-fnotice'],
+          '„Bash“ gewählt: Haken sichtbar, gesperrt mit Grund');
+        press(byId('tk-a-rule-0'), 'Enter', { ctrlKey: true });
+        eq([count('task-allow'), fregion() !== null], [0, true], 'Strg+Eingabe sendet nichts');
+        tick('tk-a-confirm', true);
+        tick('tk-a-auto', true);
+        eq([byId('tk-a-confirm').checked, locked()], [false, ['true', R.allow.confirmLock]], '„Auto“ neu: Haken wieder leer');
+        tick('tk-a-confirm', true);
+        press(byId('tk-a-rule-0'), 'Enter', { ctrlKey: true });
+        eq([last('task-allow'), fregion(), count('task-rule-check')],
+          [{ type: 'task-allow', taskId: 'a0000001', rules: ['Bash(npm *)', 'Bash'], runId: '20261021-0200', approval: 'auto' }, null, 0], 'mit Haken: Regeln und „Auto“');
+        eq(toastTexts().includes(R.allow.requestedAuto({ name: 'Nachtbuild und Tests' })), true, 'Hinweis allow.requestedAuto');
         onlyAllowed();
         """);
 
@@ -450,13 +528,14 @@ public sealed partial class CentralTasksTests
         eq([last('task-run-now'), trow('t:a0000002').getAttribute('aria-selected')], [{ type: 'task-run-now', taskId: 'a0000002' }, 'true'],
           'eine Wahl handelt für die Zeile des Menüs');
         press(trow('t:a0000004'), 'ContextMenu');
-        eq(mlabels(), [['Jetzt starten', true], ['Bearbeiten', false], ['Auftrag prüfen', false], ['Im Explorer zeigen', false], ['Löschen …', false]],
-          'bitte prüfen: „Jetzt starten“ gesperrt, „Auftrag prüfen“');
+        eq(mlabels(), [['Jetzt starten', true], ['Bearbeiten', false], ['Auftrag prüfen …', false], ['Im Explorer zeigen', false], ['Löschen …', false]],
+          'bitte prüfen: „Jetzt starten“ gesperrt, „Auftrag prüfen …“');
         const before = sent().length;
-        mchoose('Auftrag prüfen');
-        eq([trow('t:a0000004').getAttribute('aria-selected'), document.activeElement === one(tdetail, 'wb-tarea__promptbox'),
-            sent().slice(before).filter(m => m.type !== 'log').map(m => m.type)], ['true', true, []],
-          '„Auftrag prüfen“: wählt die Aufgabe, Fokus auf den Auftrag, schickt nichts');
+        const selBefore = trow('t:a0000002').getAttribute('aria-selected');
+        mchoose('Auftrag prüfen …');
+        eq([trow('t:a0000002').getAttribute('aria-selected'), selBefore, reviewShown(), sent().slice(before).filter(m => m.type !== 'log').map(m => m.type)], ['true', 'true', true, []],
+          '„Auftrag prüfen …“ an einer nicht gewählten Aufgabe: Dialog offen, Wahl unverändert, schickt nichts');
+        byId('tk-r-cancel').fire('click', { detail: 1 }); // der Dialog belegt den Formularbereich; für die folgenden Wahlen schließen
         press(trow('r:a0000003:20261021-1205'), 'ContextMenu');
         eq(mlabels(), [['Im Gespräch fortsetzen', true], ['Stoppen', false], ['Zur Aufgabe', false]], 'laufender Lauf');
         mchoose('Stoppen');
@@ -558,11 +637,93 @@ public sealed partial class CentralTasksTests
         host('task-run-detail', det('a0000004', '20261021-0200', 'toolDenied', { denials: [{ tool: 'WebFetch', suggestion: 'WebFetch(domain:x.de)' }] }));
         const review = walk(one(tdetail, 'wb-callout'), n => n.tagName === 'BUTTON' && n.dataset.act === 'review')[0] ?? null;
         eq([review !== null && review.textContent, review !== null && review.className, dacts(), walk(one(tdetail, 'wb-actions'), n => n.className.includes('wb-btn--primary')).length],
-          ['Auftrag prüfen', 'wb-linkbtn wb-tarea__review', ['continue', 'reveal'], 0], 'Kasten mit „Auftrag prüfen“, keine gefüllte Hauptaktion');
+          ['Auftrag prüfen …', 'wb-linkbtn wb-tarea__review', ['continue', 'reveal'], 0], 'Kasten mit „Auftrag prüfen …“, keine gefüllte Hauptaktion');
         const before = sent().length;
         review.fire('click', { detail: 1 });
-        eq([trow('t:a0000004').getAttribute('aria-selected'), document.activeElement === one(tdetail, 'wb-tarea__promptbox'),
-            sent().slice(before).filter(m => m.type !== 'log').map(m => m.type)], ['true', true, []], 'wählt die Aufgabe, Fokus auf den Auftrag, schickt nichts');
+        eq([trow('r:a0000004:20261021-0200').getAttribute('aria-selected'), reviewShown(), sent().slice(before).filter(m => m.type !== 'log').map(m => m.type)],
+          ['true', true, []], 'öffnet den Dialog, die Wahl (der Lauf) bleibt, schickt nichts');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Menü, Knopf im Detail und Textknopf im Kasten (Lauf, eingereihter Lauf) öffnen den Dialog; die Wahl bleibt, nichts wird gesendet
+    public void Menue_Kasten_und_Knopf_oeffnen_den_Dialog() => CheckDetail("""
+        showTasks();
+        tstate(TASKS().map(t => (t.id === 'a0000004' ? { ...t, runs: [run('20261021-0200', 'toolDenied', { seen: true }), run(null, 'waiting', { started: null, manual: true })] } : t)));
+        const closeDialog = () => { byId('tk-r-cancel').fire('click', { detail: 1 }); };
+        const quiet = fn => { const n = sent().length; fn(); return sent().slice(n).filter(m => m.type !== 'log').map(m => m.type); };
+        trow('t:a0000002').fire('click', { detail: 1 });
+        eq(quiet(() => { press(trow('t:a0000004'), 'ContextMenu'); mchoose('Auftrag prüfen …'); }), [], 'Menü: nichts gesendet');
+        eq([reviewShown(), trow('t:a0000002').getAttribute('aria-selected'), trow('t:a0000004').getAttribute('aria-selected')], [true, 'true', 'false'],
+          'Menü an einer nicht gewählten Aufgabe: Dialog in #central-tasks-form, Wahl unverändert');
+        closeDialog();
+        eq(reviewShown(), false, 'Abbrechen schließt');
+        trow('t:a0000004').fire('click', { detail: 1 });
+        eq(quiet(() => dbtn('review').fire('click', { detail: 1 })), [], 'Knopf im Detail: nichts gesendet');
+        eq([reviewShown(), trow('t:a0000004').getAttribute('aria-selected')], [true, 'true'], 'Knopf im Detail der Aufgabe');
+        closeDialog();
+        press(trow('t:a0000004'), 'ArrowRight');
+        trow('r:a0000004:20261021-0200').fire('click', { detail: 1 });
+        host('task-run-detail', det('a0000004', '20261021-0200', 'toolDenied', { denials: [{ tool: 'WebFetch', suggestion: 'WebFetch(domain:x.de)' }] }));
+        const inRun = () => walk(one(tdetail, 'wb-callout'), n => n.tagName === 'BUTTON' && n.dataset.act === 'review')[0];
+        eq(quiet(() => inRun().fire('click', { detail: 1 })), [], 'Kasten des Laufs: nichts gesendet');
+        eq([reviewShown(), trow('r:a0000004:20261021-0200').getAttribute('aria-selected')], [true, 'true'], 'Kasten des Laufs: Dialog, der Lauf bleibt gewählt');
+        closeDialog();
+        trow('w:a0000004:0').fire('click', { detail: 1 });
+        const inWaiting = walk(one(tdetail, 'wb-callout'), n => n.tagName === 'BUTTON' && n.dataset.act === 'review')[0];
+        eq([inWaiting.textContent, text(tdetail, 'wb-callout__title')], ['Auftrag prüfen …', 'Von Claude geändert – bitte prüfen'], 'eingereihter Lauf: Kasten mit Textknopf');
+        eq(quiet(() => inWaiting.fire('click', { detail: 1 })), [], 'Kasten des eingereihten Laufs: nichts gesendet');
+        eq([reviewShown(), trow('w:a0000004:0').getAttribute('aria-selected'), count('task-set-active')], [true, 'true', 0], 'eingereihter Lauf: Dialog, Wahl bleibt, nie task-set-active');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Detail eines eingereihten Laufs offen, der Vermerk kommt bzw. geht – der Kasten folgt (Zentrale)
+    public void Eingereihter_Lauf_offen_Vermerk_kommt_und_geht() => CheckDetail("""
+        showTasks();
+        const waitList = (f = {}) => TASKS().map(t => (t.id === 'a0000004' ? { ...t, ...f, runs: [run(null, 'waiting', { started: null, manual: true })] } : t));
+        const entryBtn = () => walk(tdetail, n => n.tagName === 'BUTTON' && n.dataset.act === 'review')[0] ?? null;
+        tstate(waitList({ needsReview: false }));
+        trow('w:a0000004:0').fire('click', { detail: 1 });
+        eq([entryBtn(), text(tdetail, 'wb-callout__title')], [null, null], 'ohne Vermerk: kein Kasten');
+        tstate(waitList());
+        eq([entryBtn() !== null, text(tdetail, 'wb-callout__title'), text(tdetail, 'wb-callout__text').includes('deshalb ist die Aufgabe pausiert')],
+          [true, 'Von Claude geändert – bitte prüfen', true], 'Vermerk kommt bei offenem Detail: Kasten und Knopf erscheinen');
+        tstate(waitList({ active: true }));
+        eq([entryBtn() !== null, text(tdetail, 'wb-callout__text').includes('deshalb ist die Aufgabe pausiert')], [true, false], 'aktiv + Vermerk: Wortlaut ohne Pause');
+        tstate(waitList({ needsReview: false }));
+        eq([entryBtn(), text(tdetail, 'wb-callout__title')], [null, null], 'Vermerk geht: Kasten und toter Knopf verschwinden');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Kastentitel aus dem Textmodul, Symbole der Notizen aus icons.js, Kommentar am Kasten nachgeführt
+    public void Quelltext_Kastentitel_Symbole_und_Kommentar()
+    {
+        var format = File.ReadAllText(Path.Combine(JsModule.Root, "central-tasks-format.js"));
+        Assert.DoesNotContain("'Von Claude geändert – bitte prüfen'", format);
+        Assert.Equal(2, Regex.Matches(format, @"title: taskReviewTexts\.callout\.title").Count);
+        var view = File.ReadAllText(Path.Combine(JsModule.Root, "central-tasks-view.js"));
+        Assert.DoesNotMatch("NOTE_ICON = \\{[^}]*\\\\u[Ee]", view);
+        Assert.Contains("ICONS.warn", view);
+        Assert.DoesNotContain("schickt nichts)", view.Split('\n').First(l => l.Contains("Textknopf im Kasten")));
+        var css = File.ReadAllText(Path.Combine(JsModule.Root, "..", "css", "central-tasks.css"));
+        Assert.Single(Regex.Matches(css, @"^\.wb-tarea__dnote \{", RegexOptions.Multiline));
+        Assert.Contains(".wb-tarea__dnoteline {", css);
+    }
+
+    [Fact]
+    public void Aktiv_mit_Vermerk_pausiert_sofort_ohne_Dialog() => CheckDetail("""
+        showTasks();
+        tstate(TASKS().map(t => (t.id === 'a0000004' ? { ...t, active: true } : t)));
+        trow('t:a0000004').fire('click', { detail: 1 });
+        eq([dacts(), dlabel('review'), dbtn('review').className, dlabel('pause')], [['review', 'edit', 'pause', 'run-now', 'reveal', 'more'], 'Auftrag prüfen …',
+          'wb-btn wb-btn--primary', 'Pausieren'], 'aktiv + Vermerk: Einstieg primär, „Pausieren“ bleibt');
+        eq(text(tdetail, 'wb-callout__text').includes('deshalb ist die Aufgabe pausiert'), false, 'der Kasten behauptet keine Pause');
+        press(trow('t:a0000004'), 'ContextMenu');
+        eq(mlabels().map(m => m[0]), ['Jetzt starten', 'Bearbeiten', 'Auftrag prüfen …', 'Pausieren', 'Im Explorer zeigen', 'Löschen …'], 'Menü: „Auftrag prüfen …“ und „Pausieren“');
+        press(menuEl(), 'Escape');
+        const sets = count('task-set-active');
+        dbtn('pause').fire('click', { detail: 1 });
+        const m = last('task-set-active');
+        eq([count('task-set-active'), m.taskId, m.active, reviewShown()], [sets + 1, 'a0000004', false, false], '„Pausieren“ sendet genau ein task-set-active { active: false }, kein Dialog');
         onlyAllowed();
         """);
 
@@ -699,12 +860,12 @@ public sealed partial class CentralTasksTests
         eq(cls(tdetail, 'wb-tarea__dcmd').map(n => [n.tagName, n.textContent]), [['PRE', 'cd "C:/x/sub" && pwd\nls'], ['PRE', 'npm run build && npx tsc']], 'ganzer Befehl als Text im pre');
         eq(cls(tdetail, 'wb-tarea__ddetail').length, 0, 'mit Befehl kein Zielwort');
         eq(cls(tdetail, 'wb-tarea__drule').map(n => [n.textContent, cls(n, 'wb-tarea__code').map(c => c.textContent), n.className.includes('--none')]),
-          [['Kein Vorschlag: Der Befehl wechselt den Ordner – das erlaubt keine Regel.', [], true], ['Vorschläge: Bash(npm *), Bash(npx *)', ['Bash(npm *)', 'Bash(npx *)'], false]],
-          'Regeln je Teil; ohne Regel „Kein Vorschlag“ ohne code');
+          [[taskRulesTexts.denial.folderNone, [], true], ['Vorschläge: Bash(npm *), Bash(npx *)', ['Bash(npm *)', 'Bash(npx *)'], false]],
+          'Regeln je Teil; ohne Regel „Kein enger Vorschlag“ (Task 14, P4) ohne code');
         const box = hintBox();
         eq([box.getAttribute('role'), text(box, 'wb-tarea__hinttitle'), text(box, 'wb-tarea__hinttext')],
-          ['note', 'Auftrag anpassen statt erlauben', 'Claude Code lässt Befehle, die mit cd den Ordner wechseln und danach weiterarbeiten, in Läufen nicht zu – auch nicht mit einer Regel. Gib diesen Hinweis der Sitzung, die die Aufgabe angelegt hat; sie passt den Auftrag an.'],
-          'Kasten mit den Texten von HINT_TEXTS');
+          ['note', 'Auftrag anpassen statt erlauben', taskRulesTexts.denial.hintBody],
+          'Kasten mit dem Satz denial.hintBody (Task 14)');
         eq(walk(box, n => n.tagName === 'PRE').map(n => n.textContent), ['Bitte den Auftrag anpassen.\nZweite Zeile.'], 'Hinweis ansehen: der Text im pre');
         const copy = walk(box, n => n.tagName === 'BUTTON')[0];
         eq(copy.textContent, 'Hinweis kopieren', 'Knopf');
@@ -716,6 +877,24 @@ public sealed partial class CentralTasksTests
         eq(copy.textContent, 'Hinweis kopieren', 'nach 2000 ms zurück');
         eq(count('clipboard-write'), 1, 'genau eine Nachricht');
         onlyAllowed();
+        """);
+
+    [Fact]   // Zeilen der Ablehnung im Knoten .wb-tarea__denial (breiter, trotz Regel, Begründung als Text, lang=en)
+    public void Detail_zeigt_Konnektor_und_Begruendung() => CheckDetail(DenialPage + """
+        const D = taskRulesTexts.denial;
+        host('task-run-detail', det('a0000001', '20261021-0200', 'toolDenied', { denials: [{ ...NPM, broadRules: ['Bash'], coveredBy: 'Bash(*)', connector: true, reason: '<b>x</b>', reasonType: 'rule' }] }));
+        const li = cls(tdetail, 'wb-tarea__denial')[0];
+        const lines = cls(li, 'wb-tarea__dnoteline');
+        eq(lines.map(n => n.className.split(' ').filter(c => c.startsWith('wb-tarea__dnoteline--'))), [['wb-tarea__dnoteline--broader'], ['wb-tarea__dnoteline--covered'], ['wb-tarea__dnoteline--reason']], 'Klassen in fester Folge');
+        eq(lines.map(n => n.textContent.replace(/[\uE000-\uF8FF]/g, '')), [D.broader + 'Bash', D.covered({ rule: 'Bash(*)' }) + ' ' + D.coveredConnector, D.reason + '<b>x</b>'], 'Texte');
+        eq(cls(lines[0], 'wb-tarea__code').map(n => n.textContent), ['Bash'], 'Regel in code');
+        const why = cls(li, 'wb-tarea__dreason')[0];
+        eq([why.textContent, why.getAttribute('lang'), walk(li, n => n.tagName === 'B').length], ['<b>x</b>', 'en', 0], 'Begründung nur Text, lang=en');
+        eq(cls(lines[1], 'wb-icon').length, 1, 'Symbol vorweg');
+        host('task-run-detail', det('a0000001', '20261021-0200', 'toolDenied', { denials: [{ ...NPM, connector: true }] }));
+        eq(cls(tdetail, 'wb-tarea__dnoteline').map(n => [n.className.includes('--connector'), n.textContent.replace(/[\uE000-\uF8FF]/g, '')]), [[true, D.connector]], 'Konnektor allein');
+        host('task-run-detail', det('a0000001', '20261021-0200', 'toolDenied', { denials: [NPM, CD] }));
+        eq(cls(tdetail, 'wb-tarea__dnoteline').length, 0, 'alte Form: keine Zeilen');
         """);
 
     [Fact]

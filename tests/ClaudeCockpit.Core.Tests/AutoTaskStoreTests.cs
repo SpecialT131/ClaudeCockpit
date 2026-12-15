@@ -1,5 +1,5 @@
 // AutoTaskStoreTests.cs – Aufgabe (AutoTask) und Aufgaben-Datei tasks.json unter einem benannten Mutex (AutoTaskStore)
-// Stand: 2026-11-18
+// Stand: 2026-12-13
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -949,6 +949,215 @@ public sealed class AutoTaskStoreTests
         Assert.Equal([Sample(), Sample("0000000b", "Zweite"), Sample("0000000c", "Dritte")], read.Tasks);
         Assert.All(read.Tasks, t => Assert.Null(t.ClaudeChangedAt));
         Assert.All(read.Tasks, t => Assert.False(t.NeedsReview));
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Vorstand beforeClaude
+
+    /// <summary>Datei von 1.4.0 (zwei Aufgaben, die zweite mit Vermerken), erzeugt mit dem unveränderten Schreiber von
+    /// <c>891fd9dc</c>; der Schreiber setzt CRLF (Indented, Environment.NewLine), die .cs-Datei steht mit LF.</summary>
+    private static readonly string File140 = """
+        {
+          "version": 1,
+          "tasks": [
+            {
+              "id": "0000000a",
+              "name": "Nachrichten",
+              "prompt": "Fasse die Nachrichten von heute zusammen.",
+              "folder": "C:\\Projekte\\Beispiel",
+              "schedule": {
+                "kind": "daily",
+                "interval": 1,
+                "times": [
+                  "15:00"
+                ]
+              },
+              "model": null,
+              "effort": null,
+              "approval": "inherit",
+              "allowedTools": [],
+              "maxBudgetUsd": null,
+              "maxMinutes": 30,
+              "toastOnDone": false,
+              "active": true,
+              "createdAt": "2026-11-17T09:00:00+01:00",
+              "activeSince": "2026-11-17T09:00:00+01:00",
+              "lastScheduledRun": null
+            },
+            {
+              "id": "0000000b",
+              "name": "Zweite",
+              "prompt": "Fasse die Nachrichten von heute zusammen.",
+              "folder": "C:\\Projekte\\Beispiel",
+              "schedule": {
+                "kind": "daily",
+                "interval": 1,
+                "times": [
+                  "15:00"
+                ]
+              },
+              "model": "sonnet",
+              "effort": null,
+              "approval": "inherit",
+              "allowedTools": [],
+              "maxBudgetUsd": null,
+              "maxMinutes": 30,
+              "toastOnDone": false,
+              "active": false,
+              "createdAt": "2026-11-17T09:00:00+01:00",
+              "activeSince": "2026-11-17T09:00:00+01:00",
+              "lastScheduledRun": null,
+              "changedBy": "claude",
+              "changedAt": "2026-11-18T09:00:00+01:00",
+              "needsReview": true
+            }
+          ]
+        }
+        """.ReplaceLineEndings("\r\n");
+
+    private const string BeforeBase =
+        """{"name":"Nachrichten","prompt":"Fasse die Nachrichten von heute zusammen.","schedule":{"kind":"daily","interval":1,"times":["15:00"]},"model":null,"effort":null,"maxMinutes":30,"toastOnDone":false,"active":true}""";
+
+    private static AutoTask ReviewTask() => Sample() with { Active = false, ClaudeChangedAt = Claude0900, NeedsReview = true };
+
+    /// <summary>Eintrag einer Aufgabe mit Vermerk und „bitte prüfen“, dahinter ein rohes <c>beforeClaude</c> (Text, damit auch
+    /// ein einzelnes Ersatzzeichen ankommt).</summary>
+    private static string EntryWithBefore(string rawBefore, bool needsReview = true)
+    {
+        var node = JsonOf(ReviewTask());
+        if (!needsReview) node.Remove("needsReview");
+        return Compact(node)[..^1] + ",\"beforeClaude\":" + rawBefore + "}";
+    }
+
+    [Fact]
+    public void Vorstand_schreiben_und_lesen()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        var review = ReviewTask() with { BeforeClaude = AutoTaskBeforeClaude.Of(Sample() with { Model = "sonnet" }) };
+
+        Assert.NotNull(AutoTaskStore.Update(path, _ => [review], Wait, NewMutexName()));
+
+        var read = AutoTaskStore.Read(path);
+        Assert.Empty(read.Warnings);
+        Assert.Equal([review], read.Tasks);
+        Assert.Equal("sonnet", read.Tasks[0].BeforeClaude!.Model);
+        var text = File.ReadAllText(path);
+        var item = JsonNode.Parse(text)!["tasks"]![0]!.AsObject();
+        Assert.Equal(["lastScheduledRun", "changedBy", "changedAt", "needsReview", "beforeClaude"], item.Select(p => p.Key).TakeLast(5));
+        Assert.Equal(["name", "prompt", "schedule", "model", "effort", "maxMinutes", "toastOnDone", "active"],
+            item["beforeClaude"]!.AsObject().Select(p => p.Key));
+        Assert.Equal(["kind", "interval", "times"], item["beforeClaude"]!["schedule"]!.AsObject().Select(p => p.Key));
+        Assert.Equal(1, (int)JsonNode.Parse(text)!["version"]!);
+    }
+
+    [Fact]
+    public void Ohne_Vorstand_kein_neuer_Schluessel()
+    {
+        var node = JsonOf(Sample() with { ClaudeChangedAt = Claude0900, NeedsReview = true });
+        Assert.Equal("needsReview", node.Last().Key);
+        Assert.False(node.ContainsKey("beforeClaude"));
+    }
+
+    [Fact]
+    public void Datei_von_1_4_0_bleibt_bytegleich()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        var bytes = new UTF8Encoding(false).GetBytes(File140);
+        File.WriteAllBytes(path, bytes);
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Empty(read.Warnings);
+        Assert.False(read.Unreadable);
+        Assert.All(read.Tasks, t => Assert.Null(t.BeforeClaude));
+        Assert.True(read.Tasks[1].NeedsReview);
+        Assert.NotNull(AutoTaskStore.Update(path, l => l, Wait, NewMutexName()));
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.NotNull(AutoTaskStore.Update(path, l => l.ToList(), Wait, NewMutexName()));
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        var other = dir.Combine("andere.json");
+        Assert.NotNull(AutoTaskStore.Update(other, _ => read.Tasks, Wait, NewMutexName()));
+        Assert.Equal(bytes, File.ReadAllBytes(other));   // der heutige Schreiber erzeugt genau File140
+    }
+
+    public static TheoryData<string> BrokenBefores()
+    {
+        string Without(string key) => System.Text.RegularExpressions.Regex.Replace(BeforeBase, "\"" + key + "\":(\"[^\"]*\"|[^,}]*),?", "").Replace(",}", "}");
+        return new TheoryData<string>
+        {
+            "1", "\"x\"", "[]", "{}", Without("prompt"),
+            BeforeBase.Replace("\"name\":\"Nachrichten\"", "\"name\":5"),
+            BeforeBase.Replace("Fasse die Nachrichten von heute zusammen.", "eins"),
+            BeforeBase.Replace("\"maxMinutes\":30", "\"maxMinutes\":999"),
+            BeforeBase.Replace("\"kind\":\"daily\",\"interval\":1,\"times\":[\"15:00\"]", "\"kind\":\"nie\""),
+            BeforeBase.Replace("\"model\":null", "\"model\":\"a b\""),
+            BeforeBase.Replace("\"active\":true", "\"active\":\"ja\""),
+            BeforeBase.Replace("Fasse die", "Fasse\\ud800 die"),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(BrokenBefores))]
+    public void Kaputter_Vorstand_laesst_den_Eintrag_lesbar(string rawBefore)
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        File.WriteAllText(path, FileText(EntryWithBefore(rawBefore)));
+        var bytes = File.ReadAllBytes(path);
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.False(read.Unreadable);
+        Assert.Equal([ReviewTask()], read.Tasks);
+        Assert.Null(read.Tasks[0].BeforeClaude);
+        Assert.True(read.Tasks[0].NeedsReview);
+        var warning = Assert.Single(read.Warnings);
+        Assert.StartsWith("Eintrag 1 der Aufgaben-Datei", warning);
+        Assert.DoesNotContain("Fasse", warning);
+        Assert.NotNull(AutoTaskStore.Update(path, l => l, Wait, NewMutexName()));
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void Vorstand_ohne_needsReview_wird_uebergangen()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        File.WriteAllText(path, FileText(EntryWithBefore(BeforeBase, needsReview: false)));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Equal(["Eintrag 1 der Aufgaben-Datei: Der gemerkte Stand vor Claudes Änderung wurde übergangen (unlesbar oder ohne „bitte prüfen“)."], read.Warnings);
+        Assert.Equal([ReviewTask() with { NeedsReview = false }], read.Tasks);
+        Assert.Null(read.Tasks[0].BeforeClaude);
+    }
+
+    [Fact]
+    public void Vorstand_null_gilt_als_fehlend()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        File.WriteAllText(path, FileText(EntryWithBefore("null")));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal([ReviewTask()], read.Tasks);
+    }
+
+    [Fact]
+    public void Unbekannte_Schluessel_im_Vorstand_werden_uebergangen()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        File.WriteAllText(path, FileText(EntryWithBefore(BeforeBase[..^1] + ",\"x\":1}")));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(AutoTaskBeforeClaude.Of(Sample()), read.Tasks[0].BeforeClaude);
     }
 
     [Fact]

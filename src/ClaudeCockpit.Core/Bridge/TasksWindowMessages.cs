@@ -3,7 +3,7 @@
 //        erreicht Claude. Der Router des Fensters (TasksWindow, Teil B) fragt Accepts vor seinem switch; alles andere wird
 //        verworfen (je Typ einmal ins Protokoll, mit dem Grund). Angenommen: tasks-ready (Handschlag), task-run-now,
 //        task-stop, task-set-active, task-delete, task-save, task-preview, task-allow, task-seen, task-detail,
-//        task-continue, clipboard-write (seit Aufgaben cd-Hinweis, „Hinweis kopieren“, nur schreiben), open-link (Links im Ergebnis, nur über LinkOpener/UrlPolicy), log und command nur mit dem Namen
+//        task-continue, task-review, task-rule-check, clipboard-write (seit Aufgaben cd-Hinweis, „Hinweis kopieren“, nur schreiben), open-link (Links im Ergebnis, nur über LinkOpener/UrlPolicy), log und command nur mit dem Namen
 //        close (Tasten des Fensters wie in den übrigen Nebenfenstern). Nicht angenommen: tasks-open (gehört der
 //        Hauptseite), Datei-Nachrichten (open-file, reveal-file …). Grund der übrigen: „kein Terminal“
 //        (Nachricht mit term, WebMessageParser.IsTerminalMessage), sonst „nur im Hauptfenster“. Rein, ohne Fenster;
@@ -12,7 +12,7 @@
 //        Teil B: dazu task-open-folder (Knopf „Ordner“; nur die Kennung, den Ordner liest der Host).
 //        AllowsLink – open-link geht nur mit http oder https an LinkOpener;
 //        Datei-Links (und mailto) öffnet das Fenster nie, auch wenn die Seite sie schickte.
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 namespace ClaudeCockpit.Core.Bridge;
 
 public static class TasksWindowMessages
@@ -36,6 +36,8 @@ public static class TasksWindowMessages
             case TaskDetailRequest:
             case TaskContinueMessage:
             case TaskOpenFolderMessage:
+            case TaskReviewMessage:   // Prüf-Aktionen des Dialogs „Auftrag prüfen“
+            case TaskRuleCheckMessage:   // Regelhinweise im Formular und im Detail
             case ClipboardWriteMessage:   // „Hinweis kopieren“: nur schreiben
             case OpenLinkMessage:
             case LogMessage:

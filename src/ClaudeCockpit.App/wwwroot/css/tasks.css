@@ -7,9 +7,9 @@
          deckende Ebene und das Formular in #tk-form: deckende Ebene mit Kopf (Titel, Tasten),
          Hinweiszeile, rollendem Inhalt (vier Gruppen, höchstens 744 px breit, schmal einspaltig; Takt als Gruppe mit
          Vorschau; Freigabemodus als Auswahl mit Erklärung) und Fuß mit „Abbrechen“ vor „Speichern“; „Erlauben und erneut starten“ im
-         selben Rahmen mit der Liste der Regeln; die Rückfrage „Änderungen verwerfen?“ wie #tk-confirm. Das DOM baut tasks-page.js
-         bzw. task-form.js. tasks.html lädt tokens, cockpit, markdown-detail und diese Datei.
-  Stand: 2026-12-02
+         selben Rahmen mit der Liste der Regeln; ebenso der Prüf-Dialog „Auftrag prüfen“; die Rückfrage
+         „Änderungen verwerfen?“ wie #tk-confirm. Das DOM baut tasks-page.js bzw. task-form.js und task-review.js. tasks.html lädt tokens, cockpit, markdown-detail und diese Datei.
+  Stand: 2026-12-13
 */
 
 html:not([data-theme]) .tk-app {
@@ -1222,9 +1222,211 @@ fieldset.tk-ffield > legend,
   font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
   overflow-wrap: anywhere;
 }
+/* Abschnitte von „Erlauben …“: Überschrift „Vorschläge“ bzw. „Breiter erlauben“
+   über ihrer Liste (die eigenen Zeilen ohne Überschrift darunter); unter jeder Zeile in der Spalte des Felds ihre Regelhinweise
+   mit Symbol, Text und Farbe nach data-tone (warn bei breiten Regeln, info sonst); der Satz zum Ordnerwechsel mit Symbol info. */
+.tk-asection {
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-body)/var(--wb-lh-body) var(--wb-font-head);
+}
+
+.tk-asection + .tk-arules {
+  margin-top: var(--wb-space-1);
+}
+
+.tk-arule > .tk-arule__hints {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tk-arule__hint[data-tone="info"] > .wb-icon,
+.tk-anote > .wb-icon {
+  color: var(--wb-info);
+}
+
+/* Regelhinweise im Feld „Erlaubte Werkzeuge“: Liste unter dem Feld, je Regel ein Eintrag
+   mit Symbol (info --wb-info, warn --wb-warn), Regel in Festschrift und Satz; nur --wb-*. */
+.tk-frules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tk-frule {
+  color: var(--wb-text-3);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+  overflow-wrap: anywhere;
+}
+
+.tk-frule[data-tone="warn"] {
+  color: var(--wb-text-2);
+}
+
+.tk-frule > .wb-icon {
+  width: 12px;
+  height: 12px;
+  font-size: 12px;
+  vertical-align: -1px;
+}
+
+.tk-frule[data-tone="info"] > .wb-icon {
+  color: var(--wb-info);
+}
+
+.tk-frule[data-tone="warn"] > .wb-icon {
+  color: var(--wb-warn);
+}
+
+.tk-frule__code {
+  font-family: var(--wb-font-mono);
+  color: var(--wb-text-2);
+}
+
+/* Zeile „Auto“ und Bestätigungshaken: „Auto“ als Zeile unter „Breiter erlauben“ mit
+   Kästchen, Wort und darunter der Warnung (Symbol warn, eingerückt auf das Wort); der Haken in einem Warnkasten unter allen
+   Warnungen (--wb-warn-line, --wb-warn-bg), langer Satz neben dem Kästchen oben ausgerichtet. */
+.tk-aauto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--wb-space-3) 0 0;
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.tk-aauto > .tk-aauto__take {
+  min-height: 24px;
+}
+
+.tk-aauto > .tk-aauto__warn {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.tk-aconfirm {
+  margin: var(--wb-space-3) 0 0;
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border: 1px solid var(--wb-warn-line);
+  border-radius: var(--wb-radius-card);
+  background: var(--wb-warn-bg);
+  color: var(--wb-text);
+}
+
+.tk-aconfirm > .tk-fcheck {
+  align-items: flex-start;
+  min-height: 24px;
+}
+
+.tk-aconfirm > .tk-fcheck > input[type="checkbox"] {
+  margin-top: 3px;
+}
 
 .tk-inline {
   margin: var(--wb-space-2) 0 0;
+}
+
+/* Prüf-Dialog „Auftrag prüfen“: Satz zum Zustand mit Symbol, Satz
+   ohne Vorstand mit Symbol info, darunter der Vergleich als Raster „Feld | Vorher | Jetzt (von Claude)“. Geänderte Felder tragen
+   Symbol, Wort und Farbe (info), ihr „Jetzt“ liegt auf --wb-info-bg. Ohne Vorstand eine Spalte „Jetzt“. Der Vergleich ist
+   fokussierbar (tabindex 0, Ring nur unter :focus-visible) und lässt Text markieren; der Auftrag bricht wie eingegeben um. */
+.tk-rstate > .wb-icon,
+.tk-rnote > .wb-icon {
+  margin-right: var(--wb-space-1);
+}
+
+.tk-rnote {
+  max-width: 72ch;
+  margin: var(--wb-space-3) 0 0;
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.tk-rnote > .wb-icon {
+  color: var(--wb-info);
+}
+
+.tk-rrows {
+  max-width: 1080px;
+  margin: var(--wb-space-4) 0 0;
+  user-select: text;
+}
+
+.tk-rrows:focus {
+  outline: none;
+}
+
+.tk-rrows:focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+.tk-rrow {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--wb-space-1) var(--wb-space-4);
+  padding: var(--wb-space-2) 0;
+  border-top: 1px solid var(--wb-line);
+}
+
+.tk-rrows--single .tk-rrow {
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+
+.tk-rrow--head {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--wb-text-3);
+  font: 600 var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.tk-rrow__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.tk-rmark {
+  color: var(--wb-info);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.tk-rrow__cell {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-rrow[data-changed="true"] > .tk-rrow__now {
+  margin: calc(-1 * var(--wb-space-1)) calc(-1 * var(--wb-space-2));
+  padding: var(--wb-space-1) var(--wb-space-2);
+  border-radius: var(--wb-radius-control);
+  background: var(--wb-info-bg);
+}
+
+.tk-rrow__value--text {
+  white-space: pre-wrap;
+}
+
+/* Wort der Spalte an jedem Wert: zweispaltig nur für Bildschirmleser (wie .visually-hidden), einspaltig sichtbar. */
+.tk-rrow__tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Fuß: rechts „Abbrechen“ und die Hauptaktion. */
@@ -1284,6 +1486,29 @@ fieldset.tk-ffield > legend,
 
   .tk-fgroup .tk-fpreview {
     padding-left: 0;
+  }
+}
+
+/* Prüf-Dialog unter 640 px Breite (Zoom 200 %): eine Spalte, je Wert sein Wort „Vorher“ bzw. „Jetzt (von Claude)“ darüber. */
+@container tk-form (max-width: 639px) {
+  .tk-rrow,
+  .tk-rrows--single .tk-rrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tk-rrows:not(.tk-rrows--single) > .tk-rrow--head {
+    display: none;
+  }
+
+  .tk-rrow__tag {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--wb-text-3);
+    font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
   }
 }
 
@@ -1356,7 +1581,8 @@ fieldset.tk-ffield > legend,
   /* Rückfragen und Formular: Canvas mit 1 px CanvasText; der gewählte Vorschlag bekommt den Umriss der Wahl (2 px Highlight). */
   .tk-confirm__box,
   .tk-fnotice,
-  .tk-fpanel {
+  .tk-fpanel,
+  .tk-aconfirm {
     border: 1px solid CanvasText;
     background: Canvas;
   }
@@ -1395,6 +1621,11 @@ fieldset.tk-ffield > legend,
 
   .tk-actions {
     border-top-color: CanvasText;
+  }
+
+  /* Prüf-Dialog: ohne Fläche bleibt das geänderte „Jetzt“ umrandet; Symbol und Wort „geändert“ bleiben ohnehin. */
+  .tk-rrow[data-changed="true"] > .tk-rrow__now {
+    outline: 1px solid CanvasText;
   }
 }
 
@@ -1441,4 +1672,37 @@ fieldset.tk-ffield > legend,
   margin-top: var(--wb-space-1);
   max-height: calc(8 * var(--wb-lh-body));
   overflow: auto;
+}
+
+/* Zeilen unter einer Ablehnung (breiter, trotz Regel, Konnektor, Begründung von Claude Code) */
+.tk-denial__note {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--wb-space-1) var(--wb-space-2);
+  padding-left: calc(16px + var(--wb-space-2));
+  overflow-wrap: anywhere;
+}
+
+.tk-denial__note--broader,
+.tk-denial__note--reason {
+  display: block;
+  color: var(--wb-text-2);
+}
+
+.tk-denial__note--covered,
+.tk-denial__note--connector {
+  flex-wrap: nowrap;
+}
+
+.tk-denial__note--covered > .tk-sym {
+  color: var(--wb-warn);
+}
+
+.tk-denial__note--connector > .tk-sym {
+  color: var(--wb-info);
+}
+
+.tk-denial__reason {
+  font-family: var(--wb-font-mono);
 }

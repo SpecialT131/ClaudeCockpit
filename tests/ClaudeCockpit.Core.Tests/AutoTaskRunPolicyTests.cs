@@ -1,5 +1,5 @@
 // AutoTaskRunPolicyTests.cs – Entscheidungen des Ausführers: Waisen, Höchstdauer, Start, Folgen eines Starts, Regeln
-// Stand: 2026-12-04
+// Stand: 2026-12-13
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using Xunit;
@@ -271,6 +271,55 @@ public sealed class AutoTaskRunPolicyTests
         Assert.NotNull(error);
         Assert.Same(full, AutoTaskRunPolicy.AllowRules(full, ["Read"], Later, out error));   // nichts Neues: kein Fehler
         Assert.Null(error);
+    }
+
+    [Fact]
+    public void Ohne_Modus_wie_bisher()
+    {
+        // Die Fälle der drei Tests oben liefern mit approval = null dasselbe wie die Form ohne
+        // Modus (Ergebnis, dieselbe Instanz, Fehler), und der Freigabemodus der Aufgabe bleibt.
+        var withTools = Task() with { AllowedTools = ["Read", "WebFetch(domain:example.com)"] };
+        var withRead = Task() with { AllowedTools = ["Read"] };
+        var ninetyNine = Task() with { AllowedTools = [.. Enumerable.Range(0, 99).Select(i => $"Bash(git log {i} *)")] };
+        var full = ninetyNine with { AllowedTools = [.. ninetyNine.AllowedTools, "Read"] };
+        (AutoTask Task, string[] Rules)[] cases =
+        [
+            (withTools, ["WebFetch(domain:example.com)", "Bash(git *)", "Read", "Bash(git *)", "read"]),
+            (withTools, ["Read"]),
+            (withTools, []),
+            (withRead, ["Bash(git *)", "a,b"]),
+            (withRead, ["-x"]),
+            (withRead, ["Read Bash"]),
+            (Task() with { Prompt = "-p alles" }, ["Read"]),
+            (ninetyNine, ["Read"]),
+            (full, ["WebSearch"]),
+            (full, ["Bash(" + new string('a', AutoTask.MaxRuleChars) + ")"]),
+            (full, ["Read"]),
+            (Task() with { Approval = ApprovalMode.AcceptEdits }, ["Read"]),
+        ];
+        foreach (var (task, rules) in cases)
+        {
+            var old = AutoTaskRunPolicy.AllowRules(task, rules, Later, out var oldError);
+            var withNull = AutoTaskRunPolicy.AllowRules(task, rules, null, Later, out var error);
+            Assert.Equal(old, withNull);
+            Assert.Equal(oldError, error);
+            Assert.Equal(ReferenceEquals(old, task), ReferenceEquals(withNull, task));
+            Assert.Equal(task.Approval, withNull.Approval);
+        }
+
+        // Die Erwartungen von oben ausdrücklich mit null.
+        Assert.Equal(["Read", "WebFetch(domain:example.com)", "Bash(git *)", "read"],
+            AutoTaskRunPolicy.AllowRules(withTools, ["WebFetch(domain:example.com)", "Bash(git *)", "Read", "Bash(git *)", "read"], null, Later, out var e).AllowedTools);
+        Assert.Null(e);
+        Assert.Same(withTools, AutoTaskRunPolicy.AllowRules(withTools, [], null, Later, out e));
+        Assert.Null(e);
+        Assert.Same(withRead, AutoTaskRunPolicy.AllowRules(withRead, ["Bash(git *)", "a,b"], null, Later, out e));
+        Assert.Contains("Komma", e, StringComparison.Ordinal);
+        var broken = Task() with { Prompt = "-p alles" };
+        Assert.Same(broken, AutoTaskRunPolicy.AllowRules(broken, ["Read"], null, Later, out e));
+        Assert.StartsWith("Aufgabe ungültig: prompt: ", e, StringComparison.Ordinal);
+        Assert.Same(full, AutoTaskRunPolicy.AllowRules(full, ["WebSearch"], null, Later, out e));
+        Assert.Equal("Höchstens 100 Regeln.", e);
     }
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -698,6 +747,16 @@ public sealed class AutoTaskRunPolicyTests
         Assert.True(AutoTaskRunPolicy.TakesRequest(AutoTaskRequest.RunNow, enabled: true));
         Assert.True(AutoTaskRunPolicy.TakesRequest(AutoTaskRequest.AllowAndRun, enabled: true));
         Assert.True(AutoTaskRunPolicy.TakesRequest(AutoTaskRequest.Stop, enabled: true));
+    }
+
+    [Fact]
+    public void Ausgeschaltet_bleibt_die_neue_Art_liegen()
+    {
+        // Schutztest, vorher grün: „allow-auto-and-run“ wie „allow-and-run“ –
+        // ausgeschaltet bleibt sie liegen, eingeschaltet holt er sie ab.
+        Assert.Equal("allow-auto-and-run", AutoTaskRequest.AllowAutoAndRun);
+        Assert.False(AutoTaskRunPolicy.TakesRequest(AutoTaskRequest.AllowAutoAndRun, enabled: false));
+        Assert.True(AutoTaskRunPolicy.TakesRequest(AutoTaskRequest.AllowAutoAndRun, enabled: true));
     }
 
     // -----------------------------------------------------------------------------------------------------------------

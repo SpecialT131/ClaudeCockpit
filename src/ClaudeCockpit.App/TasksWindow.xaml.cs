@@ -1,6 +1,6 @@
 // TasksWindow.xaml.cs – Fenster „Aufgaben“: Rahmen um tasks.html mit eigenem Router nach der festen Liste; die Bedienung der
 //                       Seite (Stand, Takt, Antworten, „Im Gespräch fortsetzen“) macht TasksPageHost
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
@@ -167,7 +167,7 @@ public partial class TasksWindow : SideWindow
                 return;
         }
         // Die übrigen task-* bedient der Baustein (Senke der Seite von jetzt; beim Routen gibt es sie immer, AttachPage setzt
-        // sie vor dem Abonnieren). Ohne Orte der Aufgaben behandelt er nur task-preview.
+        // sie vor dem Abonnieren). Ohne Orte der Aufgaben behandelt er nur task-preview, task-rule-check und task-review.
         var handled = false;
         WithReply(reply => handled = _host.Route(message, reply));
         if (!handled)

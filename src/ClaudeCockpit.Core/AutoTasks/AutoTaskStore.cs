@@ -1,5 +1,5 @@
 // AutoTaskStore.cs – Aufgaben-Datei tasks.json unter einem benannten Mutex: Lesen, Ändern, atomar Schreiben
-// Stand: 2026-11-28
+// Stand: 2026-12-13
 using System.Buffers;
 using System.Globalization;
 using System.Text;
@@ -197,9 +197,15 @@ public static partial class AutoTaskStore
                 string? reason;
                 try
                 {
-                    var task = ParseTask(item);
+                    var task = ParseTask(item, out var beforeDropped);
                     reason = ids.Add(task.Id) ? null : "Die Kennung kommt doppelt vor.";
-                    if (reason is null) tasks.Add(task);
+                    if (reason is null)
+                    {
+                        tasks.Add(task);
+                        // nur, wenn die Aufgabe übernommen wird; fester Satz, nie ein Inhalt.
+                        if (beforeDropped)
+                            warnings.Add($"Eintrag {index} der Aufgaben-Datei: Der gemerkte Stand vor Claudes Änderung wurde übergangen (unlesbar oder ohne „bitte prüfen“).");   // de: Protokoll
+                    }
                 }
                 catch (EntryException e)
                 {
@@ -244,8 +250,9 @@ public static partial class AutoTaskStore
     /// <summary>Grund, warum ein Eintrag unlesbar ist (deutscher Satz ohne Inhalte der Aufgabe).</summary>
     private sealed class EntryException(string reason) : Exception(reason);
 
-    private static AutoTask ParseTask(JsonElement item)
+    private static AutoTask ParseTask(JsonElement item, out bool beforeDropped)
     {
+        beforeDropped = false;
         if (item.ValueKind != JsonValueKind.Object) throw new EntryException("Der Eintrag ist kein Objekt.");
 
         var id = Text(Required(item, "id"), "id");
@@ -255,7 +262,7 @@ public static partial class AutoTaskStore
         if (allowed.ValueKind != JsonValueKind.Array) throw new EntryException("„allowedTools“ ist keine Liste.");
         var (claudeChangedAt, needsReview) = ParseMarks(item);
 
-        return new AutoTask(
+        var task = new AutoTask(
             id,
             Text(Required(item, "name"), "name"),
             Text(Required(item, "prompt"), "prompt"),
@@ -276,6 +283,47 @@ public static partial class AutoTaskStore
             ClaudeChangedAt = claudeChangedAt,
             NeedsReview = needsReview,
         };
+
+        // Vorstand: nachsichtig – fehlt oder null = keiner; ein kaputter wird übergangen, der Eintrag bleibt lesbar.
+        if (Optional(item, "beforeClaude") is { } rawBefore)
+        {
+            if (TryParseBefore(rawBefore, task) is { } before) task = task with { BeforeClaude = before };
+            else beforeDropped = true;
+        }
+        return task;
+    }
+
+    /// <summary>Sechs Felder des Vorstands, die <see cref="AutoTask.Validate"/> prüft.</summary>
+    private static readonly string[] BeforeFields = ["name", "prompt", "schedule", "model", "effort", "maxMinutes"];
+
+    /// <summary>Liest <c>beforeClaude</c> nachsichtig: null bei jedem Fehler, nie eine Ausnahme.
+    /// Der Vorstand gilt nur bei „bitte prüfen“ (Invariante) und nur, wenn er die Prüfung der sechs Felder besteht.</summary>
+    private static AutoTaskBeforeClaude? TryParseBefore(JsonElement value, AutoTask task)
+    {
+        if (!task.NeedsReview) return null;
+        try
+        {
+            if (value.ValueKind != JsonValueKind.Object) return null;
+            var before = new AutoTaskBeforeClaude(
+                Text(Required(value, "name"), "name"),
+                Text(Required(value, "prompt"), "prompt"),
+                ParseSchedule(Required(value, "schedule")),
+                Optional(value, "model") is { } model ? Text(model, "model") : null,
+                Optional(value, "effort") is { } effort ? Text(effort, "effort") : null,
+                Int(Required(value, "maxMinutes"), "maxMinutes"),
+                Bool(Required(value, "toastOnDone"), "toastOnDone"),
+                Bool(Required(value, "active"), "active"));
+            var errors = before.ApplyTo(task).Validate();
+            return BeforeFields.Any(errors.ContainsKey) ? null : before;
+        }
+        catch (EntryException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;   // z. B. ein einzelnes Ersatzzeichen (\ud800) in einem Text
+        }
     }
 
     /// <summary>Wert von <c>changedBy</c> beim Vermerk „von Claude“.</summary>
@@ -432,7 +480,7 @@ public static partial class AutoTaskStore
             foreach (var task in tasks)
             {
                 ArgumentNullException.ThrowIfNull(task, nameof(tasks));
-                WriteTask(writer, task);
+                WriteTask(writer, task, withBeforeClaude: true);
             }
             foreach (var entry in keptEntries)
                 writer.WriteRawValue(entry);
@@ -443,8 +491,9 @@ public static partial class AutoTaskStore
     }
 
     /// <summary>Eine Aufgabe als JSON-Objekt in der Form von tasks.json. <paramref name="more"/> schreibt weitere Schlüssel vor
-    /// dem Ende des Objekts; die Datei selbst ruft es ohne.</summary>
-    internal static void WriteTask(Utf8JsonWriter writer, AutoTask task, Action<Utf8JsonWriter>? more = null)
+    /// dem Ende des Objekts; die Datei selbst ruft es ohne. <paramref name="withBeforeClaude"/>: den Vorstand
+    /// schreiben – nur die Datei; <c>get_task</c> ruft ohne und zeigt ihn nicht.</summary>
+    internal static void WriteTask(Utf8JsonWriter writer, AutoTask task, Action<Utf8JsonWriter>? more = null, bool withBeforeClaude = false)
     {
         writer.WriteStartObject();
         writer.WriteString("id", task.Id);
@@ -475,6 +524,20 @@ public static partial class AutoTaskStore
             writer.WriteString("changedAt", FormatTime(changed));
         }
         if (task.NeedsReview) writer.WriteBoolean("needsReview", true);
+        if (withBeforeClaude && task.BeforeClaude is { } before)
+        {
+            writer.WriteStartObject("beforeClaude");
+            writer.WriteString("name", before.Name);
+            writer.WriteString("prompt", before.Prompt);
+            writer.WritePropertyName("schedule");
+            WriteSchedule(writer, before.Schedule);
+            writer.WriteString("model", before.Model);
+            writer.WriteString("effort", before.Effort);
+            writer.WriteNumber("maxMinutes", before.MaxMinutes);
+            writer.WriteBoolean("toastOnDone", before.ToastOnDone);
+            writer.WriteBoolean("active", before.Active);
+            writer.WriteEndObject();
+        }
         more?.Invoke(writer);
         writer.WriteEndObject();
     }

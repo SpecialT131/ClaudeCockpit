@@ -1,5 +1,5 @@
 // BridgeTests.cs
-// Stand: 2026-12-10
+// Stand: 2026-12-14
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -165,7 +165,7 @@ public sealed partial class BridgeTests
     public void Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll()   // eine Tabelle der Namen (WebMessageParser)
     {
         var types = MessageTypes();
-        Assert.Equal(135, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
+        Assert.Equal(137, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
         foreach (var type in types)
         {
             var name = NameOf(type);
@@ -233,7 +233,7 @@ public sealed partial class BridgeTests
         // Jeder Typ der Liste existiert (Tippfehler in der Liste fielen sonst nicht auf).
         var names = MessageTypes().Select(NameOf).ToHashSet();
         foreach (var n in AgentWindowAccepted) Assert.Contains(n, names);
-        Assert.Equal(135, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
+        Assert.Equal(137, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
     }
 
     [Fact]
@@ -716,6 +716,8 @@ public sealed partial class BridgeTests
         "task-stop" or "task-seen" or "task-detail" or "task-continue" or "central-task-continue" => [("taskId", "\"0000000a\""), ("runId", "\"20261117-080000\"")],
         "task-set-active" => [("taskId", "\"0000000a\""), ("active", "true")],
         "task-allow" => [("taskId", "\"0000000a\""), ("rules", "[\"WebSearch\"]")],
+        "task-review" => [("taskId", "\"0000000a\""), ("action", "\"revert\"")],
+        "task-rule-check" => [("rules", "[]")],
         "task-save" => [("task", "{}")],   // Formfehler je Feld, die Nachricht bleibt (TasksWindowMessagesTests)
         "task-preview" => [("schedule", "{\"kind\":\"manual\"}")],
         // nur bekannte Aktionen, data eine Kennung des Hosts.

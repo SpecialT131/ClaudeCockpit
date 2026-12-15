@@ -1,5 +1,5 @@
 // AutoTask.cs – Eine automatische Aufgabe: Felder, Grenzen, Prüfung, Kennung, Pausieren/Fortsetzen und Speichern
-// Stand: 2026-11-18
+// Stand: 2026-12-12
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Bridge;
@@ -72,6 +72,11 @@ public sealed partial record AutoTask(
     /// Aufgabe mit Rechten geändert. Der Ausführer startet sie nie; nur „Fortsetzen“ mit dem gezeigten Stand oder Speichern
     /// im Fenster entfernt ihn. Invariante: gesetzt ⇒ <see cref="ClaudeChangedAt"/> gesetzt.</summary>
     public bool NeedsReview { get; init; }
+
+    /// <summary>Stand vor Claudes Änderung: nur beim Übergang zu „bitte prüfen“ gesetzt, in
+    /// <c>tasks.json</c> als <c>beforeClaude</c>. Außerhalb der Positionsliste, zählt zur Gleichheit. Invariante:
+    /// gesetzt ⇒ <see cref="NeedsReview"/>.</summary>
+    public AutoTaskBeforeClaude? BeforeClaude { get; init; }
 
     /// <summary>Hat Rechte: Freigabemodus nicht „Nur erlaubte Werkzeuge“ (<see cref="ApprovalMode.Default"/>)
     /// oder mindestens eine Regel. <see cref="ApprovalMode.Inherit"/> zählt, die Kostengrenze nicht (sie begrenzt nur).

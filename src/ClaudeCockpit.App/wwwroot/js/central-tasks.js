@@ -1,6 +1,6 @@
 // central-tasks.js – Bereich „Aufgaben“ der Zentrale: Umfang aus der Auswahl links, Filter, Suche, Liste nach Dringlichkeit, Zahl
 //                    und Punkt am Reiter, Ziel eines Toasts, Detail, Formular, Rückfragen und Kontextmenü
-// Stand: 2026-12-02
+// Stand: 2026-12-13
 
 import { onPress, scrollWithin, setClass, setData, setHidden } from './dom.js';
 import { followFocus } from './central-roll.js';
@@ -323,7 +323,8 @@ export function createCentralTasks(root, {
     detailKey: model => {
       const task = model && model.task ? model.task : null;
       return JSON.stringify([model && model.kind === 'task' && showProject() && task ? projectOf(task) : null,
-        delivered && typeof delivered.runner === 'string' ? delivered.runner : null, runsOf(task).some(run => run.state === 'running')]);
+        delivered && typeof delivered.runner === 'string' ? delivered.runner : null, runsOf(task).some(run => run.state === 'running'),
+        model && model.kind === 'waiting' && task ? [task.needsReview === true, task.active === false] : null]); // Fix 1: Kasten und Wortlaut folgen dem Vermerk
     },
     toolbar: actions => {
       createAction = actions && actions.create ? actions.create : createAction;
@@ -568,16 +569,11 @@ export function createCentralTasks(root, {
     return { key, kind: 'waiting', task, run: (parsed.index !== null ? waiting[parsed.index] : null) ?? { state: 'waiting' } };
   }
 
-  /** „Auftrag prüfen“: wählt die Aufgabe und legt den Fokus auf den Auftrag – gibt nie frei. */
+  /**
+   * „Auftrag prüfen …“: öffnet den Prüf-Dialog der Aufgabe im Formularbereich; die Wahl bleibt, nichts wird gesendet, der Fokus geht in den Dialog (task-form.js). Gibt nie frei.
+   */
   function reviewTask(taskId) {
-    const key = taskKey(taskId);
-    const sel = page.selection();
-    if (!sel || sel.key !== key) page.select(key, {});
-    const box = els.detail.querySelector('.wb-tarea__promptbox');
-    if (box) {
-      box.focus({ preventScroll: true });
-      scrollWithin(els.detail, box, { block: 'start' });
-    }
+    return page.act.review(taskId);
   }
 
   function menuItems(info) {

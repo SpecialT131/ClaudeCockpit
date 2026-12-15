@@ -1,5 +1,5 @@
 // SetupScriptTests.cs
-// Stand: 2026-12-08
+// Stand: 2026-12-14
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Tests.Shared;
 
@@ -135,7 +135,7 @@ public sealed partial class SetupScriptTests
     public void Setup_zeigt_und_installiert_die_Lizenz()
     {
         var lines = SetupLines();
-        Assert.Contains("LicenseFile=..\\LICENSE", lines);
+        Assert.Contains("LicenseFile=LICENSE.rtf", lines);
         Assert.Contains(lines, l => l.StartsWith("Source: \"..\\LICENSE\"; DestDir: \"{app}\"", StringComparison.Ordinal));
     }
 }

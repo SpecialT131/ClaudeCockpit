@@ -1,8 +1,9 @@
 // CentralMessagesTests.cs – die feste Liste der Zentrale (CentralMessages.Accepts), der Parser ihrer Nachrichten (central-*)
 //                           und die Host-Nachrichten central-state und central-messages
-// Stand: 2026-12-10
+// Stand: 2026-12-14
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Central;
 using ClaudeCockpit.Core.Config;
@@ -43,7 +44,7 @@ public sealed partial class CentralMessagesTests
     private static readonly string[] TaskTypes =
     [
         "task-run-now", "task-stop", "task-set-active", "task-delete", "task-save", "task-preview", "task-allow", "task-seen",
-        "task-detail", "task-open-folder",
+        "task-detail", "task-open-folder", "task-review", "task-rule-check",
     ];
 
     /// <summary>Was die Zentrale annimmt; dazu command nur mit dem Namen close.</summary>
@@ -86,7 +87,7 @@ public sealed partial class CentralMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(135, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(137, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
         // Die 26 der Seite der Zentrale und central-open der Hauptseite.
         Assert.Equal(27, names.Count(n => n.StartsWith("central-", StringComparison.Ordinal)));
         Assert.DoesNotContain("central-open", Accepted);
@@ -137,6 +138,7 @@ public sealed partial class CentralMessagesTests
             new TaskSetActiveMessage("0000000a", true, null), new TaskDeleteMessage("0000000a"),
             new TaskSeenMessage("0000000a", "20261117-080000"), new TaskDetailRequest("0000000a", "20261117-080000"),
             new TaskOpenFolderMessage("0000000a"), new CentralTaskContinueMessage("0000000a", "20261117-080000"),
+            new TaskReviewMessage("0000000a", AutoTaskReviewAction.Revert), new TaskRuleCheckMessage(["Read(*)"]),
         ];
         foreach (var message in tasks)
         {

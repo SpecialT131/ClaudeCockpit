@@ -3,12 +3,14 @@
 //        Auswahl links, Filter und ihre Zahlen, Reihenfolge nach Dringlichkeit, Aufklappen beim ersten Zeigen, Zahl und Punkt am
 //        Reiter, Ausführerzeile, Leisten, leere Zustände und was eine Zeile der Liste zeigt samt ihrem Namen für Bildschirmleser.
 //        central-tasks.js und central-tasks-view.js bauen daraus den Bereich; JsTests prüfen die Regeln (CentralTasksFormatTests).
-// Stand: 2026-12-05
+// Stand: 2026-12-13
 
 import { LOG_CLAMP_LINES, folderKey, folderName, logLines, normalizeFrame, sessionTitle } from './central-format.js';
 import { formatTime } from './format.js';
+import { taskReviewTexts } from './texts/task-review.js';
+import { taskRulesTexts } from './texts/task-rules.js';
 import {
-  approvalLabel, claudeNote, formatBudget, formatCost, formatDuration, formatWhen, mcpStatusView, mcpSummary, permissionLabel, runUnseen,
+  approvalLabel, claudeNote, denialNotes, formatBudget, formatCost, formatDuration, formatWhen, mcpStatusView, mcpSummary, permissionLabel, runUnseen,
   stateLabel,
 } from './tasks-format.js';
 
@@ -426,8 +428,9 @@ export function taskRowName(task, ctx = {}) {
 
 export const CENTRAL_PAGE_TEXTS = Object.freeze({
   noTask: 'Erst in der Liste eine Aufgabe wählen.',
-  reviewLock: 'Erst prüfen und aktivieren – Claude hat den Auftrag geändert.',
-  reviewResume: 'Claudes geänderter Auftrag gilt damit als geprüft; es zählt der nächste Termin',
+  // Sperrsatz aus dem Textmodul des Prüf-Dialogs; reviewResume und
+  // reviewShow (alte Sätze zu „Geprüft, aktivieren“) entfallen.
+  reviewLock: taskReviewTexts.entry.lock,
   runNow: 'Einen Lauf jetzt einreihen (Strg+Eingabe)',
   edit: 'Aufgabe bearbeiten',
   pause: 'Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst',
@@ -441,7 +444,6 @@ export const CENTRAL_PAGE_TEXTS = Object.freeze({
   continueNoSession: 'Ohne Sitzungskennung (Lauf ohne Ergebnis) lässt sich der Lauf nicht fortsetzen.',
   continueRunning: 'Erst nach dem Ende des Laufs möglich.',
   continueLoading: 'Erst möglich, wenn der Lauf geladen ist.',
-  reviewShow: 'Claude hat den Auftrag geändert – lies ihn im Detail und gib die Aufgabe dann mit „Geprüft, aktivieren“ frei.',
   fileLink: 'Datei-Links aus dem Ergebnis öffnet die Zentrale nicht; „Im Explorer zeigen“ zeigt den Ordner der Aufgabe.',
   selectionGone: 'Die Aufgabe gibt es nicht mehr.',
 });
@@ -498,8 +500,9 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
   }
   let callout = null;
   if (review) {
-    callout = { level: 'warn', icon: TASK_ICONS.review, title: 'Von Claude geändert – bitte prüfen',
-      text: 'Claude hat den Auftrag geändert, deshalb ist die Aufgabe pausiert. Lies den Auftrag unten; „Geprüft, aktivieren“ gibt sie wieder frei – es zählt der nächste Termin.' };
+    // Wortlaut aus dem Textmodul des Prüf-Dialogs; aktiv + Vermerk behauptet keine Pause.
+    callout = { level: 'warn', icon: TASK_ICONS.review, title: taskReviewTexts.callout.title,
+      text: paused ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active };
   } else if (paused) {
     callout = { level: 'info', icon: TASK_ICONS.paused, title: 'Pausiert',
       text: 'Keine Läufe und kein Nachholen, bis du die Aufgabe aktivierst. „Jetzt starten“ geht trotzdem.' };
@@ -515,8 +518,11 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
   const edit = { act: 'edit', label: 'Bearbeiten', icon: ICON.edit, primary: false, menu: false, reason: editE.reason,
     title: editE.reason ?? editE.title ?? CENTRAL_PAGE_TEXTS.edit };
   const pause = { act: 'pause', label: 'Pausieren', icon: TASK_ICONS.paused, primary: false, menu: false, reason: pauseE.reason, title: pauseE.title };
-  const activate = { act: 'activate', label: review ? 'Geprüft, aktivieren' : 'Aktivieren', icon: ICON.check, primary: true, menu: false,
-    reason: pauseE.reason, title: pauseE.title };
+  const activate = { act: 'activate', label: 'Aktivieren', icon: ICON.check, primary: true, menu: false, reason: pauseE.reason, title: pauseE.title };
+  // bei Vermerk der Einstieg in den Prüf-Dialog (primär); er gibt nie frei, sendet nichts und öffnet nur den Dialog.
+  const reviewE = entryOf(actions, 'review');
+  const reviewBtn = { act: 'review', label: taskReviewTexts.entry.label, icon: ICON.check, primary: true, menu: false, reason: reviewE.reason,
+    title: reviewE.reason ?? reviewE.title ?? taskReviewTexts.entry.title };
   const stop = { act: 'stop', label: 'Stoppen', icon: ICON.stop, primary: false, menu: false, reason: stopE.reason,
     title: stopE.reason ?? RUNNER_SENTENCES[runner] ?? stopE.title };
   const reveal = { act: 'reveal', label: 'Im Explorer zeigen', icon: ICON.reveal, primary: false, menu: false, reason: null, title: REVEAL_TIP };
@@ -524,7 +530,9 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
   let buttons;
   // läuft ein Lauf, steht „Stoppen“ vorn – auch bei pausierter oder zu prüfender Aufgabe („Jetzt starten“ geht trotzdem).
   const stopFirst = list => (running ? [stop, ...list] : list);
-  if (paused && review) buttons = stopFirst([activate, edit, runNow, reveal, more]);
+  // pausiert + Vermerk nur der Einstieg; aktiv + Vermerk zusätzlich „Pausieren“ an der Stelle wie in 1.4.0.
+  if (paused && review) buttons = stopFirst([reviewBtn, edit, runNow, reveal, more]);
+  else if (review) buttons = stopFirst([reviewBtn, edit, pause, runNow, reveal, more]);
   else if (paused) buttons = stopFirst([activate, runNow, edit, reveal, more]);
   else if (running) buttons = [stop, runNow, edit, pause, reveal, more];
   else buttons = [{ ...runNow, primary: true }, edit, pause, reveal, more];
@@ -555,10 +563,8 @@ function runCallout(state, { task, denials, review, note, noRule = false, hint =
     case 'toolDenied': {
       const n = denials.length;
       const what = n === 1 ? 'ein Werkzeug' : n > 1 ? `${n} Werkzeuge` : 'Werkzeuge';
-      // ohne gespeicherte Ablehnungen gibt es nichts zu übernehmen – der Satz von noDenials statt „Erlauben …“.
-      // cd-Hinweis: hilft keine Regel, sagt der Kasten das (mit Verweis auf den Hinweis, wenn es einen gibt).
       const next = review ? CENTRAL_PAGE_TEXTS.reviewLock : n === 0 ? CENTRAL_PAGE_TEXTS.noDenials
-        : noRule ? (hint ? 'Keine Regel hilft – gib den Hinweis unten der Sitzung, die die Aufgabe angelegt hat.' : 'Für diese Ablehnungen gibt es keine passende Regel.')
+        : noRule ? (hint ? taskRulesTexts.denial.calloutNoRule : taskRulesTexts.denial.calloutNoRulePlain)
         : '„Erlauben und erneut starten …“ übernimmt die Regeln, die du dort prüfst.';
       return { level: 'warn', icon: ICON.lock, title: 'Werkzeug abgelehnt', text: `Claude durfte in diesem Lauf ${what} nicht benutzen. ${next}` };
     }
@@ -592,7 +598,7 @@ function runCallout(state, { task, denials, review, note, noRule = false, hint =
 
 /**
  * Detail eines Laufs (4.7) aus dem Detail des Hosts (task-run-detail): { back { label, title }, icon, tone, spin, title, label, chips,
- * callout, buttons, figures [{ label, value, sub }], facts, denials [{ tool, detail, command, rules, folderChange, suggestion }], folderHint, errorText, claudeError, result
+ * callout, buttons, figures [{ label, value, sub }], facts, denials [{ tool, detail, command, rules, folderChange, suggestion, notes? }], folderHint, errorText, claudeError, result
  * { state: 'running' | 'empty' | 'text', text }, mcp { summary, items [{ icon, tone, name, word }] } | null, lock }. run = Zeile
  * des Laufs in der Liste (laufend: letztes Werkzeug von dort); lock = der Kasten trägt die Sperre „bitte prüfen“ statt „Erlauben …“.
  */
@@ -617,8 +623,10 @@ export function runDetailView({ task = null, run = null, detail = null, actions 
   // cd-Hinweis: rules immer Liste – aus rules (nur nicht leere Texte), sonst [suggestion] oder leer (ältere Form).
   const denials = rawDenials.map(x => {
     const suggestion = isText(x.suggestion) ? x.suggestion : null;
+    const notes = denialNotes(x, taskRulesTexts); // Schlüssel nur mit Einträgen (ältere Läufe: Form wie in 1.4.0)
     return { tool: String(x.tool ?? ''), detail: isText(x.detail) ? x.detail : null, command: isText(x.command) ? x.command : null,
-      rules: Array.isArray(x.rules) ? x.rules.filter(isText) : suggestion ? [suggestion] : [], folderChange: x.folderChange === true, suggestion };
+      rules: Array.isArray(x.rules) ? x.rules.filter(isText) : suggestion ? [suggestion] : [], folderChange: x.folderChange === true, suggestion,
+      ...(notes.length > 0 ? { notes } : {}) };
   });
   const folderHint = isText(d.folderHint) ? d.folderHint : null;
   // Wie taskActions (tasks-format.js): „keine Regel“ nur, wenn jede Ablehnung eine Liste ohne Eintrag trägt; ohne Liste zählt wie bisher als Regel.
@@ -629,7 +637,7 @@ export function runDetailView({ task = null, run = null, detail = null, actions 
   const hasMessage = (isText(d.errorText) && d.errorText.trim() !== '') || (isText(d.claudeError) && d.claudeError.trim() !== '');
   const base = runCallout(d.state, { task: t, denials, review, note, noRule, hint: folderHint !== null, notStarted, hasMessage });
   // bei „bitte prüfen“ führt der Kasten zum Auftrag (wie „Auftrag prüfen“ im Menü, 4.10).
-  const callout = base && review ? { ...base, action: { act: 'review', label: 'Auftrag prüfen' } } : base;
+  const callout = base && review ? { ...base, action: { act: 'review', label: taskReviewTexts.entry.label } } : base;
   const contE = entryOf(actions, 'continue');
   const allowE = entryOf(actions, 'allow');
   const stopE = entryOf(actions, 'stop');
@@ -685,14 +693,21 @@ export function waitingDetailView(task, run, nowMs) {
   const title = catchUp ? `Eingereiht · Nachlauf für ${scheduled}` : r.manual === true ? `Eingereiht · ${TASKS_TEXTS.manual}` : scheduled ? `Eingereiht · ${scheduled}` : 'Eingereiht';
   const facts = catchUp ? [{ label: 'Nachlauf für', value: scheduled }] : r.manual === true ? [{ label: 'Gestartet', value: TASKS_TEXTS.manual }]
     : scheduled ? [{ label: 'Termin', value: scheduled }] : [];
-  return { back: { label: name, title: BACK.title }, icon: ICON.queued, tone: 'queued', title, label: `Eingereihter Lauf: ${name}`,
+  const view = { back: { label: name, title: BACK.title }, icon: ICON.queued, tone: 'queued', title, label: `Eingereihter Lauf: ${name}`,
     chips: [{ state: true, icon: ICON.queued, text: 'Eingereiht', tone: 'queued' }],
     text: 'Der Lauf steht in der Schlange; es läuft immer nur ein Lauf auf einmal.', facts };
+  // bei Vermerk ein Kasten mit dem Textknopf zum Prüf-Dialog; ohne Vermerk bleibt die Form wie in 1.4.0 (kein Schlüssel).
+  if (t.needsReview === true) {
+    view.callout = { level: 'warn', icon: TASK_ICONS.review, title: taskReviewTexts.callout.title,
+      text: t.active === false ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active,
+      action: { act: 'review', label: taskReviewTexts.entry.label } };
+  }
+  return view;
 }
 
 /**
  * Kontextmenü einer Aufgabe (4.10): „Jetzt starten“ (Strg+Eingabe; bei „bitte prüfen“ gesperrt), „Bearbeiten“, „Pausieren“ bzw.
- * „Aktivieren“ – bei „bitte prüfen“ statt dessen „Auftrag prüfen“ (gibt nie frei) –, „Im Explorer zeigen“, „Löschen …“ (Entf).
+ * „Aktivieren“ – bei „bitte prüfen“ statt dessen „Auftrag prüfen …“ (gibt nie frei; aktiv bleibt „Pausieren“ dahinter) –, „Im Explorer zeigen“, „Löschen …“ (Entf).
  * Einträge für createContextMenu; gesperrte bleiben sichtbar (disabled, Grund als title).
  */
 export function taskMenuItems(task, actions) {
@@ -700,12 +715,14 @@ export function taskMenuItems(task, actions) {
   const item = (id, label, entry, extra = {}) => ({ id, label, ...extra, disabled: !!entry && entry.enabled === false,
     ...(entry && entry.enabled === false && isText(entry.reason) ? { title: entry.reason } : {}) });
   const review = t.needsReview === true;
-  const toggle = review ? item('review', 'Auftrag prüfen', null) : t.active === false ? item('activate', 'Aktivieren', entryOf(actions, 'pause'))
-    : item('pause', 'Pausieren', entryOf(actions, 'pause'));
+  // bei Vermerk „Auftrag prüfen …“ (kein „Aktivieren“); aktiv + Vermerk bleibt „Pausieren“ dahinter.
+  const toggle = review ? [item('review', taskReviewTexts.entry.label, entryOf(actions, 'review')),
+    ...(t.active === false ? [] : [item('pause', 'Pausieren', entryOf(actions, 'pause'))])]
+    : [t.active === false ? item('activate', 'Aktivieren', entryOf(actions, 'pause')) : item('pause', 'Pausieren', entryOf(actions, 'pause'))];
   return [
     item('run-now', 'Jetzt starten', entryOf(actions, 'runNow'), { hint: 'Strg+Eingabe', shortcut: 'Control+Enter' }),
     item('edit', 'Bearbeiten', entryOf(actions, 'edit')),
-    toggle,
+    ...toggle,
     { kind: 'separator' },
     item('reveal', 'Im Explorer zeigen', null),
     { kind: 'separator' },
