@@ -1,5 +1,5 @@
 // McpTaskReaderTests.cs – lesende Werkzeuge list_tasks, get_task, get_run des Servers „cockpit-aufgaben“
-// Stand: 2026-12-12
+// Stand: 2026-12-16
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
@@ -55,13 +55,18 @@ public sealed class McpTaskReaderTests : IDisposable
 
     /// <summary>Lauf anlegen: run.json (Running = ohne Ende, sonst Ende 4 min nach dem Start) und output.jsonl; liefert die
     /// Kennung des Laufs.</summary>
-    private string AddRun(string taskId, DateTimeOffset start, AutoTaskRunState state, params string[] output)
+    private string AddRun(string taskId, DateTimeOffset start, AutoTaskRunState state, params string[] output) =>
+        AddRunWithRules(taskId, start, state, null, output);
+
+    /// <summary>Wie <see cref="AddRun"/>, mit den erlaubten Werkzeugen des Laufs (run.json; für coveredBy).</summary>
+    private string AddRunWithRules(string taskId, DateTimeOffset start, AutoTaskRunState state, IReadOnlyList<string>? allowedTools,
+        params string[] output)
     {
         var folder = AutoTaskRunFolders.NewRunFolder(_paths.RunsRoot, taskId, start);
         var ended = state != AutoTaskRunState.Running;
         new AutoTaskRunRecord(taskId, Path.GetFileName(folder), Scheduled: null, CatchUp: false, Manual: true, start,
             ended ? start.AddMinutes(4) : null, state, ended ? 0 : null, Pid: 4711, ProcessCreatedUtcTicks: 638_000_000_000_000_000,
-            Detail: null).Write(folder);
+            Detail: null, AllowedTools: allowedTools).Write(folder);
         File.WriteAllText(Path.Combine(folder, AutoTaskRunFolders.OutputFile), string.Concat(output.Select(l => l + "\n")));
         return Path.GetFileName(folder);
     }
@@ -213,7 +218,10 @@ public sealed class McpTaskReaderTests : IDisposable
         var failed = AddRun("0000000a", Now.AddHours(-3), AutoTaskRunState.Error, Init, Failed);
 
         var run = Json(Reader().GetRun("0000000a", ended));
-        Assert.Equal(["state", "started", "ended", "costUsd", "lastTool", "resultText", "errorText", "note"], Keys(run));
+        Assert.Equal(["state", "started", "ended", "costUsd", "lastTool", "resultText", "errorText", "note", "denials", "denialsTotal"], Keys(run));
+        Assert.Equal(0, run.GetProperty("denials").GetArrayLength());   // ohne Ablehnungen leer, ohne Hinweis
+        Assert.Equal(0, run.GetProperty("denialsTotal").GetInt32());
+        Assert.False(run.TryGetProperty("denialsNote", out _));
         Assert.Equal("done", Text(run, "state"));
         Assert.Equal("2026-11-17T09:00:00+01:00", Text(run, "started"));
         Assert.Equal("2026-11-17T09:04:00+01:00", Text(run, "ended"));
@@ -233,6 +241,9 @@ public sealed class McpTaskReaderTests : IDisposable
         Assert.Equal("WebFetch", Text(live, "lastTool"));
         Assert.Null(Text(live, "resultText"));
         Assert.Equal(McpTexts.DataNote, Text(live, "note"));
+        Assert.Equal(["state", "started", "ended", "costUsd", "lastTool", "resultText", "errorText", "note", "denials", "denialsTotal"], Keys(live));
+        Assert.Equal(0, live.GetProperty("denials").GetArrayLength());   // laufender Lauf ohne Ergebnis: leer, kein Fehler
+        Assert.Equal(0, live.GetProperty("denialsTotal").GetInt32());
         var error = Json(Reader().GetRun("0000000a", failed));
         Assert.Equal("error", Text(error, "state"));
         Assert.Contains("Etwas ging schief", Text(error, "errorText"));
@@ -242,6 +253,116 @@ public sealed class McpTaskReaderTests : IDisposable
         Assert.Equal(new string('z', 20_000), Text(Json(Reader().GetRun("0000000a", exact)), "resultText"));
 
         Assert.All(_log, l => Assert.Matches(@"^get_run 0000000a \d{8}-\d{6}: gelesen\.$", l));
+    }
+
+    private const string DeniedWebFetch =
+        """{"type":"system","subtype":"permission_denied","tool_name":"WebFetch","tool_use_id":"toolu_2","decision_reason_type":"asyncAgent","decision_reason":"Grund aus dem Lauf 4711","message":"Permission for this tool use was denied.","uuid":"u-14","session_id":"6f1d2c3b-0a4e-4b5f-9c8d-7e6f5a4b3c2d"}""";
+
+    /// <summary>Ergebnis-Zeile mit den Ablehnungen in <c>permission_denials</c> (Muster AutoTaskStateReaderTests).</summary>
+    private static string Denied(params string[] denials) =>
+        """{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"total_cost_usd":0.01,"permission_denials":[""" +
+        string.Join(",", denials) + """],"session_id":"6f1d2c3b-0a4e-4b5f-9c8d-7e6f5a4b3c2d","result":"abgelehnt"}""";
+
+    private static string DeniedBash(string id, string command) =>
+        $$$"""{"tool_name":"Bash","tool_use_id":"{{{id}}}","tool_input":{"command":"{{{command}}}"}}""";
+
+    /// <summary>Ein Eintrag aus <c>denials</c> zeigt dieselben Werte wie die Ablehnung im Fenster.</summary>
+    private static void AssertSameDenial(AutoTaskDenialView expected, JsonElement shown)
+    {
+        Assert.Equal(["tool", "detail", "command", "reason", "reasonType", "suggestedRules", "broaderRules", "coveredBy", "hints"], Keys(shown));
+        Assert.Equal(expected.Tool, Text(shown, "tool"));
+        Assert.Equal(expected.Detail, Text(shown, "detail"));
+        Assert.Equal(expected.Command, Text(shown, "command"));
+        Assert.Equal(expected.Reason, Text(shown, "reason"));
+        Assert.Equal(expected.ReasonType, Text(shown, "reasonType"));
+        Assert.Equal(expected.Rules, shown.GetProperty("suggestedRules").EnumerateArray().Select(r => r.GetString()!));
+        Assert.Equal(expected.BroadRules ?? [], shown.GetProperty("broaderRules").EnumerateArray().Select(r => r.GetString()!));
+        Assert.Equal(expected.CoveredBy, Text(shown, "coveredBy"));
+        var hints = shown.GetProperty("hints").EnumerateArray().ToArray();   // Einstufung wie im Fenster
+        var expectedHints = expected.Hints ?? [];
+        Assert.Equal(expectedHints.Count, hints.Length);
+        for (var i = 0; i < hints.Length; i++)
+        {
+            Assert.Equal(["rule", "codes", "broad"], Keys(hints[i]));
+            Assert.Equal(expectedHints[i].Rule, Text(hints[i], "rule"));
+            Assert.Equal(expectedHints[i].Codes, hints[i].GetProperty("codes").EnumerateArray().Select(c => c.GetString()!));
+            Assert.Equal(expectedHints[i].Broad, hints[i].GetProperty("broad").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public void Lauf_mit_Ablehnungen_wie_das_Fenster()
+    {
+        // get_run nennt die Ablehnungen mit den Vorschlägen des Fensters.
+        SaveTasks(AutoTaskStoreTests.Sample());
+        var runId = AddRunWithRules("0000000a", Now.AddHours(-1), AutoTaskRunState.ToolDenied, ["Bash(git *)"], Init, DeniedWebFetch,
+            Denied("""{"tool_name":"WebFetch","tool_use_id":"toolu_2","tool_input":{"url":"https://example.com/a"}}""",
+                DeniedBash("toolu_3", "npm test")));
+
+        var run = Json(Reader().GetRun("0000000a", runId));
+        var detail = AutoTaskStateReader.Detail(_paths, "0000000a", runId, Zone)!;
+
+        Assert.Equal(["state", "started", "ended", "costUsd", "lastTool", "resultText", "errorText", "note", "denials", "denialsTotal",
+            "denialsNote"], Keys(run));
+        Assert.Equal(2, detail.Denials.Count);
+        Assert.Equal(detail.Denials.Count, run.GetProperty("denialsTotal").GetInt32());
+        Assert.Equal(McpTexts.DenialsNote, Text(run, "denialsNote"));
+        var denials = run.GetProperty("denials").EnumerateArray().ToArray();
+        Assert.Equal(detail.Denials.Count, denials.Length);
+        for (var i = 0; i < denials.Length; i++) AssertSameDenial(detail.Denials[i], denials[i]);
+
+        var webFetch = denials.Single(d => Text(d, "tool") == "WebFetch");
+        Assert.Equal("Grund aus dem Lauf 4711", Text(webFetch, "reason"));
+        Assert.Equal("asyncAgent", Text(webFetch, "reasonType"));
+        Assert.Equal(["WebFetch"], webFetch.GetProperty("broaderRules").EnumerateArray().Select(r => r.GetString()!));
+        var bash = denials.Single(d => Text(d, "tool") == "Bash");
+        Assert.Equal("npm test", Text(bash, "command"));
+        Assert.Null(Text(bash, "coveredBy"));
+
+        // Claudes Begründung steht in der Antwort, nie im Protokoll des Servers.
+        Assert.DoesNotContain(_log, l => l.Contains("4711", StringComparison.Ordinal));
+        Assert.Equal($"get_run 0000000a {runId}: gelesen.", Assert.Single(_log));
+    }
+
+    [Fact]
+    public void Breite_Vorschlaege_mit_Einstufung()
+    {
+        // Ein enger Vorschlag kann breit sein (bloßer Werkzeugname ohne Befehl oder Host) – get_run nennt die
+        // Einstufung aus AutoTaskRuleHints wie das Fenster, damit Claude ihn nicht als harmlos empfiehlt.
+        SaveTasks(AutoTaskStoreTests.Sample());
+        var runId = AddRun("0000000a", Now.AddHours(-1), AutoTaskRunState.ToolDenied, Init,
+            Denied("""{"tool_name":"SubagentHandback","tool_use_id":"toolu_4","tool_input":{}}"""));
+
+        var run = Json(Reader().GetRun("0000000a", runId));
+        var detail = AutoTaskStateReader.Detail(_paths, "0000000a", runId, Zone)!;
+
+        var shown = Assert.Single(run.GetProperty("denials").EnumerateArray());
+        AssertSameDenial(Assert.Single(detail.Denials), shown);
+        Assert.Equal(["SubagentHandback"], shown.GetProperty("suggestedRules").EnumerateArray().Select(r => r.GetString()!));
+        var hint = Assert.Single(shown.GetProperty("hints").EnumerateArray());
+        Assert.Equal("SubagentHandback", Text(hint, "rule"));
+        Assert.Equal([AutoTaskRuleHints.HandbackReview], hint.GetProperty("codes").EnumerateArray().Select(c => c.GetString()!));
+        Assert.True(hint.GetProperty("broad").GetBoolean());
+    }
+
+    [Fact]
+    public void Hoechstens_zwanzig_Ablehnungen_mit_Gesamtzahl()
+    {
+        // mehr als 20 Ablehnungen – genau 20 in der Reihenfolge der Detailansicht, dazu die Gesamtzahl.
+        SaveTasks(AutoTaskStoreTests.Sample());
+        var many = Enumerable.Range(1, 25).Select(i => DeniedBash($"toolu_{i + 10}", $"cmd{i:00} x")).ToArray();
+        var runId = AddRun("0000000a", Now.AddHours(-1), AutoTaskRunState.ToolDenied, Init, Denied(many));
+
+        var run = Json(Reader().GetRun("0000000a", runId));
+        var detail = AutoTaskStateReader.Detail(_paths, "0000000a", runId, Zone)!;
+
+        Assert.Equal(20, McpTaskReader.MaxDenialsShown);
+        Assert.Equal(25, detail.Denials.Count);
+        Assert.Equal(25, run.GetProperty("denialsTotal").GetInt32());
+        var denials = run.GetProperty("denials").EnumerateArray().ToArray();
+        Assert.Equal(McpTaskReader.MaxDenialsShown, denials.Length);
+        Assert.Equal(detail.Denials.Take(McpTaskReader.MaxDenialsShown).Select(d => d.Command), denials.Select(d => Text(d, "command")));
+        Assert.Equal(McpTexts.DenialsNote, Text(run, "denialsNote"));
     }
 
     [Fact]
@@ -362,6 +483,8 @@ public sealed class McpTaskReaderTests : IDisposable
                 Assert.Equal(detail.LastTool, Text(run, "lastTool"));
                 Assert.Equal(detail.ResultText, Text(run, "resultText"));
                 Assert.Equal(detail.ErrorText, Text(run, "errorText"));
+                Assert.Equal(detail.Denials.Count, run.GetProperty("denialsTotal").GetInt32());
+                Assert.Equal(Math.Min(McpTaskReader.MaxDenialsShown, detail.Denials.Count), run.GetProperty("denials").GetArrayLength());
             }
         }
         Assert.Equal(14, window.Tasks[0].Runs.Count);   // 13 beendete und der laufende; der unlesbare fehlt hier wie dort

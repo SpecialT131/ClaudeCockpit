@@ -6,7 +6,7 @@
 //        Zeitzone Europe/Berlin. ein wartendes „Jetzt starten“ bleibt sichtbar, auch wenn ein Lauf
 //        „von Hand“ derselben Aufgabe läuft. Vermerke „von Claude“ und „bitte prüfen“ im Zustand.
 //        tasks-dot mit count und review.
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
@@ -434,11 +434,13 @@ public sealed class AutoTaskViewTests
             Assert.Null(Mode(other, bypass));
 
         // wirksamer Modus, eingetragener Wert nur, wenn er nicht wirkt.
-        Assert.Equal("bei dir: Nachfragen (eingetragen ist auto, wirkt im Projekt nicht)",
+        // bei wirksamem default und ohne Eintrag der Zusatz „im Lauf wie …“ (ein Lauf fragt nie,
+        // er lehnt ab); alle anderen Modi, unbekannte Werte und „unbekannt“ ohne Zusatz.
+        Assert.Equal("bei dir: Nachfragen (eingetragen ist auto, wirkt im Projekt nicht); im Lauf wie „Nur erlaubte Werkzeuge“",
             AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceProject, "auto")));
-        Assert.Equal("bei dir: Nachfragen (eingetragen ist bypassPermissions, wirkt im Projekt nicht)",
+        Assert.Equal("bei dir: Nachfragen (eingetragen ist bypassPermissions, wirkt im Projekt nicht); im Lauf wie „Nur erlaubte Werkzeuge“",
             AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceLocal, "bypassPermissions")));
-        Assert.Equal("bei dir: Nachfragen (eingetragen ist bypassPermissions, von der Verwaltung gesperrt)",
+        Assert.Equal("bei dir: Nachfragen (eingetragen ist bypassPermissions, von der Verwaltung gesperrt); im Lauf wie „Nur erlaubte Werkzeuge“",
             AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceUser, "bypassPermissions")));
         Assert.Equal("bei dir: Dateien ändern erlaubt (acceptEdits, im Projekt eingetragen)",
             AutoTaskView.InheritedModeText(new("acceptEdits", PermissionDefaults.SourceProject, null)));
@@ -448,9 +450,9 @@ public sealed class AutoTaskViewTests
             AutoTaskView.InheritedModeText(new("plan", PermissionDefaults.SourceLocal, null)));
         Assert.Equal("bei dir: nur erlaubte Werkzeuge (dontAsk)",
             AutoTaskView.InheritedModeText(new("dontAsk", PermissionDefaults.SourceUser, null)));
-        Assert.Equal("bei dir: Nachfragen (default)", AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceUser, null)));
+        Assert.Equal("bei dir: Nachfragen (default); im Lauf wie „Nur erlaubte Werkzeuge“", AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceUser, null)));
         // Nichts eingetragen: Claudes Standard für -p ist „default“ (Doku permission-modes); nicht ermittelt: unbekannt.
-        Assert.Equal("bei dir: Nachfragen (nichts eingetragen)", AutoTaskView.InheritedModeText(new(null, null, null)));
+        Assert.Equal("bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“", AutoTaskView.InheritedModeText(new(null, null, null)));
         Assert.Equal("bei dir: unbekannt", AutoTaskView.InheritedModeText(null));
         Assert.Equal("bei dir: unbekannt", Mode(ApprovalMode.Inherit, null));
         // Werte der CLI nie fest verdrahten: ein unbekannter Modus steht da, wie er ist (ohne Steuerzeichen, gekürzt).

@@ -1,5 +1,5 @@
 // task-rules.de.js – deutsche Texte zu Regeln und Ablehnungen: Regelhinweise, Dialog „Erlauben“, Sätze der Ablehnungen
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 export default Object.freeze({
   hints: Object.freeze({
@@ -12,6 +12,7 @@ export default Object.freeze({
     broadFiles: 'Breit: erlaubt Ändern auch außerhalb der Arbeitsordner.',
     broadWeb: 'Breit: erlaubt Abrufe von jeder Adresse ohne Rückfrage.',
     connector: 'Konnektor von claude.ai: Steht das Werkzeug in deiner Organisation auf „Abfrage“, hilft keine Regel.',
+    handbackReview: 'Breit: Wirkt nur im Freigabemodus „Auto“ und schaltet dort die Prüfung ab, mit der Claudes Prüfer den Bericht eines Subagenten vor der Rückgabe durchsieht.',
   }),
   allow: Object.freeze({
     suggestions: 'Vorschläge',

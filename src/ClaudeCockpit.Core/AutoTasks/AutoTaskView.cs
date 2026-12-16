@@ -1,6 +1,6 @@
 // AutoTaskView.cs – Zustand und Detail für das Fenster „Aufgaben“ (tasks-state, task-run-detail, task-preview-result,
 //                   task-prefill) als reine Abbildung
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Globalization;
 using System.Text.Json.Serialization;
 using ClaudeCockpit.Core.Launch;
@@ -87,6 +87,10 @@ public static class AutoTaskView
     public const int MaxRunsShown = 50;
 
     private const int MaxModeChars = 64;
+
+    /// <summary>Fix Aufgaben-Ablehnungen: hinter „Nachfragen“ (wirksames default oder nichts eingetragen) – ein Lauf
+    /// mit -p fragt nie, er lehnt ab.</summary>
+    private const string InRunSuffix = "; im Lauf wie „Nur erlaubte Werkzeuge“";
 
     /// <summary>Zustand für <c>tasks-state</c> (Regeln im Kopf der Datei).</summary>
     public static AutoTaskStateView State(IReadOnlyList<AutoTaskInput> tasks, IReadOnlyList<PlannedRun> queued, AutoTaskRunnerState runner,
@@ -179,14 +183,15 @@ public static class AutoTaskView
     public static string InheritedModeText(PermissionDefault? permission)
     {
         if (permission is null) return "bei dir: unbekannt";
-        if (permission.Mode is not { } mode) return "bei dir: Nachfragen (nichts eingetragen)";
+        if (permission.Mode is not { } mode) return "bei dir: Nachfragen (nichts eingetragen)" + InRunSuffix;
         var word = ModeWord(mode);
+        var inRun = mode == "default" ? InRunSuffix : "";
         if (permission.Configured is { } configured)
         {
             var why = permission.Source is PermissionDefaults.SourceLocal or PermissionDefaults.SourceProject
                 ? "wirkt im Projekt nicht"
                 : "von der Verwaltung gesperrt";
-            return $"bei dir: {word ?? Clean(mode)} (eingetragen ist {Clean(configured)}, {why})";
+            return $"bei dir: {word ?? Clean(mode)} (eingetragen ist {Clean(configured)}, {why}){inRun}";
         }
         var source = permission.Source switch
         {
@@ -195,7 +200,7 @@ public static class AutoTaskView
             PermissionDefaults.SourceProject => "im Projekt eingetragen",
             _ => null,
         };
-        if (word is not null) return source is null ? $"bei dir: {word} ({mode})" : $"bei dir: {word} ({mode}, {source})";
+        if (word is not null) return source is null ? $"bei dir: {word} ({mode}){inRun}" : $"bei dir: {word} ({mode}, {source}){inRun}";
         return source is null ? $"bei dir: {Clean(mode)}" : $"bei dir: {Clean(mode)} ({source})";
     }
 

@@ -1,5 +1,5 @@
 // CentralTasksFormatTests.cs – Tests der reinen Regeln des Bereichs „Aufgaben“ der Zentrale
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -415,8 +415,8 @@ public sealed class CentralTasksFormatTests
           ['reveal', 'Im Explorer zeigen', false, null]], 'Ablehnungen: „Erlauben …“ gefüllt');
         eq([v.buttons[0].icon, v.buttons[1].icon, v.buttons[1].title], ['\uE785', '\uE8BD', 'Setzt dieses Gespräch in einem Cockpit im Rahmen fort'], 'Symbole');
         eq(v.figures, [{ label: 'Dauer', value: '4:12', sub: '' }, { label: 'Kosten', value: '≈ 0,21 $', sub: 'Schätzung von Claude' },
-          { label: 'Modell', value: 'claude-x', sub: 'Nachfragen (default)', text: true }], 'Kennzahlen (Modell als Text, UX K7)');
-        eq(v.facts.map(f => [f.label, f.value]), [['Start', 'heute 02:00'], ['Ende', 'heute 02:04'], ['Freigabe', 'Nachfragen (default)']], 'Fakten');
+          { label: 'Modell', value: 'claude-x', sub: 'Nur erlaubte Werkzeuge (default)', text: true }], 'Kennzahlen (Modell als Text, UX K7)');
+        eq(v.facts.map(f => [f.label, f.value]), [['Start', 'heute 02:00'], ['Ende', 'heute 02:04'], ['Freigabe', 'Nur erlaubte Werkzeuge (default)']], 'Fakten');
         eq([v.denials, v.result, v.errorText, v.claudeError], [[{ tool: 'WebFetch', detail: 'example.com', command: null,
           rules: ['WebFetch(domain:example.com)'], folderChange: false, suggestion: 'WebFetch(domain:example.com)' }],
           { state: 'text', text: 'Fertig.' }, null, null], 'Abschnitte');
@@ -446,7 +446,7 @@ public sealed class CentralTasksFormatTests
         eq([live.title, live.spin, live.chips[0].text, btns(live), live.figures[0], live.facts.map(f => [f.label, f.value, !!f.mono]), live.result],
           ['Lauf heute 12:05', true, 'Läuft seit 5:00', [['stop', 'Stoppen', false, null],
             ['continue', 'Im Gespräch fortsetzen', false, 'Erst nach dem Ende des Laufs möglich.']], { label: 'Dauer', value: '5:00', sub: 'läuft' },
-            [['Start', 'heute 12:05', false], ['Ende', '–', false], ['Freigabe', 'Nachfragen (default)', false], ['Letztes Werkzeug', 'Bash', true]],
+            [['Start', 'heute 12:05', false], ['Ende', '–', false], ['Freigabe', 'Nur erlaubte Werkzeuge (default)', false], ['Letztes Werkzeug', 'Bash', true]],
             { state: 'running', text: '' }], 'läuft: Stoppen, Fortsetzen gesperrt, Zähler, letztes Werkzeug');
         const boxes = ['quotaExhausted', 'budgetLimit', 'timeLimit', 'error', 'stopped'].map(s => view(det(s, { detail: s === 'stopped' ? 'nach dem Ergebnis gestoppt' : null })).callout);
         eq(boxes, [
@@ -698,7 +698,7 @@ public sealed class CentralTasksFormatTests
           'ohne Ablehnungen: Satz von noDenials im Kasten und als Grund am Knopf');
         // UX K7: Modell als Text (zweizeilig erlaubt), „Schätzung von Claude“ nur mit Kosten.
         eq(empty.figures, [{ label: 'Dauer', value: '4:12', sub: '' }, { label: 'Kosten', value: '–', sub: '' },
-          { label: 'Modell', value: 'claude-opus-5-5-mit-einem-langen-namen', sub: 'Nachfragen (default)', text: true }], 'Kennzahlen');
+          { label: 'Modell', value: 'claude-opus-5-5-mit-einem-langen-namen', sub: 'Nur erlaubte Werkzeuge (default)', text: true }], 'Kennzahlen');
         // UX K5: jeder Kasten eines Laufs bei „bitte prüfen“ führt zum Auftrag; keine gefüllte Hauptaktion.
         const review = task('h0000004', { name: 'Geprüft?', needsReview: true, active: false });
         const stopped = view(det('stopped', { taskId: review.id }), review);

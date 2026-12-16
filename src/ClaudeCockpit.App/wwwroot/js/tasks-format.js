@@ -1,5 +1,5 @@
 // tasks-format.js – reine Regeln der Seite des Fensters „Aufgaben“
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 import { windowKeyAction } from './cockpit-keys.js';
 import { moveFocus } from './dom.js';
@@ -28,9 +28,11 @@ const APPROVALS = new Map([
   ['auto', 'Auto'],
 ]);
 
-// Wörter wie AutoTaskView.InheritedModeText (Core), damit Kopf und Formular gleich sprechen.
+// Freigabemodus eines Laufs (permissionLabel). Wörter wie AutoTaskView.ModeWord (Core), damit Kopf und Formular gleich
+// sprechen – außer bei default: ModeWord sagt „Nachfragen“ (so verhalten sich die Sitzungen), ein Lauf mit -p fragt aber
+// nie, er lehnt ab.
 const MODES = new Map([
-  ['default', 'Nachfragen'],
+  ['default', 'Nur erlaubte Werkzeuge'],
   ['acceptEdits', 'Dateien ändern erlaubt'],
   ['plan', 'nur planen'],
   ['auto', 'Auto mit Claudes Prüfer'],

@@ -1,5 +1,5 @@
 // McpTaskReader.cs – die lesenden Werkzeuge list_tasks, get_task und get_run des Servers „cockpit-aufgaben“
-// Stand: 2026-12-12
+// Stand: 2026-12-16
 using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -17,6 +17,9 @@ public sealed class McpTaskReader(McpContext context)
 
     /// <summary>Höchstlänge von Ergebnis- und Fehlertext in <c>get_run</c> (vor dem Hinweis „gekürzt“).</summary>
     public const int RunTextMax = 20_000;
+
+    /// <summary>Höchstzahl der Ablehnungen in <c>get_run</c> (die ersten wie in der Detailansicht; <c>denialsTotal</c> nennt alle).</summary>
+    public const int MaxDenialsShown = 20;
 
     /// <summary>Ersatz für eine ungültige Kennung im Protokoll.</summary>
     internal const string InvalidIdLog = "(ungültige Kennung)";
@@ -160,6 +163,7 @@ public sealed class McpTaskReader(McpContext context)
             w.WriteString("resultText", Cut(detail.ResultText));
             w.WriteString("errorText", Cut(detail.ErrorText));
             w.WriteString("note", McpTexts.DataNote);
+            WriteDenials(w, detail.Denials);
             w.WriteEndObject();
         });
         Log($"get_run {taskId} {runId}: gelesen.");
@@ -194,6 +198,44 @@ public sealed class McpTaskReader(McpContext context)
 
     /// <summary>Höchstens <see cref="RunTextMax"/> Zeichen + Hinweis; kein halbes Ersatzpaar (TextUtil.Truncate).</summary>
     private static string? Cut(string? text) => text is null ? null : TextUtil.Truncate(text, RunTextMax, McpTexts.CutMarker);
+
+    private static void WriteDenials(Utf8JsonWriter w, IReadOnlyList<AutoTaskDenialView> denials)
+    {
+        w.WriteStartArray("denials");
+        foreach (var denial in denials.Take(MaxDenialsShown))
+        {
+            w.WriteStartObject();
+            w.WriteString("tool", denial.Tool);
+            w.WriteString("detail", denial.Detail);
+            w.WriteString("command", denial.Command);
+            w.WriteString("reason", denial.Reason);
+            w.WriteString("reasonType", denial.ReasonType);
+            WriteStrings(w, "suggestedRules", denial.Rules);
+            WriteStrings(w, "broaderRules", denial.BroadRules ?? []);
+            w.WriteString("coveredBy", denial.CoveredBy);
+            w.WriteStartArray("hints");   // Einstufung je Regel wie das Fenster (breit = Broad aus Core)
+            foreach (var hint in denial.Hints ?? [])
+            {
+                w.WriteStartObject();
+                w.WriteString("rule", hint.Rule);
+                WriteStrings(w, "codes", hint.Codes);
+                w.WriteBoolean("broad", hint.Broad);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteNumber("denialsTotal", denials.Count);
+        if (denials.Count > 0) w.WriteString("denialsNote", McpTexts.DenialsNote);
+    }
+
+    private static void WriteStrings(Utf8JsonWriter writer, string key, IReadOnlyList<string> values)
+    {
+        writer.WriteStartArray(key);
+        foreach (var value in values) writer.WriteStringValue(value);
+        writer.WriteEndArray();
+    }
 
     private static void WriteNumber(Utf8JsonWriter writer, string key, decimal? value)
     {

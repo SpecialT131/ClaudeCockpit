@@ -3,7 +3,7 @@
 //        einen Satz; keine zweite Liste in JS; Feldnamen der Prüfung; Englisch ohne deutsche Zeichen; Auswahl nach Sprache;
 //        die Schlüssel, die spätere Tasks nutzen.
 //        Die Gleichheit der Schlüssel beider Sprachen prüft TextModuleTests (findet die Module selbst).
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Reflection;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -61,7 +61,7 @@ public sealed class TaskTextsTests
     public void Jeder_Regelcode_hat_einen_Hinweis()
     {
         var codes = ConstValues(typeof(AutoTaskRuleHints)).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(9, codes.Count);
+        Assert.Equal(10, codes.Count);   // seit Fix Aufgaben-Ablehnungen mit handbackReview
         foreach (var lang in Languages)
         {
             var leaves = Leaves($"task-rules.{lang}.js");

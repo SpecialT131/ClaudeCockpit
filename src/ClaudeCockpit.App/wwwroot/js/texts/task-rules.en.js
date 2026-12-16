@@ -1,5 +1,5 @@
 // task-rules.en.js – englische Texte zu Regeln und Ablehnungen: Regelhinweise, Dialog „Allow“, Sätze der Ablehnungen
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 export default Object.freeze({
   hints: Object.freeze({
@@ -12,6 +12,7 @@ export default Object.freeze({
     broadFiles: 'Broad: allows changes outside the working folders too.',
     broadWeb: 'Broad: allows fetches from any address without asking.',
     connector: 'claude.ai connector: If the tool is set to "Ask" in your organization, no rule helps.',
+    handbackReview: 'Broad: Only matters in permission mode "Auto", where it turns off the check in which Claude\'s classifier reviews a subagent\'s report before it is handed back.',
   }),
   allow: Object.freeze({
     suggestions: 'Suggestions',

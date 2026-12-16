@@ -6,7 +6,7 @@
 //        Prüfung), Eingaben und Grenzen wie Entwurf und AutoTask, Anleitung mit Import und %TEMP% (höchstens 1500 Zeichen).
 //        Modell und Effort mit maxLength 64 wie AutoTask.Validate, die Anleitung nennt auch die
 //        Kurzfassungen in get_task als Daten.
-// Stand: 2026-11-18
+// Stand: 2026-12-16
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Mcp;
@@ -170,6 +170,13 @@ public sealed class McpToolCatalogTests
             Assert.DoesNotContain('\n', t.Description);
             Assert.InRange(t.Title.Length, 1, 60);
         });
+    }
+
+    [Fact]
+    public void get_run_nennt_Ablehnungen()
+    {
+        // Claude erfährt schon aus der Beschreibung, dass get_run die Ablehnungen zeigt.
+        Assert.Contains("abgelehnte Werkzeuge", McpToolCatalog.All.Single(t => t.Name == "get_run").Description, StringComparison.Ordinal);
     }
 
     [Fact]

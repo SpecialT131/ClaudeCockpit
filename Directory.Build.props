@@ -1,7 +1,7 @@
 <!--
   Directory.Build.props – gemeinsame Build-Einstellungen für alle Projekte
   Zweck: Sprachversion, Nullable, Versionsnummer und Produktangaben an einer Stelle.
-  Stand: 2026-12-15
+  Stand: 2026-12-16
 -->
 <Project>
   <PropertyGroup>
@@ -14,7 +14,7 @@
     <Company>SpecialT131</Company>
     <Authors>SpecialT131</Authors>
     <Copyright>Copyright 2026 SpecialT131</Copyright>
-    <Version>1.4.2</Version>
+    <Version>1.4.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <NeutralLanguage>de-DE</NeutralLanguage>
   </PropertyGroup>

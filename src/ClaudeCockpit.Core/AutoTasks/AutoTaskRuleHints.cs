@@ -1,5 +1,5 @@
 // AutoTaskRuleHints.cs – Einstufung von Regeln für --allowedTools als Codes (nie Texte, nie eine Sperre)
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using ClaudeCockpit.Core.Config;
 
 namespace ClaudeCockpit.Core.AutoTasks;
@@ -11,7 +11,7 @@ public static class AutoTaskRuleHints
 {
     public const string Unanchored = "unanchored", McpSpecifier = "mcpSpecifier", WorkdirOnly = "workdirOnly",
         PathIgnored = "pathIgnored", BroadShell = "broadShell", BroadMcp = "broadMcp", BroadFiles = "broadFiles",
-        BroadWeb = "broadWeb", Connector = "connector";
+        BroadWeb = "broadWeb", Connector = "connector", HandbackReview = "handbackReview";
 
     private const string McpPrefix = "mcp__";
     private const string ConnectorPrefix = "mcp__claude_ai_";
@@ -42,6 +42,7 @@ public static class AutoTaskRuleHints
         if (name is "Edit" or "Write" or "NotebookEdit" && spec is null) { codes.Add(BroadFiles); broad = true; }
         if (name == "WebFetch" && spec is null or "domain:*") { codes.Add(BroadWeb); broad = true; }
         if (spec is null && IsConnectorTool(name)) codes.Add(Connector);
+        if (name == "SubagentHandback" && spec is null) { codes.Add(HandbackReview); broad = true; }
         return new(rule, new ValueList(codes), broad);
     }
 

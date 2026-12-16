@@ -1,5 +1,5 @@
 // AutoTaskRuleHintsTests.cs – Einstufung von Regeln für --allowedTools als Codes (AutoTaskRuleHints)
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using ClaudeCockpit.Core.AutoTasks;
 using Xunit;
 
@@ -31,6 +31,8 @@ public sealed class AutoTaskRuleHintsTests
         { "mcp__claude_ai_Microsoft_Outlook__create_draft", "connector", false },
         { "mcp__claude_ai_Microsoft_Outlook__*", "broadMcp,connector", true },
         { "mcp__claude_ai_Microsoft_Outlook", "broadMcp,connector", true },
+        // nur der genaue Name ohne Klammer (die Doku kennt keine Klammer-Form, Namen ordinal).
+        { "SubagentHandback", "handbackReview", true }, { "SubagentHandback(x)", "", false }, { "subagenthandback", "", false },
     };
 
     [Theory]
@@ -64,6 +66,7 @@ public sealed class AutoTaskRuleHintsTests
     [InlineData("WebFetch", new[] { "WebFetch(domain:example.com)" }, null)]
     [InlineData("Read", new[] { "Read(*)" }, null)]
     [InlineData("Bash", null, null)]
+    [InlineData("SubagentHandback", new[] { "SubagentHandback" }, "SubagentHandback")]
     public void Abdeckung(string tool, string[]? rules, string? expected)
     {
         Assert.Equal(expected, AutoTaskRuleHints.Covering(tool, rules));

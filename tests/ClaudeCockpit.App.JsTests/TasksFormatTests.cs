@@ -9,7 +9,7 @@
 //        die Vermerke „von Claude · ‹Zeit›“ (claudeNote), „von Claude geändert – bitte prüfen“
 //        (reviewNote) und ihr Abzeichen in der Liste (taskFlag). formatWhen mit
 //        options.relative („gestern“, „morgen“) und taskActions.
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -270,7 +270,7 @@ public sealed class TasksFormatTests
         eq(['inherit', 'default', 'acceptEdits', 'auto', 'neu'].map(approvalLabel),
            ['Wie deine Sitzungen', 'Nur erlaubte Werkzeuge', 'Dateien ändern erlaubt', 'Auto', 'neu'], 'Freigabe der Aufgabe');
         eq([permissionLabel('bypassPermissions'), permissionLabel('acceptEdits'), permissionLabel('default'), permissionLabel('neu'), permissionLabel(null)],
-           ['volle Rechte ohne Rückfrage (bypassPermissions)', 'Dateien ändern erlaubt (acceptEdits)', 'Nachfragen (default)', 'neu', ''],
+           ['volle Rechte ohne Rückfrage (bypassPermissions)', 'Dateien ändern erlaubt (acceptEdits)', 'Nur erlaubte Werkzeuge (default)', 'neu', ''],
            'Freigabemodus des Laufs laut Claude');
         const bare = v => ({ text: v.text, tone: v.tone });
         eq(bare(mcpStatusView('connected')), { text: 'verbunden', tone: 'done' }, 'verbunden');
