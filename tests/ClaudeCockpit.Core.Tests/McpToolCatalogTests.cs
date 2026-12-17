@@ -18,7 +18,7 @@ public sealed class McpToolCatalogTests
     private static readonly string[] ReadTools = ["list_tasks", "get_task", "get_run"];
     private static readonly string[] WriteTools = ["create_task", "update_task", "set_task_active", "run_task_now", "stop_task_run"];
     private static readonly string[] Keywords =
-        ["type", "properties", "required", "additionalProperties", "minimum", "maximum", "maxLength", "description"];
+        ["type", "properties", "required", "additionalProperties", "minimum", "maximum", "maxLength", "description", "items", "minItems", "maxItems"];
     private static readonly string[] Types = ["string", "integer", "number", "boolean", "object", "array", "null"];
 
     private static JsonElement Schema(string tool)
@@ -33,6 +33,9 @@ public sealed class McpToolCatalogTests
     private static IEnumerable<(string Path, JsonElement Node)> Nodes(JsonElement schema, string path)
     {
         yield return (path, schema);
+        if (schema.TryGetProperty("items", out var items))
+            foreach (var node in Nodes(items, path + "[]"))
+                yield return node;
         if (!schema.TryGetProperty("properties", out var properties)) yield break;
         foreach (var property in properties.EnumerateObject())
             foreach (var node in Nodes(property.Value, path + "." + property.Name))
@@ -173,6 +176,17 @@ public sealed class McpToolCatalogTests
     }
 
     [Fact]
+    public void create_und_update_beschreiben_Pause_und_Vorschlag()
+    {
+        var create = McpToolCatalog.All.Single(t => t.Name == "create_task").Description;
+        var update = McpToolCatalog.All.Single(t => t.Name == "update_task").Description;
+        Assert.Contains("proposed_tools", create, StringComparison.Ordinal);
+        Assert.Contains("pausiert", create, StringComparison.Ordinal);
+        Assert.Contains("pausiert eine Aufgabe mit Rechten", update, StringComparison.Ordinal);
+        Assert.Contains("ein Vorschlag jede Aufgabe", update, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void get_run_nennt_Ablehnungen()
     {
         // Claude erfährt schon aus der Beschreibung, dass get_run die Ablehnungen zeigt.
@@ -203,6 +217,9 @@ public sealed class McpToolCatalogTests
                             var properties = node.GetProperty("properties");
                             Assert.All(value.EnumerateArray(), r => Assert.True(properties.TryGetProperty(r.GetString()!, out _), $"{path}: {r}"));
                             break;
+                        case "items":
+                            Assert.Equal(JsonValueKind.Object, value.ValueKind);
+                            break;
                         case "additionalProperties":
                             Assert.Equal(JsonValueKind.False, value.ValueKind);
                             break;
@@ -225,8 +242,8 @@ public sealed class McpToolCatalogTests
         AssertFields("list_tasks", [], []);
         AssertFields("get_task", ["task_id"], []);
         AssertFields("get_run", ["task_id", "run_id"], []);
-        AssertFields("create_task", ["name", "prompt", "schedule"], ["model", "effort", "max_minutes", "toast_on_done"]);
-        AssertFields("update_task", ["task_id"], ["name", "prompt", "schedule", "model", "effort", "max_minutes", "toast_on_done"]);
+        AssertFields("create_task", ["name", "prompt", "schedule"], ["model", "effort", "max_minutes", "toast_on_done", "proposed_tools"]);
+        AssertFields("update_task", ["task_id"], ["name", "prompt", "schedule", "model", "effort", "max_minutes", "toast_on_done", "proposed_tools"]);
         AssertFields("set_task_active", ["task_id", "active"], []);
         AssertFields("run_task_now", ["task_id"], []);
         AssertFields("stop_task_run", ["task_id", "run_id"], []);
@@ -255,7 +272,7 @@ public sealed class McpToolCatalogTests
             Assert.Contains(kind, description);
 
         // Gemeinsame Felder von create_task und update_task sind gleich beschrieben.
-        foreach (var name in new[] { "name", "prompt", "schedule", "model", "effort", "max_minutes", "toast_on_done" })
+        foreach (var name in new[] { "name", "prompt", "schedule", "model", "effort", "max_minutes", "toast_on_done", "proposed_tools" })
             Assert.True(JsonElement.DeepEquals(Property("create_task", name), Property("update_task", name)), name);
         foreach (var tool in new[] { "get_task", "get_run", "update_task", "set_task_active", "run_task_now", "stop_task_run" })
             Assert.True(JsonElement.DeepEquals(Property("get_task", "task_id"), Property(tool, "task_id")), tool);
@@ -268,6 +285,32 @@ public sealed class McpToolCatalogTests
         Assert.Equal([.. required, .. optional], names);
         var given = schema.TryGetProperty("required", out var list) ? list.EnumerateArray().Select(r => r.GetString()!).ToArray() : [];
         Assert.Equal(required, given);
+    }
+
+    [Fact]
+    public void Vorschlag_erlaubter_Werkzeuge_im_Schema_und_in_den_Texten()
+    {
+        foreach (var tool in new[] { "create_task", "update_task" })
+        {
+            var property = Property(tool, "proposed_tools");
+            Assert.Equal("array", property.GetProperty("type").GetString());
+            Assert.Equal("string", property.GetProperty("items").GetProperty("type").GetString());
+            Assert.Equal(500, property.GetProperty("items").GetProperty("maxLength").GetInt32());
+            Assert.Equal(1, property.GetProperty("minItems").GetInt32());
+            Assert.Equal(100, property.GetProperty("maxItems").GetInt32());
+            Assert.DoesNotContain("proposed_tools", Schema(tool).TryGetProperty("required", out var required)
+                ? required.EnumerateArray().Select(r => r.GetString()!) : []);
+            Assert.DoesNotContain("allowed_tools", Schema(tool).GetProperty("properties").EnumerateObject().Select(p => p.Name));
+        }
+        Assert.Equal(AutoTask.MaxRules, 100);
+        Assert.Equal(AutoTask.MaxRuleChars, 500);
+        Assert.Contains("proposed_tools", McpTexts.Instructions, StringComparison.Ordinal);
+        Assert.Contains("update_task", McpTexts.DenialsNote, StringComparison.Ordinal);
+        Assert.Contains("proposed_tools", McpTexts.DenialsNote, StringComparison.Ordinal);
+        Assert.Contains("proposed_tools", McpTexts.OwnerOnly, StringComparison.Ordinal);
+        Assert.Contains("Fenster „Aufgaben“", McpTexts.CreatedForReview("0000000a", 2), StringComparison.Ordinal);
+        Assert.Contains("0000000a", McpTexts.CreatedForReview("0000000a", 2), StringComparison.Ordinal);
+        Assert.Contains("2 vorgeschlagenen", McpTexts.ChangedForReview("0000000a", 2), StringComparison.Ordinal);
     }
 
     [Fact]

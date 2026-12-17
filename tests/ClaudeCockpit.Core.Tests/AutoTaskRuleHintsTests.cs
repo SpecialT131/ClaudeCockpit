@@ -1,5 +1,5 @@
 // AutoTaskRuleHintsTests.cs – Einstufung von Regeln für --allowedTools als Codes (AutoTaskRuleHints)
-// Stand: 2026-12-16
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.AutoTasks;
 using Xunit;
 
@@ -33,6 +33,15 @@ public sealed class AutoTaskRuleHintsTests
         { "mcp__claude_ai_Microsoft_Outlook", "broadMcp,connector", true },
         // nur der genaue Name ohne Klammer (die Doku kennt keine Klammer-Form, Namen ordinal).
         { "SubagentHandback", "handbackReview", true }, { "SubagentHandback(x)", "", false }, { "subagenthandback", "", false },
+        // Claude schreibt den Regeltext selbst; andere Schreibweisen derselben breiten Regel gelten als breit.
+        { "Bash(**)", "broadShell", true }, { "Bash(* *)", "broadShell", true }, { "Bash( * )", "broadShell", true },
+        { "PowerShell(**)", "broadShell", true }, { "Bash(npm *)", "", false }, { "Bash(*x)", "", false },
+        { "Edit(//**)", "broadFiles", true }, { "Edit(//*)", "broadFiles", true }, { "Edit(//)", "broadFiles", true },
+        { "Edit(~/**)", "broadFiles", true }, { "Edit(~)", "broadFiles", true }, { "Edit(//\\**)", "broadFiles", true },
+        { "Write(//**)", "pathIgnored,broadFiles", true }, { "NotebookEdit(~/**)", "pathIgnored,broadFiles", true },
+        { "Edit(**)", "workdirOnly", false }, { "Edit(src/**)", "", false }, { "Edit(//c/Windows/**)", "", false },
+        { "Edit(~/docs/**)", "", false }, { "Read(//**)", "", false },
+        { "WebFetch(domain:**)", "broadWeb", true }, { "WebFetch(domain:*.example.com)", "", false },
     };
 
     [Theory]

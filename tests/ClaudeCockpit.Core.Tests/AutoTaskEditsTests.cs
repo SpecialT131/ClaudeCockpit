@@ -9,7 +9,7 @@
 //        dieselbe Liste. Pausieren und Fortsetzen entfernen „von Claude“ nur
 //        mit dem gezeigten Stand; aus einem veralteten Fenster bleibt der Vermerk, und „Erlauben“ am früheren Lauf bleibt
 //        gesperrt.
-// Stand: 2026-12-12
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 
@@ -369,6 +369,7 @@ public sealed class AutoTaskEditsTests
             starts.Add(task with { ClaudeChangedAt = At(9, 5) });
             starts.Add(task with { ClaudeChangedAt = At(9, 5), NeedsReview = true });
             starts.Add(task with { ClaudeChangedAt = At(9, 5), NeedsReview = true, BeforeClaude = AutoTaskBeforeClaude.Of(task with { Name = "Alt" }) });
+            starts.Add(task with { ClaudeChangedAt = At(9, 5), NeedsReview = true, ProposedTools = ["Read"] });
         }
 
         var lists = 0;
@@ -379,6 +380,7 @@ public sealed class AutoTaskEditsTests
             {
                 Assert.True(!task.NeedsReview || task.ClaudeChangedAt is not null, task.ToString());
                 Assert.True(task.BeforeClaude is null || task.NeedsReview, task.ToString());
+                Assert.True(task.ProposedTools.Count == 0 || task.NeedsReview, task.ToString());
             }
         }
 
@@ -398,5 +400,157 @@ public sealed class AutoTaskEditsTests
             Assert.NotEmpty(errors);
         }
         Assert.Equal(starts.Count * (3 * (2 + 3) + 3), lists);
+    }
+
+    // der Vorschlag geht mit den Vermerken (nur der Nutzer entfernt ihn).
+    private static readonly AutoTask ToReviewWithProposal = ToReview with
+    {
+        Approval = ApprovalMode.AcceptEdits,
+        AllowedTools = ["Read"],
+        BeforeClaude = AutoTaskBeforeClaude.Of(A),
+        ProposedTools = ["Bash(git log *)", "Edit"],
+    };
+
+    [Fact]
+    public void Fortsetzen_mit_Stand_entfernt_den_Vorschlag_und_uebernimmt_nichts()
+    {
+        var list = AutoTaskEdits.SetActive([ToReviewWithProposal], A.Id, true, Now, At(9, 5), out _, out var stale);
+        Assert.False(stale);
+        Assert.Empty(list[0].ProposedTools);
+        Assert.Null(list[0].BeforeClaude);
+        Assert.False(list[0].NeedsReview);
+        Assert.Null(list[0].ClaudeChangedAt);
+        Assert.Equal(["Read"], list[0].AllowedTools);
+    }
+
+    [Fact]
+    public void Fortsetzen_ohne_Stand_laesst_den_Vorschlag()
+    {
+        IReadOnlyList<AutoTask> before = [ToReviewWithProposal];
+        var list = AutoTaskEdits.SetActive(before, A.Id, true, Now, null, out _, out var stale);
+        Assert.True(stale);
+        Assert.Same(before, list);
+        Assert.Same(before[0].ProposedTools, list[0].ProposedTools);
+    }
+
+    [Fact]
+    public void Pausieren_behaelt_den_Vorschlag()
+    {
+        var list = AutoTaskEdits.SetActive([ToReviewWithProposal with { Active = true }], A.Id, false, Now, At(9, 5), out _, out _);
+        Assert.False(list[0].Active);
+        Assert.True(list[0].NeedsReview);
+        Assert.Equal(["Bash(git log *)", "Edit"], list[0].ProposedTools);
+        Assert.NotNull(list[0].BeforeClaude);
+        Assert.NotNull(list[0].ClaudeChangedAt);
+    }
+
+    [Theory]
+    [InlineData(AutoTaskReviewAction.Dismiss)]
+    [InlineData(AutoTaskReviewAction.Revert)]
+    [InlineData(AutoTaskReviewAction.Activate)]
+    public void Review_entfernt_den_Vorschlag_und_uebernimmt_nichts(AutoTaskReviewAction action)
+    {
+        var list = AutoTaskEdits.Review([ToReviewWithProposal], A.Id, action, At(9, 5), Now, out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Done, result);
+        Assert.Empty(list[0].ProposedTools);
+        Assert.False(list[0].NeedsReview);
+        Assert.Equal(["Read"], list[0].AllowedTools);
+    }
+
+    [Fact]
+    public void Veraltete_Review_laesst_den_Vorschlag()
+    {
+        IReadOnlyList<AutoTask> before = [ToReviewWithProposal];
+        var list = AutoTaskEdits.Review(before, A.Id, AutoTaskReviewAction.Dismiss, At(9), Now, out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Stale, result);
+        Assert.Same(before, list);
+    }
+
+    // Übernahme der gewählten Regeln in der Prüfung.
+    private static readonly AutoTask WithThree = ToReviewWithProposal with { ProposedTools = ["Bash(npm test)", "WebFetch", "Grep"] };
+
+    private static IReadOnlyList<AutoTask> ReviewTools(IReadOnlyList<AutoTask> list, AutoTaskReviewAction action, DateTimeOffset? shown,
+        IReadOnlyList<string>? tools, out AutoTaskReviewResult result, out IReadOnlyList<string> fields) =>
+        AutoTaskEdits.Review(list, A.Id, action, shown, tools, Now, out result, out fields);
+
+    [Fact]
+    public void Review_uebernimmt_gewaehlte_Regeln()
+    {
+        var list = ReviewTools([WithThree], AutoTaskReviewAction.Activate, At(9, 5), ["Grep", "Bash(npm test)"], out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Done, result);
+        Assert.Equal(["Read", "Bash(npm test)", "Grep"], list[0].AllowedTools);
+        Assert.True(list[0].Active);
+        Assert.Empty(list[0].ProposedTools);
+        Assert.False(list[0].NeedsReview);
+        Assert.Null(list[0].ClaudeChangedAt);
+        Assert.Null(list[0].BeforeClaude);
+    }
+
+    [Fact]
+    public void Review_mit_leerer_Auswahl_uebernimmt_nichts()
+    {
+        var list = ReviewTools([WithThree], AutoTaskReviewAction.Activate, At(9, 5), [], out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Done, result);
+        Assert.Equal(["Read"], list[0].AllowedTools);
+        Assert.Empty(list[0].ProposedTools);
+    }
+
+    [Theory]
+    [InlineData("read")]
+    [InlineData("Write")]
+    public void Review_mit_Regel_ausserhalb_des_Vorschlags_ist_stale(string rule)
+    {
+        IReadOnlyList<AutoTask> before = [WithThree];
+        var list = ReviewTools(before, AutoTaskReviewAction.Activate, At(9, 5), ["Grep", rule], out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Stale, result);
+        Assert.Same(before, list);
+    }
+
+    [Fact]
+    public void Review_mit_Regeln_ohne_Vorschlag_ist_stale()
+    {
+        IReadOnlyList<AutoTask> before = [ToReview];
+        var list = ReviewTools(before, AutoTaskReviewAction.Activate, At(9, 5), ["Grep"], out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Stale, result);
+        Assert.Same(before, list);
+    }
+
+    [Fact]
+    public void Review_mit_veraltetem_Stand_ist_stale_vor_der_Regelpruefung()
+    {
+        IReadOnlyList<AutoTask> before = [WithThree];
+        ReviewTools(before, AutoTaskReviewAction.Activate, At(9), ["Unbekannt"], out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Stale, result);
+    }
+
+    [Fact]
+    public void Review_mit_ungueltiger_Uebernahme_ist_BeforeInvalid()
+    {
+        var many = Enumerable.Range(0, 99).Select(i => "Tool" + i).ToArray();
+        IReadOnlyList<AutoTask> before = [WithThree with { AllowedTools = many, ProposedTools = ["Neu1", "Neu2"] }];
+        var list = ReviewTools(before, AutoTaskReviewAction.Activate, At(9, 5), ["Neu1", "Neu2"], out var result, out var fields);
+        Assert.Equal(AutoTaskReviewResult.BeforeInvalid, result);
+        Assert.Equal(["allowedTools"], fields);
+        Assert.Same(before, list);
+    }
+
+    [Theory]
+    [InlineData(AutoTaskReviewAction.Dismiss)]
+    [InlineData(AutoTaskReviewAction.Revert)]
+    public void Review_ohne_Aktivieren_ignoriert_tools(AutoTaskReviewAction action)
+    {
+        var list = ReviewTools([WithThree], action, At(9, 5), ["Grep"], out var result, out _);
+        Assert.Equal(AutoTaskReviewResult.Done, result);
+        Assert.Equal(["Read"], list[0].AllowedTools);
+    }
+
+    [Fact]
+    public void Speichern_im_Formular_entfernt_den_Vorschlag()
+    {
+        var list = AutoTaskEdits.Save([ToReviewWithProposal], A.Id, Draft(A.Id, A.Name), Now, out var saved, out var errors);
+        Assert.Empty(errors);
+        Assert.Empty(saved!.ProposedTools);
+        Assert.Empty(list[0].ProposedTools);
+        Assert.False(list[0].NeedsReview);
     }
 }

@@ -5,7 +5,7 @@
 //        offenen Dialogs nach einem neuen tasks-state (gone, resolved, changedAgain nach dem Text von claudeChangedAt, nie
 //        nach der Zeit, open) und die Abbildung der Codes von task-review-result auf Schließen, Stufe und Satz.
 //        Texte aus taskReviewTexts (Deutsch); die Engine lädt das Modell und das Textmodul.
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class TaskReviewModelTests
@@ -85,6 +85,27 @@ public sealed class TaskReviewModelTests
         eq(reviewStatus(claude({ needsReview: 'true' }), shown), 'resolved', 'nur true zählt');
         eq(reviewStatus(null, shown), 'gone', 'Aufgabe fehlt → gone');
         eq(reviewStatus(undefined, shown), 'gone', 'auch undefined');
+        """);
+
+    [Fact]
+    public void Vorschlagszeilen() => Check("""
+        eq(proposalRows(null), [], 'null');
+        eq(proposalRows(undefined), [], 'fehlt');
+        eq(proposalRows(claude()), [], 'kein Schlüssel proposal');
+        eq(proposalRows(claude({ proposal: 'Bash' })), [], 'Zeichenkette');
+        eq(proposalRows(claude({ proposal: {} })), [], 'Objekt');
+        const rows = proposalRows(claude({ proposal: [{ rule: 'Bash', codes: ['broadShell'], broad: true }, { rule: 'Read', codes: [], broad: false }] }));
+        eq(rows, [{ rule: 'Bash', codes: ['broadShell'], broad: true, preselected: false },
+          { rule: 'Read', codes: [], broad: false, preselected: true }], 'zwei Zeilen, nur enge vorgewählt');
+        const odd = proposalRows(claude({ proposal: [null, 7, { codes: [] }, { rule: 5 }, { rule: '' }, { rule: 'Glob' }, { rule: 'Grep', codes: 'x', broad: 'ja' }] }));
+        eq(odd, [{ rule: 'Glob', codes: [], broad: false, preselected: true }, { rule: 'Grep', codes: [], broad: false, preselected: true }],
+          'Einträge ohne Text-Regel fallen weg; nur broad === true ist breit');
+        eq(proposalPending(claude(), T), null, 'ohne Vorschlag kein Satz');
+        eq(proposalPending(claude({ proposal: [] }), T), null, 'leer kein Satz');
+        eq(proposalPending(claude({ proposal: [{ rule: 'A' }, { rule: 'B' }] }), T), T.proposal.pending({ n: 2 }), 'Satz mit Zahl');
+        eq(T.proposal.pending({ n: 2 }), 'Claude schlägt 2 Werkzeuge vor.', 'Wortlaut');
+        const bad = reviewOutcome({ result: 'beforeInvalid', fields: ['allowedTools', 'name'] }, { action: 'activate', name: 'Bericht' }, T);
+        eq(bad.text.includes('(Name, Erlaubte Werkzeuge)'), true, 'allowedTools mit Feldname: ' + bad.text);
         """);
 
     [Fact]

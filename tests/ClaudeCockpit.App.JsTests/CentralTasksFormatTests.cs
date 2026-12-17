@@ -475,6 +475,22 @@ public sealed class CentralTasksFormatTests
         eq([wc.title, wc.facts.map(f => [f.label, f.value])], ['Eingereiht · Nachlauf für heute 08:00', [['Nachlauf für', 'heute 08:00']]], 'Nachlauf');
         """);
 
+    [Fact]   // der Kasten nennt den Vorschlag, sonst wie bisher
+    public void Kasten_nennt_den_Vorschlag() => CheckDetail("""
+        const prop = [{ rule: 'Bash', codes: ['broadShell'], broad: true }, { rule: 'Read', codes: [], broad: false }];
+        const pending = taskReviewTexts.proposal.pending({ n: 2 });
+        const t = task('p0000001', { active: false, needsReview: true, claudeChangedAt: loc(21, '11:05'), proposal: prop });
+        const view = taskDetailView(t, { nowMs: NOW, actions: actsOf(t), runner: 'self' });
+        eq(view.callout.text, taskReviewTexts.callout.paused + ' ' + pending, 'Kasten der Aufgabe nennt den Vorschlag');
+        const plain = task('p0000002', { active: false, needsReview: true, claudeChangedAt: loc(21, '11:05'), proposal: null });
+        eq(taskDetailView(plain, { nowMs: NOW, actions: actsOf(plain), runner: 'self' }).callout.text, taskReviewTexts.callout.paused, 'ohne Vorschlag wie bisher');
+        const empty = task('p0000003', { active: true, needsReview: true, claudeChangedAt: loc(21, '11:05'), proposal: [] });
+        eq(taskDetailView(empty, { nowMs: NOW, actions: actsOf(empty), runner: 'self' }).callout.text, taskReviewTexts.callout.active, 'leerer Vorschlag wie bisher');
+        const w = waitingDetailView(t, run(null, 'waiting', { started: null, manual: true }), NOW);
+        eq(w.callout.text, taskReviewTexts.callout.paused + ' ' + pending, 'Kasten des eingereihten Laufs nennt den Vorschlag');
+        eq(w.callout.action, { act: 'review', label: taskReviewTexts.entry.label }, 'Einstieg bleibt');
+        """);
+
     /// <summary>Hilfen für die Ablehnungen im Detail eines Laufs.</summary>
     private const string DenialRig = """
         const t = task('e0000009', { name: 'Nachtbuild', runs: [] });

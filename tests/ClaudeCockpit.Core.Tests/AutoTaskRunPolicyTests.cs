@@ -1,5 +1,5 @@
 // AutoTaskRunPolicyTests.cs – Entscheidungen des Ausführers: Waisen, Höchstdauer, Start, Folgen eines Starts, Regeln
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using Xunit;
@@ -851,5 +851,22 @@ public sealed class AutoTaskRunPolicyTests
         Assert.False(guard.TryEnter("0000000b/20261122-080000", t0.AddSeconds(1)));   // der andere Lauf bleibt gesperrt
         guard.Forget("0000000c/20261122-080000");                                    // unbekannt: nichts
         Assert.Throws<ArgumentNullException>(() => guard.Forget(null!));
+    }
+
+    [Fact]
+    public void Erlauben_bei_offenem_Vorschlag_wird_abgelehnt()
+    {
+        var task = Task() with { Active = false, ClaudeChangedAt = At(9), NeedsReview = true, ProposedTools = ["Bash(git log *)"] };
+
+        var after = AutoTaskRunPolicy.AllowRules(task, ["Read"], At(8), out var error);
+
+        Assert.Equal(HostTexts.TaskNeedsReview, error);   // die „bitte prüfen“-Sperre, nicht irgendein Fehler
+        Assert.Same(task, after);
+        Assert.Equal(["Bash(git log *)"], after.ProposedTools);
+        Assert.Empty(after.AllowedTools);
+        Assert.Same(task, AutoTaskRunPolicy.AllowRules(task, ["Read"], ApprovalMode.Auto, At(8), out error));
+        Assert.Equal(HostTexts.TaskNeedsReview, error);
+        Assert.Same(task, AutoTaskRunPolicy.AllowRulesWithReason(task, ["Read"], At(8), out var rejection));
+        Assert.Equal(AutoTaskRunNote.NeedsReview(), rejection);
     }
 }

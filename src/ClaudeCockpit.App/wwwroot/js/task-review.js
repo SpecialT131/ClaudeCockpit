@@ -4,12 +4,14 @@
 //        Änderung und zum Zustand, Vergleich „Vorher | Jetzt (von Claude)“ mit „geändert“ je Feld, ohne Vorstand nur „Jetzt“
 //        und ein Satz, und die Knöpfe „Geprüft, aktivieren“, „Zurücknehmen“, „Prüfung verwerfen“, „Bearbeiten …“, „Abbrechen“.
 //        Die Regeln (Zeilen, Zustand, Ergebnis) stehen rein in task-review-model.js; hier nur Knoten, Nachricht und Ablauf.
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 
-import { el, onPress, setAttr, dropAttr, setClass, setData, setHidden, setText } from './dom.js';
+import { el, onPress, setAttr, dropAttr, setClass, setData, setHidden, setText, scrollWithin } from './dom.js';
 import { icon } from './icons.js';
-import { formatWhen } from './tasks-format.js';
-import { REVIEW_ANSWER_MS, reviewOutcome, reviewRows, reviewStatus } from './task-review-model.js';
+import { approvalLabel, formatWhen } from './tasks-format.js';
+import { hintTexts } from './task-form-model.js';
+import { taskRulesTexts } from './texts/task-rules.js';
+import { REVIEW_ANSWER_MS, proposalRows, reviewOutcome, reviewRows, reviewStatus } from './task-review-model.js';
 
 /** Aktionen, die der Host ausführt (task-review.action), und alle Knöpfe in der Folge des Plans. */
 const ACTIONS = Object.freeze(['activate', 'revert', 'dismiss']);
@@ -52,6 +54,23 @@ export function createReviewPanel(deps) {
     return [act, node];
   }));
   const body = el('div', { className: cx('tk-fbody'), attrs: { id: 'tk-r-body' } }, introEl, stateEl, noBeforeEl, rowsEl);
+
+  // Vorschlag von Claude: Abschnitt nur mit Vorschlag, eigene kleine Kopie der Haken-Logik des Dialogs „Erlauben“.
+  const propTitle = el('h3', { className: cx('tk-rprop__title'), text: texts.proposal.title, attrs: { id: 'tk-r-proposal-title' } });
+  const propContext = el('p', { className: cx('tk-rprop__ctx'), attrs: { id: 'tk-r-proposal-context' } });
+  const propList = el('ul', { className: cx('tk-rprop__list'), attrs: { id: 'tk-r-proposal-list' } });
+  const confirmBox = el('input', { attrs: { type: 'checkbox', id: 'tk-r-confirm' } });
+  const confirmRow = el('div', { className: cx('tk-aconfirm'), attrs: { id: 'tk-r-confirm-row' } },
+    el('label', { className: cx('tk-fcheck'), attrs: { for: 'tk-r-confirm' } }, confirmBox, el('span', { text: taskRulesTexts.allow.confirm })));
+  confirmRow.hidden = true;
+  const dropNote = el('p', { className: cx('tk-rnote'), attrs: { id: 'tk-r-dropnote' } }, icon('info'), ' ', texts.proposal.dropNote);
+  const propSection = el('section', { className: cx('tk-rprop'), attrs: { id: 'tk-r-proposal', 'aria-labelledby': 'tk-r-proposal-title' } },
+    propTitle, propContext, propList, confirmRow, dropNote);
+  let propRows = [];          // Zeilen des gezeigten Vorschlags (proposalRows)
+  let propChecks = [];        // Auswahlfelder je Zeile
+  let propKey = '';           // Schlüssel des gezeichneten Vorschlags (neu zeichnen nur bei anderem Vorschlag)
+  let broadSeen = new Set();  // gewähltes Breites, auf das der Haken sich bezieht (wie syncConfirm im Dialog „Erlauben“)
+  let sectionOn = false;
   const panel = el('div', { className: cx('tk-fpanel tk-rpanel'),
     attrs: panelAttrs('tk-r-panel', { 'aria-labelledby': 'tk-r-title', 'aria-describedby': 'tk-r-intro tk-r-state' }) },
   el('header', { className: cx('tk-fhead') }, title, el('p', { className: cx('tk-fhead__keys'), text: texts.keys })),
@@ -91,6 +110,7 @@ export function createReviewPanel(deps) {
     }
     setHidden(noBeforeEl, twoColumns);
     setHidden(buttons.get('revert'), !twoColumns);
+    renderProposal();
     const key = JSON.stringify([twoColumns, rows]);
     if (key === drawnKey) return;
     drawnKey = key;
@@ -101,6 +121,74 @@ export function createReviewPanel(deps) {
       twoColumns ? el('span', { className: cx('tk-rrow__cell'), text: texts.before, attrs: { id: 'tk-r-col-before' } }) : null,
       el('span', { className: cx('tk-rrow__cell'), text: texts.now, attrs: { id: 'tk-r-col-now' } }));
     rowsEl.replaceChildren(head, ...rows.map(row => rowNode(row, twoColumns)));
+  }
+
+  // ---------- Vorschlag ----------
+
+  /** Gewählte Regeln in Vorschlagsfolge. */
+  function chosenRules() {
+    return propRows.filter((row, i) => propChecks[i] && propChecks[i].checked === true).map(row => row.rule);
+  }
+
+  /** Gewähltes Breites (Regeltexte); der Haken gilt nur für diese Menge und fällt zurück, wenn sie ein neues Element bekommt. */
+  function broadChosen() {
+    return new Set(propRows.filter((row, i) => row.broad && propChecks[i] && propChecks[i].checked === true).map(row => row.rule));
+  }
+
+  function syncConfirm() {
+    const now = broadChosen();
+    const grew = [...now].some(rule => !broadSeen.has(rule));
+    broadSeen = now;
+    if (grew || now.size === 0) confirmBox.checked = false;
+    setHidden(confirmRow, now.size === 0);
+  }
+
+  function hintLines(row) {
+    return hintTexts(row.codes, taskRulesTexts).map(text => el('li', { className: cx('tk-frule'), dataset: { tone: row.broad ? 'warn' : 'info' } },
+      icon(row.broad ? 'warn' : 'info'), ' ', text));
+  }
+
+  function proposalItem(row, i) {
+    const box = el('input', { attrs: { type: 'checkbox', id: `tk-r-p-${i}` } });
+    box.checked = row.preselected === true;
+    box.addEventListener('change', () => syncConfirm());
+    propChecks.push(box);
+    const hints = hintLines(row);
+    return el('li', { className: cx('tk-rprop__item'), dataset: { broad: row.broad ? 'true' : 'false' } },
+      el('label', { className: cx('tk-fcheck'), attrs: { for: `tk-r-p-${i}` } }, box, el('span', { text: texts.proposal.take }), ' ',
+        el('code', { className: cx('tk-frule__code'), text: row.rule }),
+        row.broad ? el('span', { className: cx('tk-rprop__broad') }, icon('warn'), ' ', texts.proposal.broad) : null),
+      hints.length > 0 ? el('ul', { className: cx('tk-frules') }, ...hints) : null);
+  }
+
+  /** Abschnitt zeichnen: nur bei anderem Vorschlag neu (Auswahl und Haken beginnen dann neu), Kopfzeile immer nachführen. */
+  function renderProposal() {
+    const rows = proposalRows(shown);
+    const on = rows.length > 0;
+    if (on !== sectionOn) {
+      sectionOn = on;
+      body.replaceChildren(introEl, stateEl, noBeforeEl, rowsEl, ...(on ? [propSection] : []));
+    }
+    if (!on) {
+      propRows = [];
+      propChecks = [];
+      propKey = '';
+      return;
+    }
+    const allowed = Array.isArray(shown.allowedTools) ? shown.allowedTools.filter(rule => typeof rule === 'string').length : 0;
+    // Freigabemodus der Aufgabe wie die Detailansicht (approvalLabel, bei inherit mit dem geerbten Modus); fehlendes Feld gilt als inherit.
+    const approval = approvalLabel(typeof shown.approval === 'string' && shown.approval !== '' ? shown.approval : 'inherit');
+    const mode = typeof shown.inheritedMode === 'string' && shown.inheritedMode !== '' ? `${approval} – ${shown.inheritedMode}` : approval;
+    setText(propContext, texts.proposal.context({ mode, n: allowed }));
+    const key = JSON.stringify(rows.map(row => [row.rule, row.codes, row.broad]));
+    if (key === propKey) return;
+    propKey = key;
+    propRows = rows;
+    propChecks = [];
+    broadSeen = new Set();
+    confirmBox.checked = false;
+    propList.replaceChildren(...rows.map(proposalItem));
+    syncConfirm();
   }
 
   /** Sperre und Beschriftung der drei Aktionen: frei, gesperrt während einer Anfrage oder weil anderswo erledigt. */
@@ -144,11 +232,18 @@ export function createReviewPanel(deps) {
       return;
     }
     if (act === 'edit') {
-      onEdit(latest ?? shown);
+      onEdit(latest ?? shown, resolved ? [] : chosenRules());   // nach „anderswo erledigt“ gilt der Vorschlag nicht mehr
       return;
     }
     const running = pending.get(shown.id);
     if (resolved || (running && !running.late) || buttons.get(act).hidden) return;
+    // Werkzeug-Vorschläge: gewähltes Breites nur mit Haken (Fokus auf den Haken, Satz confirmLock; nichts gesendet).
+    if (act === 'activate' && propRows.length > 0 && broadChosen().size > 0 && confirmBox.checked !== true) {
+      showNotice(noticeEl, taskRulesTexts.allow.confirmLock, 'warn');
+      scrollWithin(body, confirmRow, { block: 'nearest' });
+      confirmBox.focus({ preventScroll: true });
+      return;
+    }
     // Fix 1: die späte Antwort einer anderen, schon abgelaufenen Aktion bleibt zuordenbar (Hinweis statt stillem Verlust).
     if (running && running.late && running.action !== act) lateOther.set(`${shown.id}\n${running.action}`, running.name);
     stopTimer(running);
@@ -160,6 +255,7 @@ export function createReviewPanel(deps) {
     pending.set(taskId, entry);
     const fields = { taskId, action: act };
     if (typeof shownChangedAt === 'string') fields.changedAt = shownChangedAt;
+    if (act === 'activate' && propRows.length > 0) fields.tools = chosenRules();
     send('task-review', fields);
     syncButtons();
   }
@@ -175,6 +271,7 @@ export function createReviewPanel(deps) {
     shownChangedAt = typeof task.claudeChangedAt === 'string' ? task.claudeChangedAt : null;
     resolved = false;
     drawnKey = '';
+    propKey = '';
     hideNotice(noticeEl);
     render();
     syncButtons();
@@ -247,6 +344,7 @@ export function createReviewPanel(deps) {
 
   function close() {
     shown = null;
+    propKey = '';
     latest = null;
     shownChangedAt = null;
     resolved = false;

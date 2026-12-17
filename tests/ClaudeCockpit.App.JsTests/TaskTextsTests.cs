@@ -3,7 +3,7 @@
 //        einen Satz; keine zweite Liste in JS; Feldnamen der Prüfung; Englisch ohne deutsche Zeichen; Auswahl nach Sprache;
 //        die Schlüssel, die spätere Tasks nutzen.
 //        Die Gleichheit der Schlüssel beider Sprachen prüft TextModuleTests (findet die Module selbst).
-// Stand: 2026-12-16
+// Stand: 2026-12-17
 using System.Reflection;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -94,13 +94,39 @@ public sealed class TaskTextsTests
     }
 
     [Fact]
+    public void Vorschlagstexte_in_beiden_Sprachen()
+    {
+        var expected = new Dictionary<string, string>
+        {
+            ["proposal.title"] = "text", ["proposal.context"] = "fn:mode,n", ["proposal.take"] = "text", ["proposal.broad"] = "text",
+            ["proposal.dropNote"] = "text", ["proposal.pending"] = "fn:n", ["proposal.formAdded"] = "fn:n", ["proposal.formDrops"] = "text",
+            ["fields.allowedTools"] = "text",
+        };
+        foreach (var lang in Languages)
+        {
+            var leaves = Leaves($"task-review.{lang}.js");
+            foreach (var (path, kind) in expected)
+            {
+                var leaf = Assert.Single(leaves, l => l.Path == path);
+                Assert.Equal(kind, leaf.Kind);
+                Assert.False(string.IsNullOrWhiteSpace(leaf.Value), $"{lang}: {path}");
+            }
+        }
+        var de = Leaves("task-review.de.js");
+        Assert.Equal("Vorgeschlagene Werkzeuge (von Claude)", Assert.Single(de, l => l.Path == "proposal.title").Value);
+        Assert.Equal("Erlaubte Werkzeuge", Assert.Single(de, l => l.Path == "fields.allowedTools").Value);
+        Assert.Contains("neu von Claude angelegt", Assert.Single(de, l => l.Path == "noBefore").Value);
+        Assert.Contains("newly created by Claude", Assert.Single(Leaves("task-review.en.js"), l => l.Path == "noBefore").Value);
+    }
+
+    [Fact]
     public void Feldnamen_der_Pruefung()
     {
         foreach (var lang in Languages)
         {
             var fields = Leaves($"task-review.{lang}.js").Where(l => l.Path.StartsWith("fields.", StringComparison.Ordinal))
                 .Select(l => l.Path["fields.".Length..]).Order(StringComparer.Ordinal).ToList();
-            Assert.Equal(new[] { "active", "effort", "maxMinutes", "model", "name", "prompt", "schedule", "toastOnDone" }, fields);
+            Assert.Equal(new[] { "active", "allowedTools", "effort", "maxMinutes", "model", "name", "prompt", "schedule", "toastOnDone" }, fields);
         }
     }
 
@@ -151,6 +177,29 @@ public sealed class TaskTextsTests
         var all = string.Concat(Leaves("task-review.de.js").Concat(Leaves("task-rules.de.js")).Select(l => l.Value));
         Assert.Contains("„", all);
         Assert.Contains("ü", all);    }
+
+    [Fact]
+    public void Vorschlag_Einzahl_und_Glossar()   // „übernehmen“ = adopt; 1 Werkzeug, 1 Regel
+    {
+        JsModule.LoadWithQuery("?lang=en", "texts/task-review.js").Check("""
+            const P = taskReviewTexts.proposal;
+            eq(P.take, 'adopt', 'Glossar: übernehmen = adopt');
+            eq([P.pending({ n: 1 }), P.pending({ n: 2 })], ['Claude proposes 1 tool.', 'Claude proposes 2 tools.'], 'en pending');
+            eq([P.context({ mode: 'm', n: 1 }), P.context({ mode: 'm', n: 3 })],
+              ['Permission mode: m · already allowed: 1 rule', 'Permission mode: m · already allowed: 3 rules'], 'en context');
+            eq(P.formAdded({ n: 1 }).startsWith("1 rule from Claude's proposal is appended"), true, 'en formAdded 1: ' + P.formAdded({ n: 1 }));
+            eq(P.formAdded({ n: 2 }).startsWith("2 rules from Claude's proposal are appended"), true, 'en formAdded 2');
+            eq([P.dropNote, P.formDrops].map(s => /take over|taken over|Taking/.test(s)), [false, false], 'kein take over mehr');
+            """);
+        JsModule.Load("texts/task-review.js").Check("""
+            const P = taskReviewTexts.proposal;
+            eq([P.pending({ n: 1 }), P.pending({ n: 2 })], ['Claude schlägt 1 Werkzeug vor.', 'Claude schlägt 2 Werkzeuge vor.'], 'de pending');
+            eq([P.context({ mode: 'm', n: 1 }), P.context({ mode: 'm', n: 3 })],
+              ['Freigabemodus: m · schon erlaubt: 1 Regel', 'Freigabemodus: m · schon erlaubt: 3 Regeln'], 'de context');
+            eq(P.formAdded({ n: 1 }).startsWith('1 Regel aus Claudes Vorschlag ist unten'), true, 'de formAdded 1: ' + P.formAdded({ n: 1 }));
+            eq(P.formAdded({ n: 2 }).startsWith('2 Regeln aus Claudes Vorschlag sind unten'), true, 'de formAdded 2');
+            """);
+    }
 
     [Fact]
     public void Auswahl_nach_Sprache()

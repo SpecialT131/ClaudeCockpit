@@ -3,11 +3,12 @@
 //        Auswahl links, Filter und ihre Zahlen, Reihenfolge nach Dringlichkeit, Aufklappen beim ersten Zeigen, Zahl und Punkt am
 //        Reiter, Ausführerzeile, Leisten, leere Zustände und was eine Zeile der Liste zeigt samt ihrem Namen für Bildschirmleser.
 //        central-tasks.js und central-tasks-view.js bauen daraus den Bereich; JsTests prüfen die Regeln (CentralTasksFormatTests).
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 import { LOG_CLAMP_LINES, folderKey, folderName, logLines, normalizeFrame, sessionTitle } from './central-format.js';
 import { formatTime } from './format.js';
 import { taskReviewTexts } from './texts/task-review.js';
+import { proposalPending } from './task-review-model.js';
 import { taskRulesTexts } from './texts/task-rules.js';
 import {
   approvalLabel, claudeNote, denialNotes, formatBudget, formatCost, formatDuration, formatWhen, mcpStatusView, mcpSummary, permissionLabel, runUnseen,
@@ -474,6 +475,12 @@ const entryOf = (actions, key) => (actions && actions[key] && typeof actions[key
 const cap = word => (isText(word) ? word.charAt(0).toUpperCase() + word.slice(1) : '');
 const textOrDash = (value, f = {}) => (isText(value) ? { value, ...f } : { value: DASH, muted: true });
 
+/** Satz des Kastens bei „bitte prüfen“, bei einem Vorschlag von Claude um „Claude schlägt n Werkzeuge vor.“ ergänzt. */
+function withPending(text, task) {
+  const pending = proposalPending(task, taskReviewTexts);
+  return pending === null ? text : `${text} ${pending}`;
+}
+
 /**
  * Detail einer Aufgabe (4.6): { name, icon, tone, label, chips [{ state?, icon, text, tone?, title? }], callout { level, icon,
  * title, text } | null, buttons [{ act, label, icon, primary, menu, reason, title }], prompt { text, review, clamp }, facts [{ label,
@@ -502,7 +509,7 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
   if (review) {
     // Wortlaut aus dem Textmodul des Prüf-Dialogs; aktiv + Vermerk behauptet keine Pause.
     callout = { level: 'warn', icon: TASK_ICONS.review, title: taskReviewTexts.callout.title,
-      text: paused ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active };
+      text: withPending(paused ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active, t) };
   } else if (paused) {
     callout = { level: 'info', icon: TASK_ICONS.paused, title: 'Pausiert',
       text: 'Keine Läufe und kein Nachholen, bis du die Aufgabe aktivierst. „Jetzt starten“ geht trotzdem.' };
@@ -699,7 +706,7 @@ export function waitingDetailView(task, run, nowMs) {
   // bei Vermerk ein Kasten mit dem Textknopf zum Prüf-Dialog; ohne Vermerk bleibt die Form wie in 1.4.0 (kein Schlüssel).
   if (t.needsReview === true) {
     view.callout = { level: 'warn', icon: TASK_ICONS.review, title: taskReviewTexts.callout.title,
-      text: t.active === false ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active,
+      text: withPending(t.active === false ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active, t),
       action: { act: 'review', label: taskReviewTexts.entry.label } };
   }
   return view;

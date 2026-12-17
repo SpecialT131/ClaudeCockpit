@@ -1,6 +1,6 @@
 // central-tasks.js – Bereich „Aufgaben“ der Zentrale: Umfang aus der Auswahl links, Filter, Suche, Liste nach Dringlichkeit, Zahl
 //                    und Punkt am Reiter, Ziel eines Toasts, Detail, Formular, Rückfragen und Kontextmenü
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 import { onPress, scrollWithin, setClass, setData, setHidden } from './dom.js';
 import { followFocus } from './central-roll.js';
@@ -19,6 +19,7 @@ import {
   createTaskDetail, createTaskRows, drawBars, drawChips, drawFilter, drawListEmpty, drawRunner, drawWide, setEnabled, setStarting,
 } from './central-tasks-view.js';
 import { createTasksPlan } from './central-tasks-plan.js';
+import { proposalRows } from './task-review-model.js';
 
 /** Takt von „läuft seit“ in zugeklappten Aufgaben (ms; wie die Seite des Fensters). */
 const LIVE_MS = 1000;
@@ -324,7 +325,7 @@ export function createCentralTasks(root, {
       const task = model && model.task ? model.task : null;
       return JSON.stringify([model && model.kind === 'task' && showProject() && task ? projectOf(task) : null,
         delivered && typeof delivered.runner === 'string' ? delivered.runner : null, runsOf(task).some(run => run.state === 'running'),
-        model && model.kind === 'waiting' && task ? [task.needsReview === true, task.active === false] : null]); // Fix 1: Kasten und Wortlaut folgen dem Vermerk
+        model && model.kind === 'waiting' && task ? [task.needsReview === true, task.active === false, proposalRows(task)] : null]); // Fix 1: Kasten und Wortlaut folgen dem Vermerk und dem Vorschlag
     },
     toolbar: actions => {
       createAction = actions && actions.create ? actions.create : createAction;

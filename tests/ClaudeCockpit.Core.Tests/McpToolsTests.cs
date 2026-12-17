@@ -1,5 +1,5 @@
 // McpToolsTests.cs – die ändernden Werkzeuge create_task, update_task und set_task_active über den Dispatcher
-// Stand: 2026-11-18
+// Stand: 2026-12-17
 using System.Collections.Concurrent;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -185,6 +185,103 @@ public sealed class McpToolsTests : IDisposable
         }
         Assert.Contains("create_task: abgelehnt: Fehler in name, prompt.", _log);
         Assert.Contains("update_task 0000000a: abgelehnt: Fehler in schedule.", _log);
+    }
+
+    // ---- Werkzeug-Vorschläge
+
+    [Fact]
+    public async Task Ungueltiger_Vorschlag_wird_vor_dem_Dateizugriff_abgelehnt()
+    {
+        SaveTasks(NoRights());
+        var before = File.ReadAllBytes(_paths.TasksFile);
+        var many = "[" + string.Join(",", Enumerable.Range(0, 101).Select(i => "\"Read" + i + "\"")) + "]";
+        var cases = new (string Arguments, string Expected)[]
+        {
+            ("\"Read\"", McpTexts.WrongType("proposed_tools", "eine Liste")),
+            ("[]", "„proposed_tools“ braucht 1 bis 100 Einträge."),
+            (many, "„proposed_tools“ braucht 1 bis 100 Einträge."),
+            ("[\"Read\",\"Bash\",5]", McpTexts.WrongType("proposed_tools[2]", "ein Text")),
+            ("[\"Read\",\"Bash\",\"" + new string('x', 501) + "\"]", McpTexts.TooLong("proposed_tools[2]", 500)),
+        };
+        foreach (var (arguments, expected) in cases)
+        {
+            var update = await Call("update_task", $$"""{"task_id":"0000000a","proposed_tools":{{arguments}}}""");
+            Assert.True(update.IsError, arguments);
+            Assert.Contains(expected, update.Text, StringComparison.Ordinal);
+            Assert.Equal(before, File.ReadAllBytes(_paths.TasksFile));
+
+            var create = await Call("create_task", CreateArgs(more: "\"proposed_tools\":" + arguments));
+            Assert.True(create.IsError, arguments);
+            Assert.Contains(expected, create.Text, StringComparison.Ordinal);
+            Assert.Equal(before, File.ReadAllBytes(_paths.TasksFile));
+        }
+        Assert.Contains("update_task 0000000a: abgelehnt: Fehler in proposed_tools.", _log);
+        Assert.Contains("create_task: abgelehnt: Fehler in proposed_tools.", _log);
+        Assert.Equal((McpTexts.OwnerOnly, true), await Call("update_task", """{"task_id":"0000000a","allowed_tools":["Read"]}"""));
+    }
+
+    [Fact]
+    public async Task Anlegen_mit_Vorschlag_pausiert_zur_Pruefung()
+    {
+        var (text, isError) = await Call("create_task", CreateArgs(more: "\"proposed_tools\":[\"Read\",\"Bash(git log *)\"]"));
+        Assert.False(isError, text);
+        var task = Assert.Single(AutoTaskStore.Read(_paths.TasksFile).Tasks);
+        Assert.Equal(McpTexts.CreatedForReview(task.Id, 2), text);
+        Assert.Equal(["Read", "Bash(git log *)"], task.ProposedTools);
+        Assert.Empty(task.AllowedTools);
+        Assert.True(task.NeedsReview);
+        Assert.Contains($"create_task {task.Id}: angelegt, Vorschlag (2 Regeln), zur Prüfung pausiert.", _log);
+        Assert.DoesNotContain(_log, line => line.Contains("git log", StringComparison.Ordinal));
+        Assert.DoesNotContain("nächster Termin", text, StringComparison.Ordinal);
+
+        // Eine Regel mit Steuerzeichen der Schreibrichtung kommt als Fehler zum Feld proposed_tools.
+        var (bad, badError) = await Call("create_task", CreateArgs(name: "Zweite", more: "\"proposed_tools\":[\"Read\\u202e\"]"));
+        Assert.True(badError);
+        Assert.StartsWith("Nicht angelegt. proposed_tools: ", bad, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Aendern_mit_neuem_Auftrag_und_nur_erlaubtem_Vorschlag_nennt_den_Hinweis()
+    {
+        SaveTasks(NoRights() with { AllowedTools = ["Read"] });
+        var (text, isError) = await Call("update_task", """{"task_id":"0000000a","prompt":"Ganz neuer Auftrag","proposed_tools":["Read"]}""");
+        Assert.False(isError, text);
+        Assert.Equal(McpTexts.ChangedForReview("0000000a") + " " + McpTexts.AllAlreadyAllowedNote, text);
+        Assert.Empty(Stored("0000000a").ProposedTools);
+        Assert.True(Stored("0000000a").NeedsReview);
+    }
+
+    [Fact]
+    public async Task Aendern_mit_Vorschlag_und_alles_schon_erlaubt()
+    {
+        SaveTasks(NoRights() with { AllowedTools = ["Read"] });
+        var (text, isError) = await Call("update_task", """{"task_id":"0000000a","proposed_tools":["Read","Bash(git log *)"]}""");
+        Assert.False(isError, text);
+        Assert.Equal(McpTexts.ChangedForReview("0000000a", 1), text);   // „Read“ ist schon erlaubt
+        Assert.Equal(["Bash(git log *)"], Stored("0000000a").ProposedTools);
+        Assert.Contains("update_task 0000000a: Vorschlag (1 Regeln), zur Prüfung pausiert.", _log);
+        Assert.DoesNotContain(_log, line => line.Contains("git log", StringComparison.Ordinal));
+
+        SaveTasks(NoRights("0000000b", "Zweite") with { AllowedTools = ["Read"] });
+        var before = File.ReadAllBytes(_paths.TasksFile);
+        Assert.Equal((McpTexts.NothingChanged + " " + McpTexts.AllAlreadyAllowedNote, false),
+                     await Call("update_task", """{"task_id":"0000000b","proposed_tools":["Read"]}"""));
+        Assert.Equal(before, File.ReadAllBytes(_paths.TasksFile));
+
+        // Mit weiterem Feld: geändert (name, proposed_tools).
+        var (both, bothError) = await Call("update_task", """{"task_id":"0000000b","name":"Neu","proposed_tools":["WebFetch"]}""");
+        Assert.False(bothError, both);
+        Assert.Contains("update_task 0000000b: geändert (name, proposed_tools), Vorschlag (1 Regeln), zur Prüfung pausiert.", _log);
+        Assert.Contains("proposed_tools", McpTexts.NothingToChange, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Aufgabe_mit_Vorschlag_startet_und_setzt_sich_nicht_fort()
+    {
+        await Call("create_task", CreateArgs(more: "\"proposed_tools\":[\"Read\"]"));
+        var id = Assert.Single(AutoTaskStore.Read(_paths.TasksFile).Tasks).Id;
+        Assert.Equal((McpTexts.RunNeedsReview, true), await Call("run_task_now", $$"""{"task_id":"{{id}}"}"""));
+        Assert.Equal((McpTexts.ResumeNeedsReview, true), await Call("set_task_active", $$"""{"task_id":"{{id}}","active":true}"""));
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 // task-review.de.js – deutsche Texte des Prüf-Dialogs „Auftrag prüfen“ (Claude hat eine Aufgabe geändert)
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 
 export default Object.freeze({
   title: ({ name }) => `Auftrag prüfen – „${name}“`,
@@ -9,7 +9,7 @@ export default Object.freeze({
   before: 'Vorher',
   now: 'Jetzt (von Claude)',
   changed: 'geändert',
-  noBefore: 'Den Stand davor kennt das Cockpit nicht – die Änderung ist älter als Version 1.4.1 oder wurde von einer älteren Fassung gespeichert. „Zurücknehmen“ geht deshalb nicht.',
+  noBefore: 'Den Stand davor kennt das Cockpit nicht – die Änderung ist älter als Version 1.4.1, wurde von einer älteren Fassung gespeichert oder die Aufgabe ist neu von Claude angelegt. „Zurücknehmen“ geht deshalb nicht.',
   fields: Object.freeze({
     name: 'Name',
     prompt: 'Auftrag',
@@ -19,6 +19,7 @@ export default Object.freeze({
     maxMinutes: 'Höchstdauer',
     toastOnDone: 'Hinweis bei „fertig“',
     active: 'Zustand',
+    allowedTools: 'Erlaubte Werkzeuge',
   }),
   values: Object.freeze({
     modelDefault: 'Claudes Standard',
@@ -41,6 +42,16 @@ export default Object.freeze({
     revert: 'Stellt den Stand vor Claudes Änderung her – alle Felder, die Claude ändern darf, und aktiv oder pausiert',
     dismiss: 'Entfernt den Vermerk; Claudes Änderung bleibt, die Aufgabe ist danach pausiert',
     edit: 'Öffnet die Aufgabe im Formular; Speichern gilt als geprüft',
+  }),
+  proposal: Object.freeze({
+    title: 'Vorgeschlagene Werkzeuge (von Claude)',
+    context: ({ mode, n }) => `Freigabemodus: ${mode} · schon erlaubt: ${n} ${n === 1 ? 'Regel' : 'Regeln'}`,
+    take: 'übernehmen',
+    broad: 'breit',
+    dropNote: '„Zurücknehmen“ und „Prüfung verwerfen“ verwerfen den Vorschlag – keine Regel wird übernommen.',
+    pending: ({ n }) => `Claude schlägt ${n} ${n === 1 ? 'Werkzeug' : 'Werkzeuge'} vor.`,
+    formAdded: ({ n }) => `${n === 1 ? '1 Regel aus Claudes Vorschlag ist' : `${n} Regeln aus Claudes Vorschlag sind`} unten bei „Erlaubte Werkzeuge“ angefügt; Speichern gilt als geprüft.`,
+    formDrops: 'Claude hat Werkzeuge vorgeschlagen; Speichern verwirft den Vorschlag. Übernehmen geht über „Auftrag prüfen …“.',
   }),
   keys: 'Esc schließt',
   working: 'Wird ausgeführt …',

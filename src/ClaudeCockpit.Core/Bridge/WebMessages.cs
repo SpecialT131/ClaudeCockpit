@@ -5,7 +5,7 @@
 //        agent-window-open und agent-window-target tragen optional bzw. immer „frame“ (null oder „background“).
 //        Terminalbezogene Nachrichten tragen die Terminal-Kennung `term`.
 //        Die Link-Regeln stehen in UrlPolicy.cs.
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Agents;
@@ -353,7 +353,12 @@ public sealed record TaskAllowMessage(string TaskId, IReadOnlyList<string> Rules
 }
 
 /// <summary>Prüf-Aktion im Dialog „Auftrag prüfen“.</summary>
-public sealed record TaskReviewMessage(string TaskId, AutoTaskReviewAction Action, DateTimeOffset? ChangedAt = null) : WebMessage;
+public sealed record TaskReviewMessage(string TaskId, AutoTaskReviewAction Action, DateTimeOffset? ChangedAt = null, IReadOnlyList<string>? Tools = null) : WebMessage
+{
+    /// <summary>Gewählte Regeln aus dem Vorschlag; null = Schlüssel fehlte. Gleichheit nach Inhalt.</summary>
+    public IReadOnlyList<string>? Tools { get; init => field = value is null ? null : new ValueList(value); } =
+        Tools is null ? null : new ValueList(Tools);
+}
 
 /// <summary>Regelhinweise für Entwurfsregeln.</summary>
 public sealed record TaskRuleCheckMessage(IReadOnlyList<string> Rules) : WebMessage
@@ -1603,7 +1608,8 @@ public static partial class WebMessageParser
             : null,
         // action genau activate/revert/dismiss, changedAt wie bei task-set-active.
         "task-review" => ReadTaskId(m) is { } reviewId && ReadReviewAction(m) is { } reviewAction && ReadOptionalTime(m, "changedAt", out var reviewChanged)
-            ? new TaskReviewMessage(reviewId, reviewAction, reviewChanged)
+                         && ReadOptionalTaskRules(m, "tools", out var reviewTools)
+            ? new TaskReviewMessage(reviewId, reviewAction, reviewChanged, reviewTools)
             : null,
         // 0–100 echte Regeln wie bei task-allow mit Modus; Leerraum verwirft die Nachricht.
         "task-rule-check" => ReadTaskRules(m, allowEmpty: true) is { } checkRules ? new TaskRuleCheckMessage(checkRules) : null,
@@ -1679,9 +1685,21 @@ public static partial class WebMessageParser
     /// <c>allowEmpty</c>: 0–100) echten Texten mit je 1–500 Zeichen, nicht nur
     /// Leerraum, ohne Steuerzeichen (wie AutoTaskRequest es verlangt); sonst null. Ob eine Regel als Regel gilt, prüft
     /// AutoTask.Validate beim Ausführer.</summary>
-    private static string[]? ReadTaskRules(JsonElement m, bool allowEmpty = false)
+    private static string[]? ReadTaskRules(JsonElement m, bool allowEmpty = false) => ReadTaskRules(m, "rules", allowEmpty);
+
+    /// <summary>Optionaler Regelschlüssel: fehlt oder null →
+    /// true mit null; sonst wie <see cref="ReadTaskRules(JsonElement, string, bool)"/> mit 0–100 Regeln, ungültig → false.</summary>
+    private static bool ReadOptionalTaskRules(JsonElement m, string key, out IReadOnlyList<string>? rules)
     {
-        if (!m.TryGet("rules", out var v) || v.ValueKind != JsonValueKind.Array) return null;
+        rules = null;
+        if (!m.TryGet(key, out var v) || v.ValueKind == JsonValueKind.Null) return true;
+        rules = ReadTaskRules(m, key, allowEmpty: true);
+        return rules is not null;
+    }
+
+    private static string[]? ReadTaskRules(JsonElement m, string key, bool allowEmpty)
+    {
+        if (!m.TryGet(key, out var v) || v.ValueKind != JsonValueKind.Array) return null;
         var count = v.GetArrayLength();
         if (count > AutoTaskStore.DraftMaxRules || (count == 0 && !allowEmpty)) return null;
         var rules = new string[count];

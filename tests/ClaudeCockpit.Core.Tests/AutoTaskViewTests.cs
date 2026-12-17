@@ -6,7 +6,7 @@
 //        Zeitzone Europe/Berlin. ein wartendes „Jetzt starten“ bleibt sichtbar, auch wenn ein Lauf
 //        „von Hand“ derselben Aufgabe läuft. Vermerke „von Claude“ und „bitte prüfen“ im Zustand.
 //        tasks-dot mit count und review.
-// Stand: 2026-12-16
+// Stand: 2026-12-17
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
@@ -442,6 +442,8 @@ public sealed class AutoTaskViewTests
             AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceLocal, "bypassPermissions")));
         Assert.Equal("bei dir: Nachfragen (eingetragen ist bypassPermissions, von der Verwaltung gesperrt); im Lauf wie „Nur erlaubte Werkzeuge“",
             AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceUser, "bypassPermissions")));
+        Assert.Equal("bei dir: Nachfragen (eingetragen ist auto, wirkt im Projekt nicht); im Lauf wie „Nur erlaubte Werkzeuge“",   // Alias manual
+            AutoTaskView.InheritedModeText(new("manual", PermissionDefaults.SourceProject, "auto")));
         Assert.Equal("bei dir: Dateien ändern erlaubt (acceptEdits, im Projekt eingetragen)",
             AutoTaskView.InheritedModeText(new("acceptEdits", PermissionDefaults.SourceProject, null)));
         Assert.Equal("bei dir: Auto mit Claudes Prüfer (auto, von der Verwaltung vorgegeben)",
@@ -451,6 +453,10 @@ public sealed class AutoTaskViewTests
         Assert.Equal("bei dir: nur erlaubte Werkzeuge (dontAsk)",
             AutoTaskView.InheritedModeText(new("dontAsk", PermissionDefaults.SourceUser, null)));
         Assert.Equal("bei dir: Nachfragen (default); im Lauf wie „Nur erlaubte Werkzeuge“", AutoTaskView.InheritedModeText(new("default", PermissionDefaults.SourceUser, null)));
+        // „manual“ ist ein Alias für „default“ (Doku permission-modes, „Available modes“; cli-reference, --permission-mode).
+        Assert.Equal("bei dir: Nachfragen (manual); im Lauf wie „Nur erlaubte Werkzeuge“", AutoTaskView.InheritedModeText(new("manual", PermissionDefaults.SourceUser, null)));
+        Assert.Equal("bei dir: Nachfragen (manual, im Projekt lokal eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“",
+            AutoTaskView.InheritedModeText(new("manual", PermissionDefaults.SourceLocal, null)));
         // Nichts eingetragen: Claudes Standard für -p ist „default“ (Doku permission-modes); nicht ermittelt: unbekannt.
         Assert.Equal("bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“", AutoTaskView.InheritedModeText(new(null, null, null)));
         Assert.Equal("bei dir: unbekannt", AutoTaskView.InheritedModeText(null));
@@ -664,5 +670,33 @@ public sealed class AutoTaskViewTests
         // Negativ wie 0 (je Feld).
         Assert.Equal("""{"type":"tasks-dot","count":0,"review":0}""", HostMessages.TasksDot(-1, -5));
         Assert.Equal("""{"type":"tasks-dot","count":4,"review":0}""", HostMessages.TasksDot(4, -1));
+    }
+
+    [Fact]
+    public void Zustand_traegt_den_Vorschlag()
+    {
+        var changed = new DateTimeOffset(2026, 11, 17, 8, 5, 12, TimeSpan.Zero);
+        var review = AutoTaskStoreTests.Sample("0000000a") with
+        {
+            Active = false, ClaudeChangedAt = changed, NeedsReview = true, ProposedTools = ["Bash", "Read"],
+        };
+        var plain = AutoTaskStoreTests.Sample("0000000b", "Zweite");
+
+        var state = State([new AutoTaskInput(review, []), new AutoTaskInput(plain, [])]);
+
+        Assert.Equal(AutoTaskRuleHints.Of(["Bash", "Read"]), state.Tasks[0].Proposal);
+        Assert.True(state.Tasks[0].Proposal![0].Broad);
+        Assert.Equal(["Bash", "Read"], state.Tasks[0].Proposal!.Select(h => h.Rule));
+        Assert.Null(state.Tasks[1].Proposal);
+
+        using var doc = JsonDocument.Parse(HostMessages.TasksState(state));
+        var tasks = doc.RootElement.GetProperty("tasks");
+        var json = tasks[0].GetProperty("proposal");
+        Assert.Equal(2, json.GetArrayLength());
+        Assert.Equal("Bash", json[0].GetProperty("rule").GetString());
+        Assert.True(json[0].GetProperty("broad").GetBoolean());
+        Assert.Equal(JsonValueKind.Array, json[0].GetProperty("codes").ValueKind);
+        Assert.False(json[1].GetProperty("broad").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, tasks[1].GetProperty("proposal").ValueKind);
     }
 }

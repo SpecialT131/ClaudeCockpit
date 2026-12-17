@@ -16,7 +16,7 @@
 //        Pausieren schickt den gezeigten Stand wie Fortsetzen; weicht „Erlauben …“ dem
 //        Grund, bekommt der Satz den Fokus. changedAt geht nur mit, wenn das Detail die Aufgabe zeigt, nicht einen
 //        Lauf (Test Fortsetzen_schickt_den_gezeigten_Stand).
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class TasksPageTests
@@ -87,7 +87,7 @@ public sealed class TasksPageTests
           costUsd: 0.21, durationMs: 60000, catchUp: false, manual: false, seen: true, lastTool: null, detail: null, ...f });
         const task = (id, name, runs = [], f = {}) => ({ id, name, prompt: 'Prüfe die Lage.', folder: 'C:\\p', schedule: { kind: 'daily' },
           model: null, effort: null, approval: 'inherit', allowedTools: [], maxBudgetUsd: null, maxMinutes: 30, toastOnDone: false,
-          active: true, describe: 'täglich um 15:00', nextRuns: [iso(3600)], inheritedMode: 'bei dir: Nachfragen (nichts eingetragen)',
+          active: true, describe: 'täglich um 15:00', nextRuns: [iso(3600)], inheritedMode: 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“',
           missed: 0, missedNote: null, claudeChangedAt: null, needsReview: false, runs, ...f });
         const stateMsg = (tasks, f = {}) => host('tasks-state', { runner: 'self', nextRun: iso(3600), tasks, warnings: [], ...f });
         const detailMsg = (taskId, runId, f = {}) => host('task-run-detail', { taskId, runId, state: 'done', scheduled: null, started: iso(0),
@@ -134,7 +134,7 @@ public sealed class TasksPageTests
         eq([one(rowEl(`r:${A}:${R2}`), 'tk-dot').hidden, one(rowEl(`r:${A}:${R1}`), 'tk-dot').hidden], [false, true], 'Punkt nur am ungesehenen');
         eq(text(detailEl, 'tk-dtitle'), 'Sicherheits-Recherche', 'Detail der Aufgabe');
         eq(text(detailEl, 'tk-prompt'), 'Prüfe die Lage.', 'Auftrag als Text');
-        eq(walk(detailEl, n => n.tagName === 'DD').map(n => n.textContent).includes('Wie deine Sitzungen – bei dir: Nachfragen (nichts eingetragen)'),
+        eq(walk(detailEl, n => n.tagName === 'DD').map(n => n.textContent).includes('Wie deine Sitzungen – bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“'),
            true, 'Freigabe mit geerbtem Modus');
         eq([runNowButton.getAttribute('aria-disabled'), stopButton.getAttribute('aria-disabled'), editButton.getAttribute('aria-disabled'),
             newButton.getAttribute('aria-disabled')], [null, 'true', 'true', 'true'], 'Knöpfe: ohne Lauf kein Stoppen, ohne Formular kein Ändern');
@@ -603,6 +603,46 @@ public sealed class TasksPageTests
         eq(last('task-set-active'), { type: 'task-set-active', taskId: A, active: false }, 'Pausieren ohne Stand bei leerem Text');
         onlyAllowed();
         noLogs();
+        """);
+
+    [Fact]
+    public void Vorschlag_steht_in_der_Vermerkzeile_und_oeffnet_den_Dialog_nicht() => Check(Review + """
+        open();
+        const prop = [{ rule: 'Bash', codes: ['broadShell'], broad: true }, { rule: 'Read', codes: [], broad: false }];
+        stateMsg([task(A, 'Mit', [], review({ proposal: prop })), task(B, 'Ohne', [], review())]);
+        const before = sent().length;
+        rowEl('t:' + A).click();
+        const line = one(one(detailEl, 'tk-dhead'), 'tk-dreview');
+        eq(plainWords(line.textContent).includes(taskReviewTexts.proposal.pending({ n: 2 })), true, 'Vermerkzeile nennt den Vorschlag: ' + line.textContent);
+        eq(plainWords(line.textContent).includes(REVIEW_NOTE), true, 'Vermerk bleibt');
+        eq(sent().slice(before).filter(m => m.type !== 'log').map(m => m.type), [], 'Anklicken öffnet den Dialog nicht und sendet nichts');
+        stateMsg([task(A, 'Mit', [], review({ proposal: prop })), task(B, 'Ohne', [], review({ proposal: null }))]);
+        rowEl('t:' + B).click();
+        eq(plainWords(one(one(detailEl, 'tk-dhead'), 'tk-dreview').textContent).includes(taskReviewTexts.proposal.pending({ n: 2 })), false, 'ohne Vorschlag wie bisher');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Neuer_Vorschlag_zeichnet_die_Vermerkzeile_neu() => Check(Review + """
+        open();
+        const pr = n => Array.from({ length: n }, (_, i) => ({ rule: 'R' + i, codes: [], broad: false }));
+        const pendingOf = () => plainWords(one(one(detailEl, 'tk-dhead'), 'tk-dreview').textContent);
+        stateMsg([task(A, 'Mit', [], review({ proposal: pr(2) }))]);
+        rowEl('t:' + A).click();
+        eq(pendingOf().includes(taskReviewTexts.proposal.pending({ n: 2 })), true, 'Aufgabe: 2');
+        stateMsg([task(A, 'Mit', [], review({ proposal: pr(3) }))]);
+        eq(pendingOf().includes(taskReviewTexts.proposal.pending({ n: 3 })), true, 'Aufgabe: neuer Zustand mit 3 zeichnet neu');
+        const wait = () => run(null, { state: 'waiting', started: null, ended: null, manual: true, durationMs: null, costUsd: null, summary: null });
+        stateMsg([task(A, 'Mit', [wait()], review({ proposal: pr(2) }))]);
+        rowEl('w:' + A + ':0').click();
+        eq(pendingOf().includes(taskReviewTexts.proposal.pending({ n: 2 })), true, 'eingereihter Lauf: 2');
+        stateMsg([task(A, 'Mit', [wait()], review({ proposal: pr(3) }))]);
+        eq(pendingOf().includes(taskReviewTexts.proposal.pending({ n: 3 })), true, 'eingereihter Lauf: neuer Zustand mit 3 zeichnet neu');
+        // Fix-Welle M23: die Zeile zeigt nur die Zahl – bei gleicher Zahl und anderen Regeln beweist der Text nichts, also zählt der Knoten.
+        const lineNode = one(detailEl, 'tk-dhead');
+        stateMsg([task(A, 'Mit', [wait()], review({ proposal: [{ rule: 'X', codes: [], broad: false }, { rule: 'Y', codes: [], broad: false }, { rule: 'Z', codes: [], broad: false }] }))]);
+        eq([one(detailEl, 'tk-dhead') !== lineNode, pendingOf().includes(taskReviewTexts.proposal.pending({ n: 3 }))], [true, true], 'gleiche Zahl, andere Regeln: neu gezeichnet, Satz bleibt');
+        onlyAllowed();
         """);
 
     [Fact]

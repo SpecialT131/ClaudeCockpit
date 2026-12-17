@@ -1,6 +1,6 @@
 // TasksPageHost.cs – Bedienung einer Seite „Aufgaben“ ohne Fenster: Stand lesen und senden, Takt, Drossel, Ziel eines
 //                    Toasts, Vorschlag, Router der task-*-Nachrichten, Antworten samt Hinweisen, „Im Gespräch fortsetzen“
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Windows.Threading;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
@@ -492,7 +492,7 @@ internal sealed class TasksPageHost
     {
         try
         {
-            var outcome = await service.ReviewAsync(review.TaskId, review.Action, review.ChangedAt);
+            var outcome = await service.ReviewAsync(review.TaskId, review.Action, review.ChangedAt, review.Tools);
             if (!Closed) reply.Send(HostMessages.TaskReviewResult(review.TaskId, review.Action, outcome.Result, outcome.Fields));
         }
         catch (Exception ex)

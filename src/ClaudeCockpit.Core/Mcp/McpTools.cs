@@ -1,5 +1,5 @@
 // McpTools.cs – die Werkzeuge des Servers „cockpit-aufgaben“ hinter dem Dispatcher (IMcpTools)
-// Stand: 2026-11-18
+// Stand: 2026-12-17
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
@@ -16,13 +16,13 @@ public sealed class McpTools(McpContext context) : IMcpTools
     private const string TaskIdField = "task_id";
     private const string RunIdField = "run_id";
     private const string NameField = "name", PromptField = "prompt", ScheduleField = "schedule", ModelField = "model",
-        EffortField = "effort", MaxMinutesField = "max_minutes", ToastField = "toast_on_done", ActiveField = "active";
+        EffortField = "effort", MaxMinutesField = "max_minutes", ToastField = "toast_on_done", ActiveField = "active", ProposedField = "proposed_tools";
 
     /// <summary>Schlüssel der Fehler aus AutoTask.Validate → Feldname im Schema, in der Reihenfolge der Meldung.</summary>
     private static readonly (string Key, string Field)[] ErrorFields =
     [
         ("name", NameField), ("prompt", PromptField), ("schedule", ScheduleField), ("model", ModelField), ("effort", EffortField),
-        ("maxMinutes", MaxMinutesField), ("folder", "folder"), ("allowedTools", "allowedTools"), ("maxBudgetUsd", "maxBudgetUsd"),
+        ("maxMinutes", MaxMinutesField), ("proposedTools", ProposedField), ("folder", "folder"), ("allowedTools", "allowedTools"), ("maxBudgetUsd", "maxBudgetUsd"),
     ];
 
     private readonly McpContext _context = context ?? throw new ArgumentNullException(nameof(context));
@@ -55,6 +55,12 @@ public sealed class McpTools(McpContext context) : IMcpTools
         {
             Log($"{tool.Name} {taskId} {McpTaskReader.InvalidIdLog}: gibt es nicht.");
             return Done(McpTexts.RunNotFound, isError: true);
+        }
+
+        if (tool.Name is McpToolCatalog.CreateTask or McpToolCatalog.UpdateTask && ProposalError(args) is { } proposalError)
+        {
+            Log($"{tool.Name}{(taskId is null ? "" : " " + taskId)}: abgelehnt: Fehler in {ProposedField}.");
+            return Done(proposalError, isError: true);
         }
 
         // Jetzt starten und Stoppen warten bis 10 s auf das Abholen – asynchron über context.Delay.
@@ -97,7 +103,7 @@ public sealed class McpTools(McpContext context) : IMcpTools
         var now = LocalNow();
         var normalized = McpSchedules.Normalize(schedule, Today(now), out var note);
         var input = new McpNewTask(args.Text(NameField)!, args.Text(PromptField)!, normalized, args.Text(ModelField), args.Text(EffortField),
-            args.Int(MaxMinutesField), args.Bool(ToastField));
+            args.Int(MaxMinutesField), args.Bool(ToastField), args.Texts(ProposedField));
         AutoTask? created = null;
         IReadOnlyDictionary<string, string> errors = ReadOnlyDictionary<string, string>.Empty;
         var file = Change(out var tooLarge, list =>
@@ -110,6 +116,12 @@ public sealed class McpTools(McpContext context) : IMcpTools
         if (file is null) return FileProblem(tool, tooLarge);
         if (created is null) return Rejected(tool, errors, McpTexts.NotCreated);
 
+        if (created.ProposedTools.Count > 0)
+        {
+            var count = created.ProposedTools.Count;
+            Log($"{tool} {created.Id}: angelegt{(note is null ? "" : ", Takt angepasst")}, Vorschlag ({count} Regeln), zur Prüfung pausiert.");
+            return Ok(WithNote(McpTexts.CreatedForReview(created.Id, count), note));
+        }
         Log(note is null ? $"{tool} {created.Id}: angelegt." : $"{tool} {created.Id}: angelegt, Takt angepasst.");
         return Ok(WithNote(McpTexts.Created(created.Id, NextRun(created, now)), note));
     }
@@ -132,7 +144,7 @@ public sealed class McpTools(McpContext context) : IMcpTools
         string? note = null;
         if (schedule is not null) schedule = McpSchedules.Normalize(schedule, Today(now), out note);
         var changes = new McpTaskChanges(args.Text(NameField), args.Text(PromptField), schedule, args.Has(ModelField), args.Text(ModelField),
-            args.Has(EffortField), args.Text(EffortField), args.Int(MaxMinutesField), args.Bool(ToastField));
+            args.Has(EffortField), args.Text(EffortField), args.Int(MaxMinutesField), args.Bool(ToastField), args.Texts(ProposedField));
         if (changes.IsEmpty)
         {
             Log($"{who}: abgelehnt: nichts zu ändern.");
@@ -156,18 +168,29 @@ public sealed class McpTools(McpContext context) : IMcpTools
         if (outcome.Task is not { } saved)
         {
             Log($"{who}: nichts geändert.");
-            return Ok(WithNote(McpTexts.NothingChanged, note));
+            return Ok(WithNote(outcome.AllAlreadyAllowed ? McpTexts.NothingChanged + " " + McpTexts.AllAlreadyAllowedNote : McpTexts.NothingChanged, note));
         }
 
         var named = string.Join(", ", Named(changes));
+        if (outcome.Proposed > 0)
+        {
+            var only = changes.ProposedTools is not null && Named(changes).Count() == 1;
+            Log(only
+                ? $"{who}: Vorschlag ({outcome.Proposed} Regeln), zur Prüfung pausiert."
+                : $"{who}: geändert ({named}), Vorschlag ({outcome.Proposed} Regeln), zur Prüfung pausiert.");
+            return Ok(WithNote(McpTexts.ChangedForReview(taskId, outcome.Proposed), note));
+        }
         if (outcome.PausedForReview)
         {
             Log($"{who}: geändert ({named}), pausiert mit bitte prüfen.");
-            return Ok(WithNote(McpTexts.ChangedForReview(taskId), note));
+            var paused = McpTexts.ChangedForReview(taskId);
+            if (outcome.AllAlreadyAllowed) paused += " " + McpTexts.AllAlreadyAllowedNote;   // der Vorschlag verschwindet sonst stumm
+            return Ok(WithNote(paused, note));
         }
         Log($"{who}: geändert ({named}).");
         var text = McpTexts.Changed(taskId, saved.Active, NextRun(saved, now));
         if (saved.NeedsReview) text += " " + McpTexts.StillNeedsReviewNote;
+        if (outcome.AllAlreadyAllowed) text += " " + McpTexts.AllAlreadyAllowedNote;
         return Ok(WithNote(text, note));
     }
 
@@ -252,6 +275,36 @@ public sealed class McpTools(McpContext context) : IMcpTools
         return schedule is not null;
     }
 
+    /// <summary>Prüft proposed_tools (McpInput prüft nur den Typ): 1 bis AutoTask.MaxRules Elemente, jedes ein Text mit höchstens
+    /// AutoTask.MaxRuleChars Zeichen; Element-Pfad „proposed_tools[i]“ (ab 0). null = in Ordnung oder nicht genannt.</summary>
+    private static string? ProposalError(McpArgs args)
+    {
+        if (args.Raw(ProposedField) is not { ValueKind: JsonValueKind.Array } list) return null;
+        var count = list.GetArrayLength();
+        if (count < 1 || count > AutoTask.MaxRules) return McpTexts.ListSize(ProposedField, 1, AutoTask.MaxRules);
+        var index = 0;
+        foreach (var item in list.EnumerateArray())
+        {
+            var path = $"{ProposedField}[{index}]";
+            string? text = null;
+            if (item.ValueKind == JsonValueKind.String)
+            {
+                try
+                {
+                    text = item.GetString();
+                }
+                catch (InvalidOperationException)
+                {
+                    text = null;   // einzelnes Ersatzzeichen: kein gültiger Text
+                }
+            }
+            if (text is null) return McpTexts.WrongType(path, "ein Text");
+            if (text.Length > AutoTask.MaxRuleChars) return McpTexts.TooLong(path, AutoTask.MaxRuleChars);
+            index++;
+        }
+        return null;
+    }
+
     /// <summary>Die genannten Felder von update_task (für das Protokoll).</summary>
     private static IEnumerable<string> Named(McpTaskChanges changes)
     {
@@ -262,6 +315,7 @@ public sealed class McpTools(McpContext context) : IMcpTools
         if (changes.SetEffort) yield return EffortField;
         if (changes.MaxMinutes is not null) yield return MaxMinutesField;
         if (changes.ToastOnDone is not null) yield return ToastField;
+        if (changes.ProposedTools is not null) yield return ProposedField;
     }
 
     /// <summary>Nächster Termin einer aktiven Aufgabe wie list_tasks (AutoTaskView, ISO in Ortszeit), sonst null.</summary>

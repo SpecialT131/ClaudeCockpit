@@ -1,5 +1,5 @@
 // TaskReviewTests.cs – Tests für den Prüf-Dialog „Auftrag prüfen“
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -9,7 +9,7 @@ public sealed class TaskReviewTests
     private const string EnglishQuery = "?lang=en&dec=.&grp=%2C&dord=mdy&dsep=%2F&dpad=0&mpad=0&y4=1&clock=12&hpad=0&am=AM&pm=PM";
 
     private static readonly string[] Files =
-        ["tasks-page.js", "tasks-format.js", "task-form.js", "icons.js", "bridge.js", "texts/task-review.js", "task-review-model.js"];
+        ["tasks-page.js", "tasks-format.js", "task-form.js", "icons.js", "bridge.js", "texts/task-review.js", "task-review-model.js", "texts/task-rules.js"];
 
     private const string Helpers = """
         const $ = id => document.getElementById(id);
@@ -40,9 +40,17 @@ public sealed class TaskReviewTests
 
         """;
 
+    private const string Prop = """
+        const prop = [{ rule: 'Bash', codes: ['broadShell'], broad: true }, { rule: 'Read', codes: [], broad: false },
+          { rule: 'WebFetch(domain:x.de)', codes: ['connector'], broad: false }];
+        const propTask = (f = {}) => reviewTask({ proposal: prop, approval: 'auto', inheritedMode: '', allowedTools: ['Glob', 'Grep'], ...f });
+        const tickP = (id, on) => { const n = $(id); n.checked = on; n.fire('change'); };
+
+        """;
+
     private static void Check(string body) =>
         JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), Files)
-            .Check(AgentWindowDom.FakeDom + TasksPageTests.Setup + Helpers + body);
+            .Check(AgentWindowDom.FakeDom + TasksPageTests.Setup + Helpers + Prop + body);
 
     [Fact]
     public void Dialog_zeigt_Vorher_und_Jetzt() => Check("""
@@ -532,6 +540,259 @@ public sealed class TaskReviewTests
         eq(classes.includes('wb-tform-rrow') && classes.includes('wb-tform-rrows'), true, 'Vergleich mit Präfix');
         eq(act('activate').className, 'wb-btn wb-btn--primary', 'Knopfklassen der Zentrale');
         eq(acts(), ['activate', 'revert', 'dismiss', 'edit', 'cancel'], 'gleiche Knöpfe');
+        """);
+
+
+    [Fact]
+    public void Vorschlag_Abschnitt_mit_Auswahl_und_Hinweisen() => Check("""
+        openPage();
+        stateMsg([propTask()]);
+        eq(openReview(propTask()), true, 'öffnet');
+        const sec = $('tk-r-proposal');
+        eq(sec !== null && shown('tk-r-proposal'), true, 'Abschnitt sichtbar');
+        const words = plainWords(sec.textContent);
+        eq(words.includes(T.proposal.title), true, 'Überschrift: ' + words);
+        eq(words.includes('Freigabemodus: Auto · schon erlaubt: 2 Regeln'), true, 'Modus der Aufgabe (fester Text) und Zahl erlaubter Regeln: ' + words);
+        eq(T.proposal.title, 'Vorgeschlagene Werkzeuge (von Claude)', 'Wortlaut Titel');
+        eq(walk(sec, n => n.tagName === 'CODE').map(n => n.textContent), ['Bash', 'Read', 'WebFetch(domain:x.de)'], 'Regeln als code');
+        eq([0, 1, 2].map(i => $('tk-r-p-' + i).checked), [false, true, true], 'nur enge vorgewählt');
+        eq([0, 1, 2].map(i => $('tk-r-p-' + i).getAttribute('type')), ['checkbox', 'checkbox', 'checkbox'], 'Auswahlfelder');
+        eq(words.includes(taskRulesTexts.hints.broadShell), true, 'Hinweis aus hintTexts');
+        eq(words.includes(taskRulesTexts.hints.connector), true, 'Hinweis der engen Regel');
+        eq(words.split(T.proposal.broad).length - 1, 1, 'genau eine Regel trägt „breit“');
+        eq(words.includes(T.proposal.dropNote), true, 'Satz dropNote sichtbar');
+        eq(shown('tk-r-confirm'), false, 'Haken verborgen, solange nichts Breites gewählt ist');
+        // Ohne Vorschlag kein Abschnitt, auch nicht mit null und leerer Liste.
+        press($('tk-r-rows'), 'Escape');
+        for (const proposal of [undefined, null, []]) {
+          const t = reviewTask(proposal === undefined ? {} : { proposal });
+          stateMsg([t]);
+          openReview(t);
+          eq($('tk-r-proposal') === null || !shown('tk-r-proposal'), true, 'kein Abschnitt bei ' + JSON.stringify(proposal));
+          press($('tk-r-rows'), 'Escape');
+        }
+        onlyAllowed();
+        noLogs();
+        """);
+
+    [Fact]
+    public void Vorschlag_Kopfzeile_nennt_den_Freigabemodus_der_Aufgabe() => Check("""
+        openPage();
+        const ctx = () => plainWords($('tk-r-proposal-context').textContent);
+        for (const [approval, inherited, expected] of [
+          ['inherit', 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“', 'Freigabemodus: Wie deine Sitzungen – bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“ · schon erlaubt: 2 Regeln'],
+          ['inherit', undefined, 'Freigabemodus: Wie deine Sitzungen · schon erlaubt: 2 Regeln'],
+          [undefined, undefined, 'Freigabemodus: Wie deine Sitzungen · schon erlaubt: 2 Regeln'],
+          ['default', undefined, 'Freigabemodus: Nur erlaubte Werkzeuge · schon erlaubt: 2 Regeln'],
+          ['acceptEdits', undefined, 'Freigabemodus: Dateien ändern erlaubt · schon erlaubt: 2 Regeln'],
+          ['auto', undefined, 'Freigabemodus: Auto · schon erlaubt: 2 Regeln']]) {
+          const t = propTask({ approval, inheritedMode: inherited });
+          stateMsg([t]);
+          openReview(t);
+          eq(ctx(), expected, 'approval ' + approval + ' / ' + inherited);
+          press($('tk-r-rows'), 'Escape');
+        }
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_Aktivieren_sendet_gewaehlte_Regeln() => Check("""
+        openPage();
+        stateMsg([propTask()]);
+        openReview(propTask());
+        act('activate').click();
+        eq(last('task-review'), { type: 'task-review', taskId: A, action: 'activate', changedAt: CHANGED, tools: ['Read', 'WebFetch(domain:x.de)'] },
+           'gewählte Regeln in Vorschlagsfolge');
+        result('done');
+        // Nichts gewählt: tools ist trotzdem da, leer.
+        openReview(propTask());
+        tickP('tk-r-p-1', false);
+        tickP('tk-r-p-2', false);
+        act('activate').click();
+        eq(last('task-review').tools, [], 'nichts gewählt: leere Liste');
+        result('done');
+        // Ohne Vorschlag: kein Schlüssel tools.
+        stateMsg([reviewTask()]);
+        openReview(reviewTask());
+        act('activate').click();
+        eq(Object.hasOwn(last('task-review'), 'tools'), false, 'ohne Vorschlag kein Schlüssel tools');
+        result('done');
+        // Zurücknehmen und Verwerfen schicken nie tools.
+        stateMsg([propTask()]);
+        openReview(propTask());
+        act('dismiss').click();
+        eq(Object.hasOwn(last('task-review'), 'tools'), false, 'verwerfen ohne tools');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_breite_Regel_braucht_den_Haken() => Check("""
+        focusEvents = true;
+        openPage();
+        stateMsg([propTask()]);
+        openReview(propTask());
+        tickP('tk-r-p-0', true);
+        eq([shown('tk-r-confirm'), $('tk-r-confirm').checked, plainWords($('tk-r-confirm-row').textContent)], [true, false, taskRulesTexts.allow.confirm],
+           'Haken erscheint, leer, mit dem Satz des Dialogs „Erlauben“');
+        act('activate').click();
+        eq([count('task-review'), document.activeElement === $('tk-r-confirm'), note()], [0, true, taskRulesTexts.allow.confirmLock],
+           'ohne Haken nichts gesendet, Fokus auf dem Haken, Satz confirmLock');
+        tickP('tk-r-confirm', true);
+        act('activate').click();
+        eq(last('task-review').tools, ['Bash', 'Read', 'WebFetch(domain:x.de)'], 'mit Haken gesendet');
+        result('done');
+        // Haken fällt, wenn nichts Breites mehr gewählt ist.
+        openReview(propTask());
+        tickP('tk-r-p-0', true);
+        tickP('tk-r-confirm', true);
+        tickP('tk-r-p-0', false);
+        eq([shown('tk-r-confirm'), $('tk-r-confirm').checked], [false, false], 'nichts Breites: verborgen und leer');
+        tickP('tk-r-p-0', true);
+        eq($('tk-r-confirm').checked, false, 'wieder breit gewählt: Haken bleibt leer');
+        onlyAllowed();
+        """);
+
+    // Core stuft Bash(**) und Edit(//**) jetzt als breit ein (AutoTaskRuleHintsTests); der Dialog wählt sie nicht vor und verlangt den Haken.
+    [Fact]
+    public void Vorschlag_breite_Regeln_in_anderer_Schreibweise_brauchen_den_Haken() => Check("""
+        openPage();
+        const other = [{ rule: 'Bash(**)', codes: ['broadShell'], broad: true }, { rule: 'Edit(//**)', codes: ['broadFiles'], broad: true }];
+        stateMsg([propTask({ proposal: other })]);
+        openReview(propTask({ proposal: other }));
+        eq([0, 1].map(i => $('tk-r-p-' + i).checked), [false, false], 'nicht vorgewählt');
+        tickP('tk-r-p-0', true);
+        tickP('tk-r-p-1', true);
+        act('activate').click();
+        eq([count('task-review'), note()], [0, taskRulesTexts.allow.confirmLock], 'ohne Haken nichts gesendet');
+        tickP('tk-r-confirm', true);
+        act('activate').click();
+        eq(last('task-review').tools, ['Bash(**)', 'Edit(//**)'], 'mit Haken gesendet');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_weitere_breite_Regel_leert_den_Haken() => Check("""
+        openPage();
+        const two = [{ rule: 'Bash', codes: ['broadShell'], broad: true }, { rule: 'Edit', codes: ['broadFiles'], broad: true }, { rule: 'Read', codes: [], broad: false }];
+        stateMsg([propTask({ proposal: two })]);
+        openReview(propTask({ proposal: two }));
+        tickP('tk-r-p-0', true);
+        tickP('tk-r-confirm', true);
+        eq($('tk-r-confirm').checked, true, 'bestätigt');
+        tickP('tk-r-p-1', true);
+        eq($('tk-r-confirm').checked, false, 'eine weitere breite Regel leert den Haken');
+        tickP('tk-r-confirm', true);
+        tickP('tk-r-p-2', false);
+        eq($('tk-r-confirm').checked, true, 'eine enge Regel abwählen ändert den Haken nicht');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_ersetzt_zeichnet_neu_mit_neuer_Vorauswahl() => Check("""
+        openPage();
+        stateMsg([propTask()]);
+        openReview(propTask());
+        tickP('tk-r-p-0', true);
+        tickP('tk-r-confirm', true);
+        tickP('tk-r-p-1', false);
+        const NEW = '2026-10-21T11:40:00+02:00';
+        const other = [{ rule: 'Edit', codes: ['broadFiles'], broad: true }, { rule: 'Glob', codes: [], broad: false }];
+        stateMsg([propTask({ claudeChangedAt: NEW, proposal: other })]);
+        eq(walk($('tk-r-proposal'), n => n.tagName === 'CODE').map(n => n.textContent), ['Edit', 'Glob'], 'Liste neu');
+        eq([0, 1].map(i => $('tk-r-p-' + i).checked), [false, true], 'Vorauswahl neu');
+        eq([$('tk-r-p-2'), shown('tk-r-confirm'), $('tk-r-confirm').checked], [null, false, false], 'Haken leer und verborgen, nichts übrig');
+        eq(note(), T.changedAgain, 'Satz changedAgain');
+        act('activate').click();
+        eq(last('task-review'), { type: 'task-review', taskId: A, action: 'activate', changedAt: NEW, tools: ['Glob'] }, 'sendet die neue Wahl und den neuen Stand');
+        // Gleicher Vorschlag, anderer Zustand: Wahl bleibt.
+        result('stale');
+        tickP('tk-r-p-0', true);
+        stateMsg([propTask({ claudeChangedAt: NEW, proposal: other, name: 'A3' })]);
+        eq($('tk-r-p-0').checked, true, 'derselbe Vorschlag: Wahl bleibt');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_beforeInvalid_nennt_Erlaubte_Werkzeuge() => Check("""
+        openPage();
+        stateMsg([propTask()]);
+        openReview(propTask());
+        act('activate').click();
+        result('beforeInvalid', { fields: ['allowedTools'] });
+        eq(note().includes(T.fields.allowedTools), true, 'Satz nennt den Feldnamen: ' + note());
+        eq(T.fields.allowedTools, 'Erlaubte Werkzeuge', 'Wortlaut');
+        eq(shown('tk-r-panel'), true, 'Dialog bleibt offen');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_Bearbeiten_uebernimmt_die_gewaehlten_Regeln_ins_Formular() => Check("""
+        openPage();
+        const t = propTask({ allowedTools: ['Read'] });
+        stateMsg([t]);
+        openReview(t);
+        act('edit').click();
+        eq([shown('tk-f-panel'), shown('tk-r-panel')], [true, false], 'Formular statt Dialog');
+        eq($('tk-f-allowedTools').value, 'Read\nWebFetch(domain:x.de)', 'gewählte Regeln hinten, ohne Doppel zu vorhandenen');
+        eq([shown('tk-f-intro'), plainWords($('tk-f-intro').textContent).includes(T.proposal.formAdded({ n: 2 }))], [true, true], 'Satz formAdded im Vorspann');
+        eq(count('task-review'), 0, 'nichts gesendet');
+        press($('tk-f-name'), 'Escape');
+        eq(shown('tk-f-discard'), true, 'Regeln angefügt: Esc fragt nach (Speichern wäre nötig)');
+        $('tk-f-discard-yes').click();
+        // Nichts gewählt: nichts angefügt, Speichern verwirft den Vorschlag.
+        stateMsg([t]);
+        openReview(t);
+        tickP('tk-r-p-1', false);
+        tickP('tk-r-p-2', false);
+        act('edit').click();
+        eq([$('tk-f-allowedTools').value, plainWords($('tk-f-intro').textContent).includes(T.proposal.formDrops)], ['Read', true], 'nichts gewählt: Feld unverändert, Satz formDrops');
+        press($('tk-f-name'), 'Escape');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_Bearbeiten_nach_resolved_uebergibt_keine_Regeln() => Check("""
+        openPage();
+        const t = propTask({ allowedTools: ['Read'] });
+        stateMsg([t]);
+        openReview(t);
+        stateMsg([propTask({ allowedTools: ['Read'], needsReview: false, beforeClaude: null, active: true, proposal: null })]);
+        eq(note(), T.resolved, 'resolved');
+        act('edit').click();
+        eq([shown('tk-f-panel'), $('tk-f-allowedTools').value], [true, 'Read'], 'Formular ohne die alten Regeln des Vorschlags');
+        eq(plainWords($('tk-f-intro').textContent).includes(T.proposal.formAdded({ n: 2 })), false, 'kein Satz „aus Claudes Vorschlag angefügt“');
+        press($('tk-f-name'), 'Escape');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_Formular_direkt_sagt_dass_Speichern_verwirft() => Check("""
+        openPage();
+        const t = propTask();
+        stateMsg([t]);
+        formHandle.open({ mode: 'edit', task: t });
+        eq($('tk-f-allowedTools').value, 'Glob\nGrep', 'Feld unverändert');
+        eq([shown('tk-f-intro'), plainWords($('tk-f-intro').textContent).includes(T.proposal.formDrops)], [true, true], 'Satz formDrops');
+        press($('tk-f-name'), 'Escape');
+        const plain = reviewTask();
+        formHandle.open({ mode: 'edit', task: plain });
+        eq(shown('tk-f-intro'), false, 'ohne Vorschlag kein Satz');
+        press($('tk-f-name'), 'Escape');
+        onlyAllowed();
+        """);
+
+    [Fact]
+    public void Vorschlag_Texte_Englisch_ohne_deutsche_Zeichen() => JsModule.LoadWithQuery(EnglishQuery, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), Files)
+        .Check(AgentWindowDom.FakeDom + TasksPageTests.Setup + Helpers + Prop + """
+        openPage();
+        stateMsg([propTask()]);
+        openReview(propTask());
+        const words = $('tk-r-proposal').textContent.replace($('tk-r-proposal-context').textContent, ''); // der Modus kommt aus tasks-format.js (deutsch bis E4)
+        eq(/[äöüÄÖÜß„“]/.test(words), false, 'Abschnitt englisch: ' + words);
+        tickP('tk-r-p-0', true);
+        act('activate').click();
+        const all = $('tk-r-notice').textContent;
+        eq(/[äöüÄÖÜß„“]/.test(all), false, 'Hinweis englisch: ' + all);
         """);
 
     [Fact]

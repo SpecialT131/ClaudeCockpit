@@ -86,6 +86,25 @@ public sealed class McpTaskReaderTests : IDisposable
     private static string[] Keys(JsonElement obj) => obj.EnumerateObject().Select(p => p.Name).ToArray();
 
     [Fact]
+    public void Vorschlag_in_get_task_und_Zahl_in_list_tasks()
+    {
+        SaveTasks(
+            AutoTaskStoreTests.Sample() with { Active = false, ClaudeChangedAt = Now.AddMinutes(-5), NeedsReview = true, ProposedTools = ["Read", "Bash(git log *)"] },
+            AutoTaskStoreTests.Sample("0000000b", "Ohne"));
+        var reader = Reader();
+
+        var tasks = Json(reader.List()).GetProperty("tasks").EnumerateArray().ToArray();
+        Assert.Equal(2, tasks[0].GetProperty("proposedToolCount").GetInt32());
+        Assert.Equal(0, tasks[1].GetProperty("proposedToolCount").GetInt32());
+        Assert.Equal("lastRun", Keys(tasks[0])[^2]);
+        Assert.Equal("proposedToolCount", Keys(tasks[0])[^1]);
+
+        var withProposal = Json(reader.Get("0000000a"));
+        Assert.Equal(["Read", "Bash(git log *)"], withProposal.GetProperty("proposedTools").EnumerateArray().Select(r => r.GetString()!));
+        Assert.DoesNotContain("proposedTools", Keys(Json(reader.Get("0000000b"))));
+    }
+
+    [Fact]
     public void Liste_mit_letztem_Lauf_und_naechstem_Termin()
     {
         var changed = new DateTimeOffset(2026, 11, 17, 9, 55, 12, TimeSpan.FromHours(1)).AddTicks(3_456_789);
@@ -103,7 +122,7 @@ public sealed class McpTaskReaderTests : IDisposable
         Assert.Equal(3, tasks.Length);
 
         var a = tasks[0];
-        Assert.Equal(["id", "name", "folder", "describe", "active", "needsReview", "claudeChangedAt", "nextRun", "lastRun"], Keys(a));
+        Assert.Equal(["id", "name", "folder", "describe", "active", "needsReview", "claudeChangedAt", "nextRun", "lastRun", "proposedToolCount"], Keys(a));
         Assert.Equal("0000000a", Text(a, "id"));
         Assert.Equal("Nachrichten", Text(a, "name"));
         Assert.Equal(@"C:\Projekte\Beispiel", Text(a, "folder"));
@@ -322,6 +341,26 @@ public sealed class McpTaskReaderTests : IDisposable
         // Claudes Begründung steht in der Antwort, nie im Protokoll des Servers.
         Assert.DoesNotContain(_log, l => l.Contains("4711", StringComparison.Ordinal));
         Assert.Equal($"get_run 0000000a {runId}: gelesen.", Assert.Single(_log));
+    }
+
+    [Fact]
+    public void Lauf_mit_Regel_nennt_coveredBy_wie_das_Fenster()
+    {
+        // coveredBy mit Wert, gleich dem des Fensters.
+        SaveTasks(AutoTaskStoreTests.Sample());
+        var runId = AddRunWithRules("0000000a", Now.AddHours(-1), AutoTaskRunState.ToolDenied, ["Bash(git *)", "WebFetch"], Init, DeniedWebFetch,
+            Denied("""{"tool_name":"WebFetch","tool_use_id":"toolu_2","tool_input":{"url":"https://example.com/a"}}""",
+                DeniedBash("toolu_3", "npm test")));
+
+        var run = Json(Reader().GetRun("0000000a", runId));
+        var detail = AutoTaskStateReader.Detail(_paths, "0000000a", runId, Zone)!;
+        var denials = run.GetProperty("denials").EnumerateArray().ToArray();
+
+        var i = Array.FindIndex(denials, d => Text(d, "tool") == "WebFetch");
+        Assert.True(i >= 0);
+        Assert.NotNull(detail.Denials[i].CoveredBy);
+        Assert.Equal(detail.Denials[i].CoveredBy, Text(denials[i], "coveredBy"));
+        Assert.NotNull(Text(denials[i], "coveredBy"));
     }
 
     [Fact]

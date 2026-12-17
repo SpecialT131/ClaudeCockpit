@@ -10,7 +10,7 @@
 //        Host nur mit http oder https.
 //        task-set-active mit wahlweisem changedAt (sonst verworfen),
 //        Durchlauf Datei mit Bruchteilen → tasks-state → task-set-active → SetActive (nicht veraltet), task-allow mit runId.
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClaudeCockpit.Core.AutoTasks;
@@ -353,6 +353,31 @@ public sealed class TasksWindowMessagesTests
                      "[\"\\ud800\"]", "[\"" + new string('a', 501) + "\"]", "[" + string.Join(",", Enumerable.Repeat("\"WebSearch\"", 101)) + "]" })
             Assert.Null(Allow(bad));
         Assert.Null(P("""{"type":"task-allow","taskId":"0000000a"}"""));
+    }
+
+    // ---- task-review mit optionalem tools
+
+    [Fact]
+    public void task_review_mit_tools()
+    {
+        static WebMessage? R(string tools) => P("{\"type\":\"task-review\",\"taskId\":\"0000000a\",\"action\":\"activate\"" + tools + "}");
+        Assert.Null(Assert.IsType<TaskReviewMessage>(R("")).Tools);
+        Assert.Equal(["Read"], Assert.IsType<TaskReviewMessage>(R(",\"tools\":[\"Read\"]")).Tools);
+        Assert.Empty(Assert.IsType<TaskReviewMessage>(R(",\"tools\":[]")).Tools!);
+        Assert.Null(R(",\"tools\":[1]"));
+        Assert.Null(R(",\"tools\":[\" \"]"));
+        Assert.Null(R(",\"tools\":\"Read\""));
+        Assert.Null(R(",\"tools\":[" + string.Join(",", Enumerable.Repeat("\"Read\"", 101)) + "]"));
+    }
+
+    [Fact]
+    public void task_review_Gleichheit_nach_Inhalt_der_Regeln()   // wie TaskAllowMessage und TaskRuleCheckMessage
+    {
+        var a = new TaskReviewMessage(Id, AutoTaskReviewAction.Activate, null, ["Read", "Bash"]);
+        Assert.Equal(a, new TaskReviewMessage(Id, AutoTaskReviewAction.Activate, null, new List<string> { "Read", "Bash" }));
+        Assert.NotEqual(a, new TaskReviewMessage(Id, AutoTaskReviewAction.Activate, null, ["Read"]));
+        Assert.NotEqual(a, new TaskReviewMessage(Id, AutoTaskReviewAction.Activate));
+        Assert.Equal(new TaskReviewMessage(Id, AutoTaskReviewAction.Activate), new TaskReviewMessage(Id, AutoTaskReviewAction.Activate));
     }
 
     // ---- task-review, task-rule-check, task-allow mit approval

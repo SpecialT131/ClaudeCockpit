@@ -1,5 +1,5 @@
 // McpTaskEditsTests.cs
-// Stand: 2026-12-12
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Mcp;
@@ -23,12 +23,12 @@ public sealed class McpTaskEditsTests
     private static readonly AutoTaskSchedule Hours4 = new(ScheduleKind.EveryHours, 4, StartDate: Today, StartTime: new TimeOnly(8, 0));
 
     private static McpNewTask New(string name = "Bericht", string prompt = Prompt, AutoTaskSchedule? schedule = null,
-        string? model = null, string? effort = null, int? maxMinutes = null, bool? toast = null) =>
-        new(name, prompt, schedule ?? Daily9, model, effort, maxMinutes, toast);
+        string? model = null, string? effort = null, int? maxMinutes = null, bool? toast = null, string[]? proposed = null) =>
+        new(name, prompt, schedule ?? Daily9, model, effort, maxMinutes, toast, proposed);
 
     private static McpTaskChanges Changes(string? name = null, string? prompt = null, AutoTaskSchedule? schedule = null,
         bool setModel = false, string? model = null, bool setEffort = false, string? effort = null, int? maxMinutes = null,
-        bool? toast = null) => new(name, prompt, schedule, setModel, model, setEffort, effort, maxMinutes, toast);
+        bool? toast = null, string[]? proposed = null) => new(name, prompt, schedule, setModel, model, setEffort, effort, maxMinutes, toast, proposed);
 
     /// <summary>Aufgabe mit Rechten: AutoTaskStoreTests.Sample hat „Wie deine Sitzungen“ (Inherit).</summary>
     private static AutoTask Rights(string id = "0000000a", string name = "Nachrichten") => AutoTaskStoreTests.Sample(id, name);
@@ -537,5 +537,236 @@ public sealed class McpTaskEditsTests
         }
         Assert.Equal(starts.Count * 12, checkedLists);
         Assert.True(reviews > 0);
+    }
+
+    // ---- Werkzeug-Vorschläge ----
+
+    [Fact]
+    public void Create_mit_Vorschlag_wartet()
+    {
+        var list = McpTaskEdits.Create([], New(proposed: ["Read", "Read", "read"]), Folder, Now, out var created, out var errors);
+
+        Assert.Empty(errors);
+        Assert.Same(created, Assert.Single(list));
+        Assert.False(created!.Active);
+        Assert.True(created.NeedsReview);
+        Assert.Equal(Stamp.UtcTicks, created.ClaudeChangedAt!.Value.UtcTicks);
+        Assert.Null(created.BeforeClaude);
+        Assert.Equal(["Read", "read"], created.ProposedTools);   // ordinal: Doppel fällt weg, „read“ bleibt
+        Assert.Empty(created.AllowedTools);
+        Assert.False(created.HasRights);
+
+        // ohne Vorschlag unverändert aktiv
+        McpTaskEdits.Create([], New(), Folder, Now, out var plain, out _);
+        Assert.True(plain!.Active);
+        Assert.Empty(plain.ProposedTools);
+    }
+
+    public static TheoryData<string[]> BadProposals()
+    {
+        var many = Enumerable.Range(0, 101).Select(i => "Tool" + i).ToArray();
+        return new TheoryData<string[]> { new[] { "a,b" }, new[] { "Read" + char.ConvertFromUtf32(0x202E) }, new[] { "--settings" }, many };
+    }
+
+    [Theory]
+    [MemberData(nameof(BadProposals))]
+    public void Create_Vorschlag_ungueltig(string[] proposal)
+    {
+        AutoTask[] tasks = [Rights()];
+        var list = McpTaskEdits.Create(tasks, New(proposed: proposal), Folder, Now, out var created, out var errors);
+
+        Assert.Same(tasks, list);
+        Assert.Null(created);
+        Assert.Equal(["proposedTools"], errors.Keys);
+    }
+
+    [Fact]
+    public void Update_mit_Vorschlag_pausiert_und_merkt_Vorstand()
+    {
+        var old = NoRights();
+        Assert.True(old.Active);
+        var saved = Updated(old, Changes(proposed: ["WebFetch"]), Now, out var outcome);
+
+        Assert.False(saved.Active);
+        Assert.True(saved.NeedsReview);
+        Assert.Equal(AutoTaskBeforeClaude.Of(old), saved.BeforeClaude);
+        Assert.True(saved.BeforeClaude!.Active);
+        Assert.Equal(["WebFetch"], saved.ProposedTools);
+        Assert.Equal(1, outcome.Proposed);
+        Assert.True(outcome.PausedForReview);
+        Assert.False(outcome.AllAlreadyAllowed);
+        Assert.Equal(Stamp.UtcTicks, saved.ClaudeChangedAt!.Value.UtcTicks);
+    }
+
+    [Fact]
+    public void Update_Vorschlag_ersetzt_offenen()
+    {
+        var first = Updated(NoRights(), Changes(proposed: ["WebFetch"]), Now, out _);
+        var second = Updated(first, Changes(proposed: ["Read"]), Later, out var outcome);
+
+        Assert.Equal(["Read"], second.ProposedTools);
+        Assert.Equal(first.BeforeClaude, second.BeforeClaude);
+        Assert.Equal(1, outcome.Proposed);
+        Assert.Equal(LaterStamp, second.ClaudeChangedAt);
+    }
+
+    [Fact]
+    public void Update_ohne_Vorschlag_laesst_ihn_stehen()
+    {
+        var first = Updated(NoRights(), Changes(proposed: ["WebFetch"]), Now, out _);
+        var second = Updated(first, Changes(name: "Neuer Name"), Later, out var outcome);
+
+        Assert.Equal(["WebFetch"], second.ProposedTools);
+        Assert.Equal(first.BeforeClaude, second.BeforeClaude);
+        Assert.True(second.NeedsReview);
+        Assert.Equal(LaterStamp, second.ClaudeChangedAt);
+        Assert.Equal(0, outcome.Proposed);
+    }
+
+    [Fact]
+    public void Update_schon_erlaubte_fallen_weg()
+    {
+        var old = NoRights() with { AllowedTools = ["Read"] };
+        var saved = Updated(old, Changes(proposed: ["Read", "Grep"]), Now, out var outcome);
+        Assert.Equal(["Grep"], saved.ProposedTools);
+        Assert.Equal(1, outcome.Proposed);
+        Assert.False(outcome.AllAlreadyAllowed);
+
+        // nur Schon-Erlaubtes und sonst nichts: nichts geändert, aktiv
+        AutoTask[] tasks = [old];
+        var same = McpTaskEdits.Update(tasks, old.Id, Changes(proposed: ["Read"]), Now, out var none);
+        Assert.Same(tasks, same);
+        Assert.Null(none.Task);
+        Assert.True(none.Found);
+        Assert.True(none.AllAlreadyAllowed);
+        Assert.Empty(none.Errors);
+        Assert.Equal(0, none.Proposed);
+        Assert.True(tasks[0].Active);
+
+        // plus neuer Name: Name gespeichert, kein Vorschlag, kein Vermerk
+        var renamed = Updated(old, Changes(name: "Anders", proposed: ["Read"]), Now, out var named);
+        Assert.Equal("Anders", renamed.Name);
+        Assert.Empty(renamed.ProposedTools);
+        Assert.False(renamed.NeedsReview);
+        Assert.True(renamed.Active);
+        Assert.Null(renamed.BeforeClaude);
+        Assert.True(named.AllAlreadyAllowed);
+        Assert.Equal(0, named.Proposed);
+        Assert.False(named.PausedForReview);
+    }
+
+    [Fact]
+    public void Update_Summe_ueber_100()
+    {
+        var allowed = Enumerable.Range(0, 95).Select(i => "Allowed" + i).ToArray();
+        AutoTask[] tasks = [NoRights() with { AllowedTools = allowed }];
+        var list = McpTaskEdits.Update(tasks, "0000000a", Changes(proposed: Enumerable.Range(0, 6).Select(i => "New" + i).ToArray()), Now,
+            out var outcome);
+
+        Assert.Same(tasks, list);
+        Assert.Null(outcome.Task);
+        Assert.Equal(["proposedTools"], outcome.Errors.Keys);
+        Assert.Equal($"Höchstens {AutoTask.MaxRules} Regeln zusammen mit den schon erlaubten.", outcome.Errors["proposedTools"]);
+
+        // fünf neue passen genau
+        McpTaskEdits.Update(tasks, "0000000a", Changes(proposed: Enumerable.Range(0, 5).Select(i => "New" + i).ToArray()), Now, out var fits);
+        Assert.Empty(fits.Errors);
+        Assert.Equal(5, fits.Proposed);
+    }
+
+    [Fact]
+    public void Update_Vorschlag_und_neuer_Auftrag()
+    {
+        var old = Rights();
+        var saved = Updated(old, Changes(prompt: NewPrompt, proposed: ["WebFetch"]), Now, out var outcome);
+
+        Assert.False(saved.Active);
+        Assert.True(saved.NeedsReview);
+        Assert.Equal(AutoTaskBeforeClaude.Of(old), saved.BeforeClaude);
+        Assert.Equal(NewPrompt, saved.Prompt);
+        Assert.Equal(["WebFetch"], saved.ProposedTools);
+        Assert.True(outcome.PausedForReview);
+    }
+
+    [Fact]
+    public void Update_Vorschlag_ungueltig_schreibt_nichts()
+    {
+        AutoTask[] tasks = [NoRights()];
+        var list = McpTaskEdits.Update(tasks, "0000000a", Changes(name: "Anders", proposed: ["a b"]), Now, out var outcome);
+        Assert.Same(tasks, list);
+        Assert.Null(outcome.Task);
+        Assert.Equal(["proposedTools"], outcome.Errors.Keys);
+    }
+
+    [Fact]
+    public void Update_Vorschlag_bei_Vermerk_ohne_Vorstand_setzt_keinen_Vorstand()   // Zustand von 1.4.0
+    {
+        var old = NoRights() with { Active = false, NeedsReview = true, ClaudeChangedAt = Stamp };
+        Assert.Null(old.BeforeClaude);
+        var saved = Updated(old, Changes(proposed: ["WebFetch"]), Later, out var outcome);
+
+        Assert.Null(saved.BeforeClaude);
+        Assert.True(saved.NeedsReview);
+        Assert.Equal(["WebFetch"], saved.ProposedTools);
+        Assert.Equal(1, outcome.Proposed);
+    }
+
+    [Fact]
+    public void Update_gleicher_Vorschlag_erneut_aendert_nichts()
+    {
+        var first = Updated(NoRights(), Changes(proposed: ["WebFetch"]), Now, out _);
+        AutoTask[] tasks = [first];
+        var list = McpTaskEdits.Update(tasks, first.Id, Changes(proposed: ["WebFetch"]), Later, out var outcome);
+
+        Assert.Same(tasks, list);
+        Assert.Null(outcome.Task);
+        Assert.Equal(0, outcome.Proposed);
+        Assert.False(outcome.AllAlreadyAllowed);
+        Assert.Empty(outcome.Errors);
+    }
+
+    [Fact]
+    public void Update_Steuerzeichen_gehen_vor_ungueltigem_Vorschlag()   // Reihenfolge der Prüfungen
+    {
+        AutoTask[] tasks = [NoRights()];
+        var list = McpTaskEdits.Update(tasks, "0000000a", Changes(name: "A‮B", proposed: ["a b"]), Now, out var outcome);
+
+        Assert.Same(tasks, list);
+        Assert.Null(outcome.Task);
+        Assert.Equal(["name"], outcome.Errors.Keys);
+    }
+
+    [Fact]
+    public void Vorschlag_haelt_die_Invariante_und_Fortsetzen_wird_abgelehnt()
+    {
+        var starts = new[] { NoRights(), Rights(), NoRights() with { Active = false }, NoRights() with { AllowedTools = ["Read"] } };
+        foreach (var start in starts)
+        {
+            AutoTask[] tasks = [start];
+            var lists = new List<IReadOnlyList<AutoTask>>
+            {
+                McpTaskEdits.Update(tasks, start.Id, Changes(proposed: ["WebFetch", "Read"]), Now, out _),
+                McpTaskEdits.Update(tasks, start.Id, Changes(proposed: ["Read"]), Now, out _),
+                McpTaskEdits.Update(tasks, start.Id, Changes(prompt: NewPrompt, proposed: ["Grep"]), Now, out _),
+                McpTaskEdits.Update(tasks, start.Id, Changes(name: "X", proposed: ["Read"]), Now, out _),
+                McpTaskEdits.Create(tasks, New(proposed: ["Grep"]), Folder, Now, out _, out _),
+                McpTaskEdits.Create(tasks, New(proposed: ["a,b"]), Folder, Now, out _, out _),
+            };
+            foreach (var list in lists)
+            {
+                foreach (var task in list)
+                {
+                    Assert.True(task.ProposedTools.Count == 0 || task.NeedsReview, task.ToString());
+                    Assert.True(!task.NeedsReview || task.ClaudeChangedAt is not null, task.ToString());
+                    Assert.True(task.BeforeClaude is null || task.NeedsReview, task.ToString());
+                }
+                var withProposal = list.FirstOrDefault(t => t.ProposedTools.Count > 0);
+                if (withProposal is null) continue;
+                McpTaskEdits.SetActive(list, withProposal.Id, true, Later, out var result);
+                Assert.Equal(McpSetActiveResult.NeedsReview, result);
+                var paused = McpTaskEdits.SetActive(list, withProposal.Id, false, Later, out _);
+                foreach (var task in paused) Assert.True(task.ProposedTools.Count == 0 || task.NeedsReview);
+            }
+        }
     }
 }

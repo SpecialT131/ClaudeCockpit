@@ -1,5 +1,5 @@
 // task-review.en.js
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 
 export default Object.freeze({
   title: ({ name }) => `Review prompt – "${name}"`,
@@ -9,7 +9,7 @@ export default Object.freeze({
   before: 'Before',
   now: 'Now (by Claude)',
   changed: 'changed',
-  noBefore: 'The Cockpit does not know the version before the change – the change is older than version 1.4.1 or was saved by an older version. That is why "Revert" is not available.',
+  noBefore: 'The Cockpit does not know the version before the change – the change is older than version 1.4.1, was saved by an older version, or the task was newly created by Claude. That is why "Revert" is not available.',
   fields: Object.freeze({
     name: 'Name',
     prompt: 'Prompt',
@@ -19,6 +19,7 @@ export default Object.freeze({
     maxMinutes: 'Time limit',
     toastOnDone: 'Notice when done',
     active: 'State',
+    allowedTools: 'Allowed tools',
   }),
   values: Object.freeze({
     modelDefault: "Claude's default",
@@ -41,6 +42,16 @@ export default Object.freeze({
     revert: "Restores the version before Claude's change – every field Claude may change, and active or paused",
     dismiss: "Removes the mark; Claude's change stays, the task is paused afterwards",
     edit: 'Opens the task in the form; saving counts as reviewed',
+  }),
+  proposal: Object.freeze({
+    title: 'Proposed tools (from Claude)',
+    context: ({ mode, n }) => `Permission mode: ${mode} · already allowed: ${n} ${n === 1 ? 'rule' : 'rules'}`,
+    take: 'adopt',
+    broad: 'broad',
+    dropNote: '"Revert" and "Dismiss review" discard the proposal – no rule is adopted.',
+    pending: ({ n }) => `Claude proposes ${n} ${n === 1 ? 'tool' : 'tools'}.`,
+    formAdded: ({ n }) => `${n === 1 ? "1 rule from Claude's proposal is" : `${n} rules from Claude's proposal are`} appended below under "Allowed tools"; saving counts as reviewed.`,
+    formDrops: 'Claude proposed tools; saving discards the proposal. Adopting them works through "Review prompt…".',
   }),
   keys: 'Esc closes',
   working: 'Working…',

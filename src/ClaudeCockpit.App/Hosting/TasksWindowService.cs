@@ -1,5 +1,5 @@
 // TasksWindowService.cs – Datei- und Mutex-Arbeit des Fensters „Aufgaben“ und der Punkt am Knopf, nie auf dem UI-Thread
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.IO;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.Core.Archive;
@@ -168,16 +168,20 @@ internal sealed class TasksWindowService
 
     /// <summary>Prüf-Aktion aus dem Dialog „Auftrag prüfen“ (Kopf, „Prüfen“): <paramref name="changedAt"/> = Stand „von
     /// Claude“, den der Dialog gezeigt hat (null = keiner → stale). Ergebnis als Code; geschrieben wird nur bei done.</summary>
-    public Task<TaskReviewOutcome> ReviewAsync(string taskId, AutoTaskReviewAction action, DateTimeOffset? changedAt) => Enqueue(() =>
+    public Task<TaskReviewOutcome> ReviewAsync(string taskId, AutoTaskReviewAction action, DateTimeOffset? changedAt,
+        IReadOnlyList<string>? tools) => Enqueue(() =>
     {
         var result = AutoTaskReviewResult.NotFound;
+        var taken = 0;
         IReadOnlyList<string> fields = [];
         var now = TimeProvider.System.GetLocalNow();
         var file = AutoTaskStore.Update(_paths.TasksFile, list =>
         {
             // Mit der frisch gelesenen Liste unter dem Mutex: nie eine Aktion auf einen Auftrag, den der Dialog nicht zeigte.
-            var next = AutoTaskEdits.Review(list, taskId, action, changedAt, now, out var r, out var f);
+            var next = AutoTaskEdits.Review(list, taskId, action, changedAt, tools, now, out var r, out var f);
             result = r;
+            if (r == AutoTaskReviewResult.Done)   // Zahl der neu erlaubten Regeln (nur die Zahl kommt ins Protokoll)
+                taken = (next.FirstOrDefault(t => t.Id == taskId)?.AllowedTools.Count ?? 0) - (list.FirstOrDefault(t => t.Id == taskId)?.AllowedTools.Count ?? 0);
             fields = f;
             return next;
         }, MutexWait);
@@ -188,7 +192,9 @@ internal sealed class TasksWindowService
             return new TaskReviewOutcome(AutoTaskReviewCodes.Busy, []);
         }
         var code = AutoTaskReviewCodes.Of(result);
-        _log.Info($"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code}.");   // de: Protokoll; nie Felder, Auftrag oder Namen
+        _log.Info(tools is { Count: > 0 } && result == AutoTaskReviewResult.Done
+            ? $"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code} ({taken} Regeln übernommen)."
+            : $"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code}.");   // de: Protokoll; nie Felder, Auftrag, Regeln oder Namen
         return new TaskReviewOutcome(code, result == AutoTaskReviewResult.BeforeInvalid ? fields : []);
     });
 

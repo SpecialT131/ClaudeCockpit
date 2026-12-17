@@ -2,7 +2,7 @@
 // Zweck: Was der Dialog vergleicht (die Felder, die Claude über den Server des Cockpits ändern darf, und aktiv oder
 //        pausiert), wie er sie als Text zeigt, wann ein Feld als „geändert“ gilt, in welchem Zustand ein offener Dialog nach
 //        einem neuen tasks-state ist und wie er die Codes von task-review-result zeigt. task-review.js baut daraus nur Knoten.
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 import { formatInteger } from './format.js';
 
@@ -19,6 +19,27 @@ const str = v => (typeof v === 'string' ? v : '');
 const optional = v => (typeof v === 'string' && v !== '' ? v : null);
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const minutesOf = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * Zeilen des Vorschlags von Claude: task.proposal = [{ rule, codes, broad }] aus dem Host (AutoTaskRuleHints);
+ * kein Array → []; Einträge ohne nicht leeren Text als rule fallen weg; broad zählt nur als true; codes nur Texte. preselected = nicht breit.
+ */
+export function proposalRows(task) {
+  const list = isObject(task) && Array.isArray(task.proposal) ? task.proposal : [];
+  const rows = [];
+  for (const item of list) {
+    if (!isObject(item) || typeof item.rule !== 'string' || item.rule === '') continue;
+    const broad = item.broad === true;
+    rows.push({ rule: item.rule, codes: Array.isArray(item.codes) ? item.codes.filter(c => typeof c === 'string') : [], broad, preselected: !broad });
+  }
+  return rows;
+}
+
+/** Satz „Claude schlägt n Werkzeuge vor.“ für Vermerkzeilen oder null ohne Vorschlag (texts = taskReviewTexts). */
+export function proposalPending(task, texts) {
+  const n = proposalRows(task).length;
+  return n > 0 ? texts.proposal.pending({ n }) : null;
+}
 
 /** Vorstand der Aufgabe oder null (fehlt, null, kein Objekt). */
 function beforeOf(task) {
@@ -91,8 +112,11 @@ export function reviewStatus(task, shownChangedAt) {
 function fieldList(fields, texts) {
   const names = [...new Set(Array.isArray(fields) ? fields.filter(f => typeof f === 'string' && f !== '') : [])];
   const known = REVIEW_FIELDS.filter(field => names.includes(field)).map(field => str(texts.fields[field]));
-  const other = names.filter(name => !REVIEW_FIELDS.includes(name));
-  const all = [...known, ...other];
+  // allowedTools (Werkzeug-Vorschläge): Feldname aus den Texten, übrige Fremde unverändert dahinter.
+  const extra = names.filter(name => !REVIEW_FIELDS.includes(name));
+  const named = extra.filter(name => Object.hasOwn(texts.fields, name)).map(name => str(texts.fields[name]));
+  const other = extra.filter(name => !Object.hasOwn(texts.fields, name));
+  const all = [...known, ...named, ...other];
   return all.length > 0 ? all.join(', ') : NO_FIELDS;
 }
 

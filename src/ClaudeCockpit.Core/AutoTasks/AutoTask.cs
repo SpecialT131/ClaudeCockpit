@@ -1,5 +1,5 @@
 // AutoTask.cs – Eine automatische Aufgabe: Felder, Grenzen, Prüfung, Kennung, Pausieren/Fortsetzen und Speichern
-// Stand: 2026-12-12
+// Stand: 2026-12-16
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Bridge;
@@ -78,6 +78,13 @@ public sealed partial record AutoTask(
     /// gesetzt ⇒ <see cref="NeedsReview"/>.</summary>
     public AutoTaskBeforeClaude? BeforeClaude { get; init; }
 
+    /// <summary>Von Claude vorgeschlagene erlaubte Werkzeuge: wirken nie; erst die Übernahme durch
+    /// den Nutzer in der Prüfung macht sie zu <see cref="AllowedTools"/>. In <c>tasks.json</c> als <c>proposedTools</c> (nur wenn
+    /// nicht leer). Außerhalb der Positionsliste, gespeichert als <see cref="ValueList"/> (zählt zur Gleichheit), Standard leer.
+    /// Invariante: nicht leer ⇒ <see cref="NeedsReview"/>.</summary>
+    public IReadOnlyList<string> ProposedTools { get; init => field = new ValueList(value ?? throw new ArgumentNullException(nameof(ProposedTools))); } =
+        new ValueList([]);
+
     /// <summary>Hat Rechte: Freigabemodus nicht „Nur erlaubte Werkzeuge“ (<see cref="ApprovalMode.Default"/>)
     /// oder mindestens eine Regel. <see cref="ApprovalMode.Inherit"/> zählt, die Kostengrenze nicht (sie begrenzt nur).
     /// Berechnet, ohne Feld – zählt nicht zur Gleichheit.</summary>
@@ -129,41 +136,9 @@ public sealed partial record AutoTask(
             errors["allowedTools"] = $"Höchstens {MaxRules} Regeln.";   // derselbe Satz wie im Formular (AutoTaskStore.Draft)
         else foreach (var rule in AllowedTools)
         {
-            if (string.IsNullOrWhiteSpace(rule))
+            if (RuleError(rule) is { } ruleError)
             {
-                errors["allowedTools"] = "Eine Regel bei „Erlaubte Werkzeuge“ ist leer.";
-                break;
-            }
-            if (rule.Length > MaxRuleChars)
-            {
-                errors["allowedTools"] = $"Eine Regel darf höchstens {MaxRuleChars} Zeichen haben.";
-                break;
-            }
-            if (rule.StartsWith('-'))
-            {
-                errors["allowedTools"] = $"Die Regel „{Short(rule)}“ darf nicht mit „-“ beginnen – Claude hielte sie sonst für eine Option.";
-                break;
-            }
-            if (HasControl(rule, allowText: false))
-            {
-                errors["allowedTools"] = "Eine Regel bei „Erlaubte Werkzeuge“ enthält Steuerzeichen.";
-                break;
-            }
-            if (rule.Contains(','))
-            {
-                errors["allowedTools"] =
-                    $"Die Regel „{Short(rule)}“ enthält ein Komma – alle Regeln gehen durch Kommas getrennt an Claude, deshalb geht das nicht.";
-                break;
-            }
-            if (HasSpaceOutsideParentheses(rule))
-            {
-                errors["allowedTools"] =
-                    $"Die Regel „{Short(rule)}“ enthält Leerraum außerhalb von Klammern – Claude machte daraus mehrere Regeln, deshalb geht das nicht.";
-                break;
-            }
-            if (ForbiddenWordIn(rule) is { } word)
-            {
-                errors["allowedTools"] = $"Die Regel „{Short(rule)}“ enthält „{word}“ – {NeverPassed}.";
+                errors["allowedTools"] = ruleError;
                 break;
             }
         }
@@ -192,6 +167,33 @@ public sealed partial record AutoTask(
 
     /// <summary>Würde <c>Validate</c> diesen Wert für Modell bzw. Effort annehmen (AutoTaskSuggestions)?</summary>
     public static bool IsSafeValue(string value) => SafeValue().IsMatch(value);
+
+    /// <summary>Der Satz, den <see cref="Validate"/> für diese eine Regel unter <c>allowedTools</c> setzt (leer, zu lang, „-“ am
+    /// Anfang, Steuerzeichen, Komma, Leerraum außerhalb von Klammern, verbotenes Wort); sonst null. Sätze unverändert.</summary>
+    public static string? RuleError(string rule)
+    {
+        if (string.IsNullOrWhiteSpace(rule)) return "Eine Regel bei „Erlaubte Werkzeuge“ ist leer.";
+        if (rule.Length > MaxRuleChars) return $"Eine Regel darf höchstens {MaxRuleChars} Zeichen haben.";
+        if (rule.StartsWith('-'))
+            return $"Die Regel „{Short(rule)}“ darf nicht mit „-“ beginnen – Claude hielte sie sonst für eine Option.";
+        if (HasControl(rule, allowText: false)) return "Eine Regel bei „Erlaubte Werkzeuge“ enthält Steuerzeichen.";
+        if (rule.Contains(','))
+            return $"Die Regel „{Short(rule)}“ enthält ein Komma – alle Regeln gehen durch Kommas getrennt an Claude, deshalb geht das nicht.";
+        if (HasSpaceOutsideParentheses(rule))
+            return $"Die Regel „{Short(rule)}“ enthält Leerraum außerhalb von Klammern – Claude machte daraus mehrere Regeln, deshalb geht das nicht.";
+        if (ForbiddenWordIn(rule) is { } word) return $"Die Regel „{Short(rule)}“ enthält „{word}“ – {NeverPassed}.";
+        return null;
+    }
+
+    /// <summary>Prüfung einer von Claude vorgeschlagenen Regel: <see cref="RuleError"/> plus
+    /// Steuerzeichen der Schreibrichtung.</summary>
+    public static string? ProposedRuleError(string rule) =>
+        RuleError(rule) ?? (HasBidiControl(rule) ? "Eine vorgeschlagene Regel enthält Steuerzeichen der Schreibrichtung." : null);
+
+    /// <summary>Steuerzeichen der Schreibrichtung (U+202A–U+202E, U+2066–U+2069); Richtungsmarken U+200E/U+200F ordnen nichts
+    /// um und zählen nicht. Verschoben aus <c>McpTaskEdits</c>.</summary>
+    internal static bool HasBidiControl(string text) =>
+        text.Any(c => c is (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'));
 
     /// <summary>Enthält Steuerzeichen (NUL eingeschlossen); mit <paramref name="allowText"/> sind Tab, CR und LF erlaubt.</summary>
     private static bool HasControl(string text, bool allowText) =>

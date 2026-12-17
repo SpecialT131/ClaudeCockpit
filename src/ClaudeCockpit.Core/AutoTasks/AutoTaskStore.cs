@@ -1,5 +1,5 @@
 // AutoTaskStore.cs – Aufgaben-Datei tasks.json unter einem benannten Mutex: Lesen, Ändern, atomar Schreiben
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Buffers;
 using System.Globalization;
 using System.Text;
@@ -197,7 +197,7 @@ public static partial class AutoTaskStore
                 string? reason;
                 try
                 {
-                    var task = ParseTask(item, out var beforeDropped);
+                    var task = ParseTask(item, out var beforeDropped, out var proposalDropped);
                     reason = ids.Add(task.Id) ? null : "Die Kennung kommt doppelt vor.";
                     if (reason is null)
                     {
@@ -205,6 +205,8 @@ public static partial class AutoTaskStore
                         // nur, wenn die Aufgabe übernommen wird; fester Satz, nie ein Inhalt.
                         if (beforeDropped)
                             warnings.Add($"Eintrag {index} der Aufgaben-Datei: Der gemerkte Stand vor Claudes Änderung wurde übergangen (unlesbar oder ohne „bitte prüfen“).");   // de: Protokoll
+                        if (proposalDropped)
+                            warnings.Add($"Eintrag {index} der Aufgaben-Datei: Die von Claude vorgeschlagenen Werkzeuge wurden übergangen (unlesbar oder ohne „bitte prüfen“).");   // de: Protokoll
                     }
                 }
                 catch (EntryException e)
@@ -250,9 +252,10 @@ public static partial class AutoTaskStore
     /// <summary>Grund, warum ein Eintrag unlesbar ist (deutscher Satz ohne Inhalte der Aufgabe).</summary>
     private sealed class EntryException(string reason) : Exception(reason);
 
-    private static AutoTask ParseTask(JsonElement item, out bool beforeDropped)
+    private static AutoTask ParseTask(JsonElement item, out bool beforeDropped, out bool proposalDropped)
     {
         beforeDropped = false;
+        proposalDropped = false;
         if (item.ValueKind != JsonValueKind.Object) throw new EntryException("Der Eintrag ist kein Objekt.");
 
         var id = Text(Required(item, "id"), "id");
@@ -290,6 +293,12 @@ public static partial class AutoTaskStore
             if (TryParseBefore(rawBefore, task) is { } before) task = task with { BeforeClaude = before };
             else beforeDropped = true;
         }
+        // Vorschlag: nachsichtig wie der Vorstand; ein kaputter wird übergangen.
+        if (Optional(item, "proposedTools") is { } rawProposal)
+        {
+            if (TryParseProposal(rawProposal, task) is { } proposal) task = task with { ProposedTools = proposal };
+            else proposalDropped = true;
+        }
         return task;
     }
 
@@ -323,6 +332,37 @@ public static partial class AutoTaskStore
         catch (InvalidOperationException)
         {
             return null;   // z. B. ein einzelnes Ersatzzeichen (\ud800) in einem Text
+        }
+    }
+
+    /// <summary>Liest <c>proposedTools</c> nachsichtig (Regeln im Kopf): null bei jedem Fehler, nie eine Ausnahme. Gilt nur bei
+    /// „bitte prüfen“, als nicht leere Liste von Zeichenketten, je Regel ohne <see cref="AutoTask.ProposedRuleError"/>, zusammen mit
+    /// den erlaubten höchstens <see cref="AutoTask.MaxRules"/>; Doppel (ordinal) fallen still weg.</summary>
+    private static string[]? TryParseProposal(JsonElement value, AutoTask task)
+    {
+        if (!task.NeedsReview) return null;
+        try
+        {
+            if (value.ValueKind != JsonValueKind.Array) return null;
+            var rules = new List<string>();
+            foreach (var element in value.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.String) return null;
+                var rule = Text(element, "proposedTools");
+                if (AutoTask.ProposedRuleError(rule) is not null) return null;
+                if (!rules.Contains(rule, StringComparer.Ordinal)) rules.Add(rule);
+                if (rules.Count > AutoTask.MaxRules) return null;
+            }
+            if (rules.Count == 0 || task.AllowedTools.Count + rules.Count > AutoTask.MaxRules) return null;
+            return rules.ToArray();
+        }
+        catch (EntryException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 
@@ -537,6 +577,13 @@ public static partial class AutoTaskStore
             writer.WriteBoolean("toastOnDone", before.ToastOnDone);
             writer.WriteBoolean("active", before.Active);
             writer.WriteEndObject();
+        }
+        // Vorschlag: unabhängig von withBeforeClaude (get_task zeigt ihn), nur wenn nicht leer.
+        if (task.ProposedTools.Count > 0)
+        {
+            writer.WriteStartArray("proposedTools");
+            foreach (var rule in task.ProposedTools) writer.WriteStringValue(rule);
+            writer.WriteEndArray();
         }
         more?.Invoke(writer);
         writer.WriteEndObject();

@@ -9,7 +9,7 @@
          Rollfläche .wb-tarea__scroll um Kopf,
          Teilung und leeren Zustand – untereinander rollt sie, die Teilung ist so hoch wie die sichtbare Fläche; unter 640 px kein Pfad-Chip und „Neue Aufgabe“ nur mit Symbol; Ausführerzeile
          ohne Text mit Höhe; Marke „im Auftrag“ (.wb-tmark--hit); leerer Zustand an der Fluchtlinie (24 px).
-  Stand: 2026-12-13
+  Stand: 2026-12-16
 */
 
 /* ---------- Detailseite und Kopf (4.3) ---------- */
@@ -2144,6 +2144,47 @@ fieldset.wb-tform-ffield > legend,
 .wb-tform-rmark {
   color: var(--wb-info);
   font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Vorschlag von Claude im Prüf-Dialog: Abschnitt mit Auswahl je Regel, Hinweisen (Klassen der Regelhinweise
+   .wb-tform-frules/.wb-tform-frule) und dem Haken (.wb-tform-aconfirm) wie im Dialog „Erlauben“; breit mit Symbol, Wort und Warnfarbe. */
+.wb-tform-rprop {
+  max-width: 72ch;
+  margin: var(--wb-space-4) 0 0;
+}
+
+.wb-tform-rprop__title {
+  margin: 0;
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.wb-tform-rprop__ctx {
+  margin: var(--wb-space-1) 0 var(--wb-space-2);
+  color: var(--wb-text-2);
+}
+
+.wb-tform-rprop__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+}
+
+.wb-tform-rprop__item {
+  min-width: 0;
+}
+
+.wb-tform-rprop__broad {
+  margin-left: var(--wb-space-2);
+  color: var(--wb-warn);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.wb-tform-rprop__item > .wb-tform-frules {
+  padding-left: 24px;
 }
 
 .wb-tform-rrow__cell {

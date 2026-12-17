@@ -19,7 +19,7 @@
 //        ein Bestätigungshaken je Dialog mit Sperre allow.confirmLock (fällt zurück bei neuem Breiten, „bitte prüfen“ geht
 //        vor), task-rule-check entprellt und beim Übernehmen ohne vollständige Hinweise (allow.checking, genau ein neuer
 //        Versuch, allow.noAnswer nach 10 s), task-allow mit approval 'auto' und allow.nothing.
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -228,7 +228,7 @@ public sealed class TaskFormTests
             $('tk-f-allowedTools').value, $('tk-f-maxBudgetUsd').value, $('tk-f-toastOnDone').checked, $('tk-f-active').checked],
            ['Erste', 'Prüfe die Lage.', 'C:\\p', 'weekdays', '08:00', 'm-1', 'WebSearch', '2', true, true], 'Felder aus tasks-state');
         eq(['1', '2', '3', '4', '5', '6', '0'].map(d => $('tk-f-day-' + d).checked), [true, true, true, true, true, false, false], 'Wochentage');
-        eq($('tk-f-inherited').textContent, 'bei dir: Nachfragen (nichts eingetragen)', 'geerbter Modus neben „Wie deine Sitzungen“');
+        eq($('tk-f-inherited').textContent, 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“', 'geerbter Modus neben „Wie deine Sitzungen“');
         press($('tk-f-name'), 'Escape');
         eq([formEl.hidden, document.activeElement === editButton], [true, true], 'unverändert: Esc schließt ohne Rückfrage, Fokus zurück');
         editButton.click();
@@ -431,10 +431,10 @@ public sealed class TaskFormTests
         eq(chips('tk-f-model-chips'), ['haiku', 'modell-a'], 'R11-5: Modelle, ohne Doppel');
         eq(chips('tk-f-effort-chips'), ['low', 'hoch'], 'R11-5: Effort');
         eq($('tk-f-inherited').textContent, 'was bei dir gilt, zeigt die Aufgabe nach dem Speichern', 'vor der Antwort der Ersatzsatz');
-        host('task-preview-result', { next: [], describe: 'täglich um 09:00', error: null, inheritedMode: 'bei dir: Nachfragen (nichts eingetragen)' });
-        eq($('tk-f-inherited').textContent, 'bei dir: Nachfragen (nichts eingetragen)', 'R11-2: geerbter Modus aus der Antwort');
+        host('task-preview-result', { next: [], describe: 'täglich um 09:00', error: null, inheritedMode: 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“' });
+        eq($('tk-f-inherited').textContent, 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“', 'R11-2: geerbter Modus aus der Antwort');
         stateMsg([task(A, 'Erste', [], { folder: 'C:\\Arbeit\\X', inheritedMode: 'bei dir: Auto' })], { cockpitFolder: 'C:\\Arbeit\\X' });
-        eq($('tk-f-inherited').textContent, 'bei dir: Nachfragen (nichts eingetragen)', 'Antwort des Hosts geht vor');
+        eq($('tk-f-inherited').textContent, 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“', 'Antwort des Hosts geht vor');
         type('tk-f-folder', 'C:\\Arbeit\\Y');
         eq($('tk-f-inherited').textContent, 'was bei dir gilt, zeigt die Aufgabe nach dem Speichern', 'anderer Ordner: Antwort gilt nicht mehr');
         advance(300);

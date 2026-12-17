@@ -1,6 +1,6 @@
 // tasks-page.js – Seitenlogik des Fensters „Aufgaben“ und
 //                 Baustein des Bereichs „Aufgaben“ der Zentrale
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 import { el, onPress, setText, setAttr, dropAttr, setHidden, setData, placeInOrder, scrollWithin } from './dom.js';
 import { createBannerBar } from './banner-bar.js';
@@ -12,6 +12,7 @@ import {
   taskLine, taskRows, tasksKeyAction, treeStep,
 } from './tasks-format.js';
 import { taskReviewTexts } from './texts/task-review.js';
+import { proposalPending, proposalRows } from './task-review-model.js';
 import { taskRulesTexts } from './texts/task-rules.js';
 
 /** Wartezeit nach der Wahl eines Laufs per Pfeil, bevor task-detail geht (ms). */
@@ -200,6 +201,12 @@ function folderButton(ctx) {
   return detailButton('Ordner', { title: 'Ordner der Aufgabe im Explorer zeigen', action: () => ctx.act.openFolder() });
 }
 
+/** Satz „Claude schlägt n Werkzeuge vor.“ in der Vermerkzeile oder null ohne Vorschlag. */
+function pendingSpan(task) {
+  const text = proposalPending(task, taskReviewTexts);
+  return text === null ? null : el('span', { className: 'tk-dreview__pending', text });
+}
+
 /** Textknopf „Auftrag prüfen …“: öffnet den Prüf-Dialog der Aufgabe; Sperre und Titel aus taskActions(...).review. */
 function reviewButton(task, actions, ctx) {
   const entry = actions && actions.review && typeof actions.review === 'object' ? actions.review : { reason: null, title: taskReviewTexts.entry.title };
@@ -230,7 +237,7 @@ function taskView(task, ctx, actions) {
   const byClaude = claudeNote(task, nowMs);
   const flag = byClaude === null ? null : el('p', { className: 'tk-dflag', text: byClaude, dataset: { tone: 'info' } });
   const review = reviewNote(task) === null ? null
-    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), reviewButton(task, actions, ctx));
+    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), pendingSpan(task), reviewButton(task, actions, ctx));
   return [
     el('div', { className: 'tk-dhead' }, el('h2', { className: 'tk-dtitle', text: line.name }), flag, review, status, missed, metaList(pairs)),
     section('Auftrag', el('pre', { className: 'tk-prompt', text: typeof task.prompt === 'string' ? task.prompt : '' })),
@@ -248,7 +255,7 @@ function waitingView(task, run, ctx, actions) {
   else if (scheduled) pairs.push(['Termin', scheduled]);
   // Fix 1: derselbe Einstieg wie im Detail der Aufgabe.
   const review = reviewNote(task) === null ? null
-    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), reviewButton(task, actions, ctx));
+    : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), pendingSpan(task), reviewButton(task, actions, ctx));
   return [
     el('div', { className: 'tk-dhead' },
       el('h2', { className: 'tk-dtitle', text: `${task.name} · ${scheduled || 'von Hand'}` }),
@@ -1159,7 +1166,7 @@ export function createTasksPage({
       case 'gone': sig = `gone:${selection.key}`; break;
       case 'loading': sig = `load:${selection.key}`; break;
       // Fix 1: Vermerk und Zustand gehören dazu – die Zeile „Auftrag prüfen …“ kommt und geht mit ihnen.
-      case 'waiting': sig = `wait:${selection.key}:${JSON.stringify(model.run)}:${model.task.name}:${reviewNote(model.task) !== null}:${model.task.active === false}`; break;
+      case 'waiting': sig = `wait:${selection.key}:${JSON.stringify(model.run)}:${model.task.name}:${reviewNote(model.task) !== null}:${model.task.active === false}:${JSON.stringify(proposalRows(model.task))}`; break;
       case 'task': {
         const { runs, ...definition } = model.task;
         sig = `task:${JSON.stringify(definition)}`;

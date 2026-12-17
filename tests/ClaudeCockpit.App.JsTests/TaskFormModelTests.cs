@@ -10,7 +10,7 @@
 //        breite Vorschläge aus Ablehnungen (broadFromDenials, nie vorgewählt, ohne die engen),
 //        Regelhinweise je Regeltext (hintsFromDenials) und ihre Texte in der Folge der Codes (hintTexts, Unbekanntes übergangen).
 //        needsConfirm (breit oder Auto → true, fehlender Eintrag → null, sonst false).
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class TaskFormModelTests
@@ -226,7 +226,7 @@ public sealed class TaskFormModelTests
         const tasks = [
           { id: 'a', folder: 'C:\\Projekte\\A', model: 'm-1', effort: 'hoch', inheritedMode: 'bei dir: volle Rechte ohne Rückfrage (bypassPermissions)' },
           { id: 'b', folder: 'c:/projekte/a/', model: ' m-1 ', effort: null, inheritedMode: null },
-          { id: 'c', folder: 'D:\\B', model: 'm-2', effort: '', inheritedMode: 'bei dir: Nachfragen (nichts eingetragen)' },
+          { id: 'c', folder: 'D:\\B', model: 'm-2', effort: '', inheritedMode: 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“' },
           null,
         ];
         eq(valueSuggestions(tasks, 'model'), ['m-1', 'm-2'], 'Modelle aus den Aufgaben, je einmal');
@@ -236,7 +236,7 @@ public sealed class TaskFormModelTests
         eq(valueSuggestions(tasks, 'model', 20, ['haiku', ' m-2 ', 5, '']), ['haiku', 'm-2', 'm-1'], 'Vorschläge des Hosts zuerst, ohne Doppel');
         eq(valueSuggestions(null, 'effort', 20, ['low']), ['low'], 'nur Vorschläge des Hosts');
         eq(inheritedFor(tasks, 'C:\\PROJEKTE\\A\\'), 'bei dir: volle Rechte ohne Rückfrage (bypassPermissions)', 'gleicher Ordner (Schreibweise egal)');
-        eq(inheritedFor(tasks, 'D:\\B'), 'bei dir: Nachfragen (nichts eingetragen)', 'anderer Ordner');
+        eq(inheritedFor(tasks, 'D:\\B'), 'bei dir: Nachfragen (nichts eingetragen); im Lauf wie „Nur erlaubte Werkzeuge“', 'anderer Ordner');
         eq(inheritedFor(tasks, 'E:\\neu'), null, 'unbekannt');
         eq(inheritedFor(tasks, ''), null, 'ohne Ordner');
         eq(APPROVAL_CHOICES.map(a => a.value), ['inherit', 'default', 'acceptEdits', 'auto'], 'nie bypassPermissions');

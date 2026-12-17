@@ -1,5 +1,5 @@
 // task-form.js – Formular des Fensters „Aufgaben“ und „Erlauben und erneut starten“
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 
 import { el, onPress, setText, setAttr, dropAttr, setHidden, setData, scrollWithin } from './dom.js';
 import { windowKeyAction } from './cockpit-keys.js';
@@ -467,7 +467,7 @@ export function createTaskForm(api) {
     showNotice: (node, text, tone) => showNotice(node, text, tone),
     hideNotice: node => hideNotice(node),
     onClose: () => requestClose(),
-    onEdit: task => editFromReview(task),
+    onEdit: (task, rules) => editFromReview(task, rules),
   });
 
   // ---------- Rückfrage „Änderungen verwerfen?“ ----------
@@ -1394,9 +1394,20 @@ export function createTaskForm(api) {
     let draft;
     let title;
     let intro = '';
+    let added = [];
     if (request.mode === 'edit' && request.task && typeof request.task === 'object') {
       draft = draftFromTask(request.task);
       title = look.editTitle(str(request.task.name));
+      // Werkzeug-Vorschläge: aus dem Prüf-Dialog (addRules) kommen die gewählten Regeln hinten ins Feld, Speichern gilt als geprüft;
+      // direkt geöffnet (addRules fehlt) sagt der Vorspann, dass Speichern den Vorschlag verwirft. Der Vergleich der Änderungen (initialKey) bleibt der ohne die Regeln.
+      const hasProposal = Array.isArray(request.task.proposal) && request.task.proposal.length > 0;
+      if (Array.isArray(request.addRules) && request.addRules.length > 0) {
+        const have = new Set(draft.allowedTools.split('\n').map(rule => rule.trim()).filter(Boolean));
+        added = request.addRules.filter((rule, i, all) => !have.has(rule) && all.indexOf(rule) === i);
+        intro = taskReviewTexts.proposal.formAdded({ n: request.addRules.length });
+      } else if (hasProposal) {
+        intro = taskReviewTexts.proposal.formDrops;
+      }
     } else if (request.mode === 'prefill' && request.task && typeof request.task === 'object') {
       draft = draftFromTask({ ...request.task, id: null });
       title = 'Neue Aufgabe aus Claudes Planung';
@@ -1426,6 +1437,7 @@ export function createTaskForm(api) {
     for (const key of chipSets.keys()) markChips(key);
     updateInherited();
     initialKey = draftKey(readDraft());
+    if (added.length > 0) writeDraft({ ...draft, allowedTools: [draft.allowedTools, ...added].filter(Boolean).join('\n') });
     previewWant = -1;
     renderPreview({ describe: '', next: [], note: null });
     show(formPanel);
@@ -1491,11 +1503,11 @@ export function createTaskForm(api) {
    * „Bearbeiten …“ im Prüf-Dialog: schließt ihn ohne api.onClosed und ohne Rückgabe des Fokus und öffnet sofort das Formular mit
    * dem aktuellen Eintrag; der Platz bleibt offen, der Hintergrund gesperrt, das Rückkehrziel des Fokus bleibt das des Dialogs.
    */
-  function editFromReview(task) {
+  function editFromReview(task, rules) {
     if (mode !== 'review' || !task || typeof task !== 'object') return;
     review.close();
     mode = null;
-    openForm({ mode: 'edit', task });
+    openForm({ mode: 'edit', task, addRules: Array.isArray(rules) ? rules.filter(rule => typeof rule === 'string' && rule !== '') : [] });
     if (pendingPrefill) showNotice(formNotice, PREFILL_WAITING, 'info'); // der wartende Vorschlag bleibt sichtbar
   }
 

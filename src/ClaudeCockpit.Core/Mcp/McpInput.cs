@@ -1,5 +1,5 @@
 // McpInput.cs – Eingaben der Werkzeuge von „cockpit-aufgaben“ nach dem Schema des Katalogs prüfen und lesen
-// Stand: 2026-12-02
+// Stand: 2026-12-17
 using System.Text.Json;
 using ClaudeCockpit.Core.Text;
 
@@ -34,6 +34,26 @@ public sealed class McpArgs
         }
         : null;
 
+    /// <summary>Die Texte einer Liste (Kopien); null, wenn das Feld fehlt, keine Liste ist oder ein Element kein Text ist.</summary>
+    public IReadOnlyList<string>? Texts(string key)
+    {
+        if (!_values.TryGetValue(key, out var value) || value.ValueKind != JsonValueKind.Array) return null;
+        var list = new List<string>();
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String) return null;
+            try
+            {
+                list.Add(item.GetString()!);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;   // einzelnes Ersatzzeichen
+            }
+        }
+        return list;
+    }
+
     /// <summary>Das Feld ist da (auch mit null).</summary>
     public bool Has(string key) => _values.ContainsKey(key);
 
@@ -44,9 +64,9 @@ public sealed class McpArgs
 /// <summary>Prüft Eingaben nach dem Schema des Werkzeugs (Regeln im Kopf der Datei).</summary>
 public static class McpInput
 {
-    /// <summary>Schlüsselwörter, die McpInput deutet (und die der Katalog allein nutzen darf).</summary>
+    /// <summary>Schlüsselwörter, die der Katalog nutzen darf: McpInput deutet die meisten; items, minItems und maxItems nimmt es nur an (keine Auswertung).</summary>
     internal static readonly string[] Keywords =
-        ["type", "properties", "required", "additionalProperties", "minimum", "maximum", "maxLength", "description"];
+        ["type", "properties", "required", "additionalProperties", "minimum", "maximum", "maxLength", "description", "items", "minItems", "maxItems"];
 
     /// <summary>Felder für Rechte oder Ordner, die Claude nie setzen darf; auf oberster Ebene mit eigenem Satz.</summary>
     internal static readonly string[] RightsFields =

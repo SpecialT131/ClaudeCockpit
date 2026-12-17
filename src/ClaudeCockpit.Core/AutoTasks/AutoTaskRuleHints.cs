@@ -1,5 +1,5 @@
 // AutoTaskRuleHints.cs – Einstufung von Regeln für --allowedTools als Codes (nie Texte, nie eine Sperre)
-// Stand: 2026-12-16
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Config;
 
 namespace ClaudeCockpit.Core.AutoTasks;
@@ -29,18 +29,19 @@ public static class AutoTaskRuleHints
         ArgumentNullException.ThrowIfNull(rule);
         var (name, spec) = Split(rule);
         var isMcp = name.StartsWith(McpPrefix, StringComparison.Ordinal);
+        var starSpec = spec is not null && IsStarsOnly(spec);
 
         if (IsUnanchored(name)) return new(rule, new ValueList([Unanchored]), false);
         if (isMcp && spec is not null) return new(rule, new ValueList([McpSpecifier]), false);
 
         var codes = new List<string>();
         var broad = false;
-        if (name is "Read" or "Edit" or "Write" or "NotebookEdit" && spec == "*") codes.Add(WorkdirOnly);
-        if (name is "Write" or "NotebookEdit" or "MultiEdit" or "Glob" or "Grep" && spec is not (null or "*")) codes.Add(PathIgnored);
-        if (name is "Bash" or "PowerShell" && spec is null or "*") { codes.Add(BroadShell); broad = true; }
+        if (name is "Read" or "Edit" or "Write" or "NotebookEdit" && starSpec) codes.Add(WorkdirOnly);
+        if (name is "Write" or "NotebookEdit" or "MultiEdit" or "Glob" or "Grep" && spec is not null && !starSpec) codes.Add(PathIgnored);
+        if (name is "Bash" or "PowerShell" && (spec is null || starSpec)) { codes.Add(BroadShell); broad = true; }
         if (spec is null && isMcp && IsBroadMcpName(name)) { codes.Add(BroadMcp); broad = true; }
-        if (name is "Edit" or "Write" or "NotebookEdit" && spec is null) { codes.Add(BroadFiles); broad = true; }
-        if (name == "WebFetch" && spec is null or "domain:*") { codes.Add(BroadWeb); broad = true; }
+        if (name is "Edit" or "Write" or "NotebookEdit" && (spec is null || IsRootWide(spec))) { codes.Add(BroadFiles); broad = true; }
+        if (name == "WebFetch" && (spec is null || IsStarDomain(spec))) { codes.Add(BroadWeb); broad = true; }
         if (spec is null && IsConnectorTool(name)) codes.Add(Connector);
         if (name == "SubagentHandback" && spec is null) { codes.Add(HandbackReview); broad = true; }
         return new(rule, new ValueList(codes), broad);
@@ -66,6 +67,28 @@ public static class AutoTaskRuleHints
             }
         }
         return null;
+    }
+
+    // Nur „*“ und Leerraum (nicht leer): `*`, `**`, `* *` – für Bash/PowerShell wie „(*)“, für Dateiwerkzeuge wie „(*)“ (Arbeitsordner).
+    private static bool IsStarsOnly(string spec)
+    {
+        var t = spec.Trim();
+        return t.Length > 0 && t.All(c => c == '*' || char.IsWhiteSpace(c));
+    }
+
+    // An der Wurzel („//“) oder im Home („~“) verankert und danach nur „*“, „/“, „\“: `//**`, `//*`, `~/**`, `//` – überall bzw. im ganzen Home.
+    private static bool IsRootWide(string spec)
+    {
+        var t = spec.Trim();
+        var rest = t.StartsWith("//", StringComparison.Ordinal) ? t[2..] : t.StartsWith('~') ? t[1..] : null;
+        return rest is not null && rest.All(c => c is '*' or '/' or '\\');
+    }
+
+    // „domain:“ mit einer Domain nur aus „*“ (`domain:*`, `domain:**`).
+    private static bool IsStarDomain(string spec)
+    {
+        const string prefix = "domain:";
+        return spec.StartsWith(prefix, StringComparison.Ordinal) && IsStarsOnly(spec[prefix.Length..]);
     }
 
     private static (string Name, string? Spec) Split(string rule)

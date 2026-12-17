@@ -9,7 +9,7 @@
          Vorschau; Freigabemodus als Auswahl mit Erklärung) und Fuß mit „Abbrechen“ vor „Speichern“; „Erlauben und erneut starten“ im
          selben Rahmen mit der Liste der Regeln; ebenso der Prüf-Dialog „Auftrag prüfen“; die Rückfrage
          „Änderungen verwerfen?“ wie #tk-confirm. Das DOM baut tasks-page.js bzw. task-form.js und task-review.js. tasks.html lädt tokens, cockpit, markdown-detail und diese Datei.
-  Stand: 2026-12-13
+  Stand: 2026-12-17
 */
 
 html:not([data-theme]) .tk-app {
@@ -459,6 +459,7 @@ html:not([data-theme]) .tk-app {
 
 .tk-dreview {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--wb-space-2);
   margin: var(--wb-space-1) 0 var(--wb-space-2);
@@ -472,6 +473,12 @@ html:not([data-theme]) .tk-app {
 
 .tk-dreview[data-tone="warn"] {
   color: var(--wb-warn);
+}
+
+/* der Satz zum Vorschlag bricht um, statt Knöpfe zu verdrängen. */
+.tk-dreview__pending {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tk-meta {
@@ -1398,6 +1405,47 @@ fieldset.tk-ffield > legend,
 .tk-rmark {
   color: var(--wb-info);
   font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+/* Vorschlag von Claude im Prüf-Dialog: Abschnitt mit Auswahl je Regel, Hinweisen (Klassen der Regelhinweise
+   .tk-frules/.tk-frule) und dem Haken (.tk-aconfirm) wie im Dialog „Erlauben“; breit mit Symbol, Wort und Warnfarbe. */
+.tk-rprop {
+  max-width: 72ch;
+  margin: var(--wb-space-4) 0 0;
+}
+
+.tk-rprop__title {
+  margin: 0;
+  color: var(--wb-text);
+  font: 600 var(--wb-fs-label)/var(--wb-lh-label) var(--wb-font-head);
+}
+
+.tk-rprop__ctx {
+  margin: var(--wb-space-1) 0 var(--wb-space-2);
+  color: var(--wb-text-2);
+}
+
+.tk-rprop__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+}
+
+.tk-rprop__item {
+  min-width: 0;
+}
+
+.tk-rprop__broad {
+  margin-left: var(--wb-space-2);
+  color: var(--wb-warn);
+  font: var(--wb-fs-caption)/var(--wb-lh-caption) var(--wb-font-small);
+}
+
+.tk-rprop__item > .tk-frules {
+  padding-left: 24px;
 }
 
 .tk-rrow__cell {

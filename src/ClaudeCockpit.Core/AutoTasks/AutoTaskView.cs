@@ -1,6 +1,6 @@
 // AutoTaskView.cs – Zustand und Detail für das Fenster „Aufgaben“ (tasks-state, task-run-detail, task-preview-result,
 //                   task-prefill) als reine Abbildung
-// Stand: 2026-12-16
+// Stand: 2026-12-17
 using System.Globalization;
 using System.Text.Json.Serialization;
 using ClaudeCockpit.Core.Launch;
@@ -42,12 +42,12 @@ public sealed record AutoTaskBeforeClaudeView(string Name, string Prompt, AutoTa
 
 /// <summary>Eine Aufgabe im Zustand des Fensters: Definition, Termine, geerbter Modus, Läufe; dazu die Vermerke:
 /// <c>ClaudeChangedAt</c> „von Claude“ als ISO in Ortszeit auf die Sekunde (null = kein Vermerk), <c>NeedsReview</c>
-/// „bitte prüfen“.</summary>
+/// „bitte prüfen“, <c>Proposal</c> die Einstufung der vorgeschlagenen Werkzeuge (null = kein Vorschlag).</summary>
 public sealed record AutoTaskTaskView(string Id, string Name, string Prompt, string Folder, AutoTaskScheduleView Schedule,
     string? Model, string? Effort, string Approval, IReadOnlyList<string> AllowedTools, decimal? MaxBudgetUsd, int MaxMinutes,
     bool ToastOnDone, bool Active, string Describe, IReadOnlyList<string> NextRuns, string? InheritedMode, int Missed,
     string? MissedNote, IReadOnlyList<AutoTaskRunView> Runs, string? ClaudeChangedAt = null, bool NeedsReview = false,
-    AutoTaskBeforeClaudeView? BeforeClaude = null);
+    AutoTaskBeforeClaudeView? BeforeClaude = null, IReadOnlyList<AutoTaskRuleHint>? Proposal = null);
 
 /// <summary>Zustand des Fensters (<c>tasks-state</c>); <c>Warnings</c> = Warnungen der Aufgaben-Datei
 /// (<see cref="AutoTaskFile.Warnings"/>, ohne Inhalte der Aufgaben). <c>CockpitFolder</c> = Arbeitsordner dieses Cockpits, <c>Suggestions</c> = Vorschläge für Modell und Effort; beides
@@ -88,7 +88,7 @@ public static class AutoTaskView
 
     private const int MaxModeChars = 64;
 
-    /// <summary>Fix Aufgaben-Ablehnungen: hinter „Nachfragen“ (wirksames default oder nichts eingetragen) – ein Lauf
+    /// <summary>Fix Aufgaben-Ablehnungen: hinter „Nachfragen“ (wirksames default oder manual [Alias] oder nichts eingetragen) – ein Lauf
     /// mit -p fragt nie, er lehnt ab.</summary>
     private const string InRunSuffix = "; im Lauf wie „Nur erlaubte Werkzeuge“";
 
@@ -121,7 +121,8 @@ public static class AutoTaskView
                 next.Select(t => Iso(t, zone)).ToArray(),
                 task.Approval == ApprovalMode.Inherit ? InheritedModeText(input.Permission) : null,
                 input.Missed, AutoTaskRunPolicy.MissedNote(input.Missed), runs.ToArray(),
-                IsoOf(task.ClaudeChangedAt, zone), task.NeedsReview, BeforeView(task.BeforeClaude)));
+                IsoOf(task.ClaudeChangedAt, zone), task.NeedsReview, BeforeView(task.BeforeClaude),
+                task.ProposedTools.Count > 0 ? AutoTaskRuleHints.Of(task.ProposedTools) : null));
         }
         return new AutoTaskStateView(runnerName, first is { } f ? Iso(f, zone) : null, views.ToArray(), warnings.ToArray());
     }
@@ -185,7 +186,7 @@ public static class AutoTaskView
         if (permission is null) return "bei dir: unbekannt";
         if (permission.Mode is not { } mode) return "bei dir: Nachfragen (nichts eingetragen)" + InRunSuffix;
         var word = ModeWord(mode);
-        var inRun = mode == "default" ? InRunSuffix : "";
+        var inRun = mode is "default" or "manual" ? InRunSuffix : "";
         if (permission.Configured is { } configured)
         {
             var why = permission.Source is PermissionDefaults.SourceLocal or PermissionDefaults.SourceProject
@@ -256,7 +257,7 @@ public static class AutoTaskView
 
     private static string? ModeWord(string mode) => mode switch
     {
-        "default" => "Nachfragen",
+        "default" or "manual" => "Nachfragen", // manual: Alias für default (https://code.claude.com/docs/en/permission-modes, „Available modes“; …/cli-reference, --permission-mode)
         "acceptEdits" => "Dateien ändern erlaubt",
         "plan" => "nur planen",
         "auto" => "Auto mit Claudes Prüfer",

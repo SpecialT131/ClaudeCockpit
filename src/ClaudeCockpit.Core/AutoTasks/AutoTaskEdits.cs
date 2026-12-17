@@ -1,5 +1,5 @@
 // AutoTaskEdits.cs – Änderungen an der Aufgabenliste aus dem Fenster „Aufgaben“: speichern, pausieren/fortsetzen, prüfen, entfernen
-// Stand: 2026-12-13
+// Stand: 2026-12-16
 using ClaudeCockpit.Core.Bridge;
 
 namespace ClaudeCockpit.Core.AutoTasks;
@@ -71,7 +71,7 @@ public static class AutoTaskEdits
                 return tasks;
             }
             var resumed = task.WithActive(true, now);
-            result = seen ? resumed with { ClaudeChangedAt = null, NeedsReview = false, BeforeClaude = null } : resumed;
+            result = seen ? resumed with { ClaudeChangedAt = null, NeedsReview = false, BeforeClaude = null, ProposedTools = [] } : resumed;
         }
         else
         {
@@ -91,7 +91,14 @@ public static class AutoTaskEdits
     /// <param name="invalidFields">Nur bei <see cref="AutoTaskReviewResult.BeforeInvalid"/>: die Felder des Vorstands, die
     /// heute nicht gelten (je einmal, ordinal sortiert, nie leer); sonst leer.</param>
     public static IReadOnlyList<AutoTask> Review(IReadOnlyList<AutoTask> tasks, string taskId, AutoTaskReviewAction action,
-        DateTimeOffset? reviewedClaudeChange, DateTimeOffset now, out AutoTaskReviewResult result, out IReadOnlyList<string> invalidFields)
+        DateTimeOffset? reviewedClaudeChange, DateTimeOffset now, out AutoTaskReviewResult result, out IReadOnlyList<string> invalidFields) =>
+        Review(tasks, taskId, action, reviewedClaudeChange, null, now, out result, out invalidFields);
+
+    /// <summary>Wie oben, mit den Regeln, die der Nutzer aus Claudes Vorschlag gewählt hat.
+    /// <paramref name="tools"/> gilt nur bei <see cref="AutoTaskReviewAction.Activate"/>; null oder leer übernimmt nichts.</summary>
+    public static IReadOnlyList<AutoTask> Review(IReadOnlyList<AutoTask> tasks, string taskId, AutoTaskReviewAction action,
+        DateTimeOffset? reviewedClaudeChange, IReadOnlyList<string>? tools, DateTimeOffset now, out AutoTaskReviewResult result,
+        out IReadOnlyList<string> invalidFields)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         ArgumentNullException.ThrowIfNull(taskId);
@@ -117,6 +124,26 @@ public static class AutoTaskEdits
         if (action == AutoTaskReviewAction.Activate)
         {
             reviewed = task.WithActive(true, now);   // schon aktiv → ActiveSince bleibt
+            if (tools is { Count: > 0 })
+            {
+                // jede gewählte Regel muss (ordinal) im gespeicherten Vorschlag stehen, sonst hat Claude ihn
+                // inzwischen ersetzt oder es gab keinen – dann veraltet, nichts geschrieben.
+                if (tools.Any(t => !task.ProposedTools.Contains(t, StringComparer.Ordinal)))
+                {
+                    result = AutoTaskReviewResult.Stale;
+                    return tasks;
+                }
+                // Vorschlagsfolge, hinten angehängt; schon Erlaubtes bleibt, wo es ist.
+                var chosen = task.ProposedTools.Where(p => tools.Contains(p, StringComparer.Ordinal)
+                    && !task.AllowedTools.Contains(p, StringComparer.Ordinal)).Distinct(StringComparer.Ordinal);
+                reviewed = reviewed with { AllowedTools = [.. task.AllowedTools, .. chosen] };
+                if (reviewed.Validate().ContainsKey("allowedTools"))
+                {
+                    result = AutoTaskReviewResult.BeforeInvalid;
+                    invalidFields = ["allowedTools"];
+                    return tasks;
+                }
+            }
         }
         else if (action == AutoTaskReviewAction.Dismiss)
         {
@@ -143,7 +170,7 @@ public static class AutoTaskEdits
 
         result = AutoTaskReviewResult.Done;
         var list = tasks.ToList();
-        list[index] = reviewed with { ClaudeChangedAt = null, NeedsReview = false, BeforeClaude = null };
+        list[index] = reviewed with { ClaudeChangedAt = null, NeedsReview = false, BeforeClaude = null, ProposedTools = [] };
         return list;
     }
 

@@ -73,6 +73,7 @@ public sealed class McpTaskReader(McpContext context)
                 {
                     w.WriteNull("lastRun");
                 }
+                w.WriteNumber("proposedToolCount", task.Proposal?.Count ?? 0);
                 w.WriteEndObject();
             }
             w.WriteEndArray();

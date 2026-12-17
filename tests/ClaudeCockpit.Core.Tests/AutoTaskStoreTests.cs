@@ -1,5 +1,5 @@
 // AutoTaskStoreTests.cs – Aufgabe (AutoTask) und Aufgaben-Datei tasks.json unter einem benannten Mutex (AutoTaskStore)
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -1278,5 +1278,209 @@ public sealed class AutoTaskStoreTests
         Assert.True(earlier);
         AutoTaskEdits.SetActive([review], review.Id, true, now, shown.AddTicks(9_999_999), out _, out var sameSecond);
         Assert.False(sameSecond);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // RuleError, ProposedRuleError, ProposedTools in Gleichheit und Datei
+
+    public static TheoryData<string> RuleCases => new()
+    {
+        "", new string('a', 501), "-x", "Bash(a,b)", "Read Bash", "Bash(--settings x)", "Re\u0001ad", "bypassPermissions", "Read",
+    };
+
+    [Theory]
+    [MemberData(nameof(RuleCases))]
+    public void RuleError_liefert_denselben_Satz_wie_Validate(string rule)
+    {
+        var errors = Sample() with { AllowedTools = [rule] };
+        var expected = errors.Validate().GetValueOrDefault("allowedTools");
+        Assert.Equal(expected, AutoTask.RuleError(rule));
+    }
+
+    [Fact]
+    public void RuleError_nennt_nur_den_Fehler_der_Regel()
+    {
+        Assert.Null(AutoTask.RuleError("Bash(git log *)"));
+        Assert.NotNull(AutoTask.RuleError("Bash(a,b)"));
+        Assert.Null(AutoTask.ProposedRuleError("Bash(git log *)"));
+        Assert.NotNull(AutoTask.ProposedRuleError("Read\u202e"));
+        Assert.Equal("Eine vorgeschlagene Regel enthält Steuerzeichen der Schreibrichtung.", AutoTask.ProposedRuleError("Read\u2066"));
+        Assert.Equal(AutoTask.RuleError("a,b"), AutoTask.ProposedRuleError("a,b"));
+    }
+
+    [Fact]
+    public void Vorschlag_zaehlt_zur_Gleichheit()
+    {
+        var a = ReviewTask() with { ProposedTools = ["A"] };
+        Assert.NotEqual(ReviewTask(), a);
+        Assert.NotEqual(a, ReviewTask() with { ProposedTools = ["B"] });
+        Assert.Equal(a, ReviewTask() with { ProposedTools = new List<string> { "A" } });
+        Assert.Empty(Sample().ProposedTools);
+        Assert.Throws<ArgumentNullException>(() => Sample() with { ProposedTools = null! });
+    }
+
+    [Fact]
+    public void Vorschlag_hin_und_zurueck()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        var withBefore = ReviewTask() with
+        {
+            BeforeClaude = AutoTaskBeforeClaude.Of(Sample() with { Model = "sonnet" }),
+            ProposedTools = ["Read", "Bash(git log *)"],
+        };
+        var noBefore = ReviewTask() with { Id = "0000000b", ProposedTools = ["Read", "Bash(git log *)"] };
+
+        Assert.NotNull(AutoTaskStore.Update(path, _ => [withBefore, noBefore], Wait, NewMutexName()));
+
+        var read = AutoTaskStore.Read(path);
+        Assert.Empty(read.Warnings);
+        Assert.Equal([withBefore, noBefore], read.Tasks);
+        var items = JsonNode.Parse(File.ReadAllText(path))!["tasks"]!.AsArray();
+        Assert.Equal(["needsReview", "beforeClaude", "proposedTools"], items[0]!.AsObject().Select(p => p.Key).TakeLast(3));
+        Assert.Equal(["changedAt", "needsReview", "proposedTools"], items[1]!.AsObject().Select(p => p.Key).TakeLast(3));
+        Assert.Equal(["Read", "Bash(git log *)"], items[1]!["proposedTools"]!.AsArray().Select(n => (string)n!));
+        Assert.Equal(1, (int)JsonNode.Parse(File.ReadAllText(path))!["version"]!);
+    }
+
+    [Fact]
+    public void Ohne_Vorschlag_kein_neuer_Schluessel()
+    {
+        Assert.False(JsonOf(ReviewTask()).ContainsKey("proposedTools"));
+        Assert.False(JsonOf(Sample()).ContainsKey("proposedTools"));
+    }
+
+    [Fact]
+    public void Datei_ohne_Vorschlag_bleibt_bytegleich()
+    {
+        // eine Datei aus 1.4.3 (changedBy, needsReview, beforeClaude) bleibt Byte für Byte gleich.
+        var review = ReviewTask() with { BeforeClaude = AutoTaskBeforeClaude.Of(Sample() with { Model = "sonnet" }) };
+        var other = Sample("0000000b", "Zweite");
+        using var dir = new TempDir();
+
+        // Von Hand geschrieben (kompakt): unverändert zurückgeben schreibt nichts.
+        var handPath = dir.Combine("hand.json");
+        var hand = new UTF8Encoding(false).GetBytes(FileText(Compact(JsonOf(review)), Compact(JsonOf(other))));
+        File.WriteAllBytes(handPath, hand);
+        var read = AutoTaskStore.Read(handPath);
+        Assert.Empty(read.Warnings);
+        Assert.Equal([review, other], read.Tasks);
+        Assert.NotNull(AutoTaskStore.Update(handPath, l => l, Wait, NewMutexName()));
+        Assert.Equal(hand, File.ReadAllBytes(handPath));
+
+        // Vom Schreiber erzeugt: die Änderung an einer anderen Aufgabe lässt die erste Byte für Byte gleich.
+        var path = dir.Combine("tasks.json");
+        Assert.NotNull(AutoTaskStore.Update(path, _ => [review, other], Wait, NewMutexName()));
+        var before = File.ReadAllBytes(path);
+        Assert.NotNull(AutoTaskStore.Update(path, l => l, Wait, NewMutexName()));
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.NotNull(AutoTaskStore.Update(path, l => [l[0], l[1] with { Name = "Dritte" }], Wait, NewMutexName()));
+        var after = File.ReadAllBytes(path);
+        var text = new UTF8Encoding(false).GetString(before);
+        var boundary = new UTF8Encoding(false).GetByteCount(text[..text.IndexOf("\"0000000b\"", StringComparison.Ordinal)]);
+        Assert.Equal(before[..boundary], after[..boundary]);
+        Assert.DoesNotContain("proposedTools", new UTF8Encoding(false).GetString(after));
+    }
+
+    private const string ProposalWarning =
+        "Eintrag 1 der Aufgaben-Datei: Die von Claude vorgeschlagenen Werkzeuge wurden übergangen (unlesbar oder ohne „bitte prüfen“).";
+
+    public static TheoryData<string, bool> BrokenProposals => new()
+    {
+        { "\"Read\"", true },
+        { "[]", true },
+        { "[\"\"]", true },
+        { "[\"a,b\"]", true },
+        { "[1]", true },
+        { "[" + string.Join(",", Enumerable.Range(0, 101).Select(i => $"\"Tool{i}\"")) + "]", true },
+        { "[\"Read\"]", false },
+        { """["Read\u202e"]""", true },
+    };
+
+    [Fact]
+    public void Vorschlag_null_gilt_als_keiner_ohne_Warnung()   // wie beforeClaude „fehlt oder null = keiner“
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        File.WriteAllText(path, FileText(Compact(JsonOf(ReviewTask()))[..^1] + ",\"proposedTools\":null}"), new UTF8Encoding(false));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Single(read.Tasks);
+        Assert.Empty(read.Tasks[0].ProposedTools);
+        Assert.True(read.Tasks[0].NeedsReview);
+        Assert.Empty(read.Warnings);
+    }
+
+    [Theory]
+    [MemberData(nameof(BrokenProposals))]
+    public void Kaputter_Vorschlag_wird_uebergangen(string raw, bool needsReview)
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        var node = JsonOf(ReviewTask());
+        if (!needsReview) node.Remove("needsReview");
+        File.WriteAllText(path, FileText(Compact(node)[..^1] + ",\"proposedTools\":" + raw + "}"), new UTF8Encoding(false));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Single(read.Tasks);
+        Assert.Empty(read.Tasks[0].ProposedTools);
+        Assert.Equal(needsReview, read.Tasks[0].NeedsReview);
+        Assert.Equal([ProposalWarning], read.Warnings);
+        Assert.NotNull(AutoTaskStore.Update(path, l => [l[0] with { Name = "Geändert" }], Wait, NewMutexName()));
+        Assert.DoesNotContain("proposedTools", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Vorschlag_ueber_der_Grenze_mit_erlaubten_wird_uebergangen()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        var allowed = Enumerable.Range(0, 60).Select(i => $"Allowed{i}").ToArray();
+        var node = JsonOf(ReviewTask() with { AllowedTools = allowed });
+        var raw = "[" + string.Join(",", Enumerable.Range(0, 41).Select(i => $"\"Tool{i}\"")) + "]";
+        File.WriteAllText(path, FileText(Compact(node)[..^1] + ",\"proposedTools\":" + raw + "}"), new UTF8Encoding(false));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Empty(read.Tasks[0].ProposedTools);
+        Assert.Equal([ProposalWarning], read.Warnings);
+
+        // Genau an der Grenze (60 + 40) wird gelesen.
+        raw = "[" + string.Join(",", Enumerable.Range(0, 40).Select(i => $"\"Tool{i}\"")) + "]";
+        File.WriteAllText(path, FileText(Compact(node)[..^1] + ",\"proposedTools\":" + raw + "}"), new UTF8Encoding(false));
+        read = AutoTaskStore.Read(path);
+        Assert.Empty(read.Warnings);
+        Assert.Equal(40, read.Tasks[0].ProposedTools.Count);
+    }
+
+    [Fact]
+    public void Doppelte_Regeln_im_Vorschlag_fallen_still_weg()
+    {
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        File.WriteAllText(path, FileText(Compact(JsonOf(ReviewTask()))[..^1] + ",\"proposedTools\":[\"Read\",\"Read\",\"read\"]}"), new UTF8Encoding(false));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Empty(read.Warnings);
+        Assert.Equal(["Read", "read"], read.Tasks[0].ProposedTools);
+    }
+
+    [Fact]
+    public void Kaputter_Vorschlag_einer_uebergangenen_Aufgabe_warnt_nicht_zusaetzlich()
+    {
+        // Doppelte Kennung: die zweite Aufgabe wird nicht übernommen, ihre Warnung ist nur die der Kennung.
+        using var dir = new TempDir();
+        var path = dir.Combine("tasks.json");
+        var entry = Compact(JsonOf(ReviewTask()));
+        var broken = entry[..^1] + ",\"proposedTools\":\"Read\"}";
+        File.WriteAllText(path, FileText(entry, broken), new UTF8Encoding(false));
+
+        var read = AutoTaskStore.Read(path);
+
+        Assert.Single(read.Tasks);
+        Assert.DoesNotContain(read.Warnings, w => w.Contains("vorgeschlagenen", StringComparison.Ordinal));
     }
 }

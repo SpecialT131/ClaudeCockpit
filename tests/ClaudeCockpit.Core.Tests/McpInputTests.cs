@@ -4,7 +4,7 @@
 //        Felder für Rechte oder Ordner, fehlende Pflichtfelder, falsche Typen, Grenzen aus minimum,
 //        maximum und maxLength (in string.Length), null für Modell und Effort. Fehler sind Sätze für Claude, keine
 //        Ausnahmen; das Protokoll nennt nur bekannte Feldnamen.
-// Stand: 2026-11-18
+// Stand: 2026-12-16
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ClaudeCockpit.Core.Mcp;
@@ -102,7 +102,7 @@ public sealed class McpInputTests
     [InlineData("folder")]
     public void Feld_fuer_Rechte_nennt_den_Owner(string key)
     {
-        const string Owner = "Freigabemodus, erlaubte Werkzeuge, Kostengrenze und Ordner ändert nur der Owner im Fenster „Aufgaben“.";
+        const string Owner = "Freigabemodus, erlaubte Werkzeuge, Kostengrenze und Ordner ändert nur der Owner im Fenster „Aufgaben“. Erlaubte Werkzeuge kannst du mit proposed_tools nur vorschlagen.";
         Assert.Equal(Owner, McpTexts.OwnerOnly);
         var update = new JsonObject { ["task_id"] = "0000000a", [key] = "auto" };
         Assert.Equal(Owner, Rejected("update_task", update.ToJsonString()));

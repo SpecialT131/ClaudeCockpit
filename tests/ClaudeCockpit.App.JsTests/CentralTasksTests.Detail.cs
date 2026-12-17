@@ -15,7 +15,7 @@
 //        Auftrag mit Vermerk „von Claude“ nie gekürzt; ein Wechsel der
 //        Wahl verwirft eine wartende Wahl im Menü (kein später Hinweis, kein später Start); Datei- und Mail-Links nicht trivial geprüft.
 //        „Erlauben …“ in der Fläche der Zentrale mit „Vorschläge“, „Breiter erlauben“ und Hinweisen.
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -691,6 +691,25 @@ public sealed partial class CentralTasksTests
         eq([entryBtn() !== null, text(tdetail, 'wb-callout__text').includes('deshalb ist die Aufgabe pausiert')], [true, false], 'aktiv + Vermerk: Wortlaut ohne Pause');
         tstate(waitList({ needsReview: false }));
         eq([entryBtn(), text(tdetail, 'wb-callout__title')], [null, null], 'Vermerk geht: Kasten und toter Knopf verschwinden');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Detail eines eingereihten Laufs offen, Claude ersetzt den Vorschlag – der Kasten folgt (detailKey)
+    public void Eingereihter_Lauf_offen_Vorschlag_wechselt() => CheckDetail("""
+        showTasks();
+        const pr = (n, p = 'R') => Array.from({ length: n }, (_, i) => ({ rule: p + i, codes: [], broad: false }));
+        const waitList = f => TASKS().map(t => (t.id === 'a0000004' ? { ...t, needsReview: true, ...f, runs: [run(null, 'waiting', { started: null, manual: true })] } : t));
+        const callout = () => text(tdetail, 'wb-callout__text');
+        tstate(waitList({ proposal: pr(2) }));
+        trow('w:a0000004:0').fire('click', { detail: 1 });
+        eq(callout().includes('Claude schlägt 2 Werkzeuge vor.'), true, 'Kasten nennt 2: ' + callout());
+        tstate(waitList({ proposal: pr(3) }));
+        eq(callout().includes('Claude schlägt 3 Werkzeuge vor.'), true, 'Kasten nennt jetzt 3: ' + callout());
+        const textNode = walk(tdetail, n => n.className === 'wb-callout__text')[0];
+        tstate(waitList({ proposal: pr(3, 'S') }));
+        eq(walk(tdetail, n => n.className === 'wb-callout__text')[0] !== textNode, true, 'gleiche Zahl, andere Regeln: Detail neu gebaut');
+        tstate(waitList({ proposal: null }));
+        eq(callout().includes('Claude schlägt 3 Werkzeuge vor.'), false, 'Vorschlag weg: Kasten ohne Satz');
         onlyAllowed();
         """);
 
