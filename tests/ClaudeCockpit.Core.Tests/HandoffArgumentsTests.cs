@@ -1,5 +1,5 @@
 // HandoffArgumentsTests.cs – Tests der Argumente für die Übergabe an einen neuen Cockpit-Prozess
-// Stand: 2026-12-08
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Launch;
 using ClaudeCockpit.Core.Windowing;
@@ -131,6 +131,25 @@ public sealed partial class HandoffArgumentsTests
         Assert.Equal(ClaudeCockpit.Core.Texts.UiLanguage.En,
             LaunchOptions.Parse(HandoffArguments.BuildCentral(withLanguage, false), SystemDir).Language);
         Assert.DoesNotContain("--cockpit-language", HandoffArguments.BuildCentral(AllTestOptions, false));
+    }
+
+    [Fact]   // sonst fragte ein neues Cockpit der Prüfung GitHub oder läse den echten Ordner
+    public void Reicht_update_optionen_in_fester_Reihenfolge_weiter()
+    {
+        var data = Path.Combine(Path.GetTempPath(), "Cockpit Prüfung", "upd");
+        using var k = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var key = Convert.ToBase64String(k.ExportSubjectPublicKeyInfo());
+        var withUpdate = AllTestOptions with { GuideData = Path.Combine(Path.GetTempPath(), "Cockpit Prüfung", "g"), UpdateFeed = "http://127.0.0.1:5123/", UpdateData = data, UpdateKey = key,
+            Language = ClaudeCockpit.Core.Texts.UiLanguage.En };
+        var args = HandoffArguments.Build(@"C:\p", false, withUpdate);
+        var tail = args.SkipWhile(a => a != "--cockpit-guide-data").ToArray();
+        Assert.Equal(["--cockpit-guide-data", withUpdate.GuideData!, "--cockpit-update-feed", "http://127.0.0.1:5123/",
+            "--cockpit-update-data", data, "--cockpit-update-key", key, "--cockpit-language", "en"], tail);
+        var parsed = LaunchOptions.Parse(args, SystemDir);
+        Assert.Equal(withUpdate.UpdateFeed, parsed.UpdateFeed);
+        Assert.Equal(data, parsed.UpdateData);
+        Assert.Equal(key, parsed.UpdateKey);
+        Assert.DoesNotContain("--cockpit-update-feed", HandoffArguments.Build(@"C:\p", false, AllTestOptions));
     }
 
     [Fact]   // sonst schriebe ein neues Prüf-Cockpit in die echten Statusdateien bzw. riefe das echte claude agents auf
@@ -526,4 +545,58 @@ public sealed partial class HandoffArgumentsTests
         Assert.DoesNotContain("--cockpit-archive-default-free", none);
     }
 
+
+    // --cockpit-window, TestArguments, HasOwnClaudeArgs.
+    private static readonly WindowPlacement WindowPlace = new(-1910, 8, 1500, 1300, false);
+
+    [Fact]
+    public void Build_mit_window()
+    {
+        var args = HandoffArguments.Build(@"D:\Mein Projekt", false, AllTestOptions, Guid0, window: WindowPlace);
+        Assert.Equal(["--cockpit-cwd", @"D:\Mein Projekt", "--cockpit-window=-1910,8,1500,1300", "--resume", Guid0, .. AllTestArgs], args);
+        Assert.Equal(WindowPlace, LaunchOptions.Parse(args, SystemDir).Window);
+        Assert.Equal(@"D:\Mein Projekt", HandoffArguments.ProcessDirectory(args, SystemDir));
+        Assert.Contains("--cockpit-window=1,2,3,4,max",
+            HandoffArguments.Build(@"C:\p", false, CentralOptions, window: new WindowPlacement(1, 2, 3, 4, true)));
+        // BuildAttach: attach bleibt zuletzt
+        var attach = HandoffArguments.BuildAttach(AllTestOptions, @"D:\Mein Projekt", "a1b2c3d4", window: WindowPlace);
+        Assert.Equal("--cockpit-window=-1910,8,1500,1300", attach[2]);
+        Assert.Equal(["attach", "a1b2c3d4"], attach.TakeLast(2));
+        // ohne window dieselben Argumente wie vorher
+        Assert.Equal(["--cockpit-cwd", @"C:\p"], HandoffArguments.Build(@"C:\p", false, CentralOptions));
+    }
+
+    private const string Guid0 = "0b9a3c1e-5d2f-4a7b-9c10-1234567890ab";
+
+    [Fact]
+    public void Build_mit_frame_und_window_wirft()
+    {
+        Assert.Throws<ArgumentException>(() => HandoffArguments.Build(@"C:\p", false, CentralOptions, frame: Frame, window: WindowPlace));
+        Assert.Throws<ArgumentException>(() => HandoffArguments.BuildAttach(CentralOptions, @"C:\p", "a1b2c3d4", Frame, WindowPlace));
+    }
+
+    [Fact]
+    public void TestArguments_gleich_den_Pruefoptionen_aus_Build()
+    {
+        var test = HandoffArguments.TestArguments(AllTestOptions);
+        Assert.Equal(AllTestArgs, test);
+        Assert.Equal(test, HandoffArguments.Build(@"C:\p", false, AllTestOptions).Skip(2));
+        Assert.Equal(["--cockpit-start", .. test], HandoffArguments.BuildCentral(AllTestOptions, false));
+        Assert.Empty(HandoffArguments.TestArguments(CentralOptions));
+        var withLanguage = AllTestOptions with { Language = ClaudeCockpit.Core.Texts.UiLanguage.En };
+        Assert.Equal(["--cockpit-language", "en"], HandoffArguments.TestArguments(withLanguage).TakeLast(2));
+    }
+
+    [Theory]
+    [InlineData(false, new string[0])]
+    [InlineData(false, new[] { "--resume", Guid0 })]
+    [InlineData(false, new[] { "--continue" })]
+    [InlineData(false, new[] { "attach", "x" })]
+    [InlineData(true, new[] { "--model", "y" })]
+    [InlineData(true, new[] { "--resume", Guid0, "--model", "y" })]
+    [InlineData(true, new[] { "--resume", "keine-guid" })]
+    [InlineData(true, new[] { "attach", "-x" })]
+    [InlineData(true, new[] { "attach", "x", "mehr" })]
+    public void HasOwnClaudeArgs_Tabelle(bool expected, string[] args)
+        => Assert.Equal(expected, HandoffArguments.HasOwnClaudeArgs(args));
 }

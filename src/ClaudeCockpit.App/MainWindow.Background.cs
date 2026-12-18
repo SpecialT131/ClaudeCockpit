@@ -1,5 +1,5 @@
 // MainWindow.Background.cs – Schließen mit Hintergrund-Sitzungen: Frage in der Hauptseite, Antwort, claude stop
-// Stand: 2026-12-06
+// Stand: 2026-12-17
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
@@ -65,7 +65,7 @@ public partial class MainWindow
                 case BackgroundAsk.Stop:
                     return false;
                 case BackgroundAsk.Asking:
-                    if (_sessionEnding || App.ShutdownRequested)
+                    if (_sessionEnding || App.ShutdownRequested || _updateClosing)
                     {
                         EndBackgroundQuestion(BackgroundAsk.Keep);
                         _log.Info("Schließen: Windows bzw. das Cockpit beendet sich während der Frage; die Hintergrund-Sitzungen laufen weiter.");
@@ -84,7 +84,7 @@ public partial class MainWindow
 
             IReadOnlyList<BackgroundCandidate> seen = _startup.Hooks is { } hooks ? hooks.Tracker.BackgroundCandidates() : [];
             if (seen.Count == 0) return false;   // Abnahme 6.3, Punkt 4: kein Aufruf von claude agents
-            var context = new BackgroundCloseContext(seen.Count, IsVisible, _sessionEnding, App.ShutdownRequested, BackgroundPageReady);
+            var context = new BackgroundCloseContext(seen.Count, IsVisible, _sessionEnding, App.ShutdownRequested || _updateClosing, BackgroundPageReady);
             if (!BackgroundClose.ShouldAsk(context))
             {
                 _log.Info($"Schließen: {seen.Count} Hintergrund-Sitzung(en) gesehen, kein Dialog ({NoAskReason(context)}); sie laufen weiter.");
@@ -120,7 +120,7 @@ public partial class MainWindow
             if (_backgroundAsk != BackgroundAsk.None) return false;
             var seen = _startup.Hooks is { } hooks ? hooks.Tracker.BackgroundCandidates().Count : 0;
             return seen > 0 && BackgroundClose.ShouldAsk(
-                new BackgroundCloseContext(seen, IsVisible, _sessionEnding, App.ShutdownRequested, BackgroundPageReady));
+                new BackgroundCloseContext(seen, IsVisible, _sessionEnding, App.ShutdownRequested || _updateClosing, BackgroundPageReady));
         }
         catch (Exception ex)
         {

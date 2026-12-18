@@ -1,5 +1,5 @@
 // StatusBarTests.cs – Tests für status-bar.js (describeSession, describeSessionState, describeHooks)
-// Stand: 2026-12-09
+// Stand: 2026-12-17
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class StatusBarTests
@@ -523,5 +523,63 @@ public sealed class StatusBarTests
         eq(button.title, 'Archive – open · not enough space', 'Titel mit Warnung');
         bar.setArchive({ open: true, alert: null });
         eq(button.title, 'Archive – bring to front', 'Titel offen');
+        """);
+
+    // Knopf „Update“ nach der Nachricht update (sichtbar nur bei enabled und „bereit“).
+    [Fact]
+    public void Knopf_Update_nur_bei_bereit_Titel_und_onPress() => Check("""
+        const mk = () => ({
+          attrs: {}, listeners: {}, title: '', dataset: {}, hidden: false,
+          getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+          setAttribute(k, v) { this.attrs[k] = String(v); },
+          removeAttribute(k) { delete this.attrs[k]; },
+          addEventListener(t, fn) { (this.listeners[t] ??= []).push(fn); },
+          fire(t, ev = {}) {
+            const e = { prevented: false, preventDefault() { this.prevented = true; }, ...ev };
+            for (const fn of this.listeners[t] ?? []) fn(e);
+            return e;
+          },
+          querySelector() { return { textContent: '' }; },
+        });
+        const button = mk();
+        button.hidden = true;
+        const symbol = { textContent: 'x' }, value = { textContent: '' };
+        button.querySelector = sel => (sel === '.status-symbol' ? symbol : sel === '.status-value' ? value : null);
+        const doc = { activeElement: null };
+        button.ownerDocument = doc;
+        const calls = [];
+        const bar = createStatusBar({ claude: mk(), conpty: mk(), searchButton: mk(), update: button },
+          { onSearch() {}, onUpdate() { calls.push('update'); }, onUpdateGone() { calls.push('gone'); } });
+        const ready = { enabled: true, phase: 'ready', version: '1.6.0' };
+        eq(button.hidden, true, 'ohne Nachricht verborgen');
+        button.fire('click', { detail: 1 });
+        eq(calls, [], 'verborgen ohne Wirkung');
+        bar.setUpdate(ready);
+        eq([button.hidden, symbol.textContent, value.textContent, button.title],
+           [false, ICONS.update, '1.6.0', 'Update auf 1.6.0 bereit – klicken für Einzelheiten'], 'bereit: Symbol, Version, Titel');
+        button.fire('click', { detail: 1 });
+        const enter = button.fire('keydown', { key: 'Enter', repeat: false });
+        button.fire('keydown', { key: 'Enter', repeat: true });
+        eq([calls, enter.prevented], [['update', 'update'], true], 'onUpdate über onPress');
+        bar.setUpdate({ ...ready, version: '1.7.0' });
+        eq([button.hidden, value.textContent, button.title], [false, '1.7.0', 'Update auf 1.7.0 bereit – klicken für Einzelheiten'], 'neue Version');
+        bar.setUpdate({ enabled: true, phase: 'downloading', version: '1.8.0' });
+        eq([button.hidden, calls.length], [true, 2], 'downloading: verborgen');
+        bar.setUpdate(ready);
+        doc.activeElement = button;
+        bar.setUpdate({ ...ready, enabled: false });
+        eq([button.hidden, calls.at(-1)], [true, 'gone'], 'verschwindet er mit dem Fokus: onUpdateGone');
+        bar.setUpdate(ready);
+        bar.setUpdate(null);
+        eq(button.hidden, true, 'null: verborgen');
+        """);
+
+    [Fact]
+    public void Knopf_Update_ohne_Element_und_ohne_Rueckruf_ohne_Fehler() => Check("""
+        const mk = () => ({ attrs: {}, listeners: {}, title: '', dataset: {}, hidden: false,
+          getAttribute() { return null; }, setAttribute() {}, removeAttribute() {}, addEventListener() {}, querySelector() { return { textContent: '' }; } });
+        const bar = createStatusBar({ claude: mk(), conpty: mk(), searchButton: mk() }, { onSearch() {} });
+        bar.setUpdate({ enabled: true, phase: 'ready', version: '1.6.0' });
+        eq(true, true, 'kein Fehler ohne Knopf');
         """);
 }

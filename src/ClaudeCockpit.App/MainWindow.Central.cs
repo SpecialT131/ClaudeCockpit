@@ -1,5 +1,5 @@
 // MainWindow.Central.cs – das Cockpit meldet der Zentrale seinen Stand (Statusdatei) und nimmt ihre Befehle an
-// Stand: 2026-12-06
+// Stand: 2026-12-17
 using System.Windows;
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.App.Platform;
@@ -10,6 +10,7 @@ using ClaudeCockpit.Core.Diagnostics;
 using ClaudeCockpit.Core.Launch;
 using ClaudeCockpit.Core.Logging;
 using ClaudeCockpit.Core.Session;
+using ClaudeCockpit.Core.Update;
 
 namespace ClaudeCockpit.App;
 
@@ -36,6 +37,11 @@ public partial class MainWindow
     private int _centralFrontUnlogged;                    // angenommene „nach vorn“ seit dieser Zeile ohne eigene Zeile
     private bool _centralOpening;                         // ein „◈ Zentrale“ läuft (bis zum Ende von OpenCentralAsync)
 
+    private bool _updateClosing;       // das Fenster schließt auf Befehl des Update-Helfers (UpdateClose): die Frage nach Hintergrund-Sitzungen endet mit „Behalten“
+    private bool _claudeArgs;          // der erste Start hatte eigene Claude-Argumente (fest ab StartCockpitStatus; Feld claudeArgs der Statusdatei)
+    private long? _lastInputAt;        // letzte Eingabe des Nutzers (Unix-ms, auf höchstens jetzt begrenzt) aus update-idle-facts, sonst null
+    private bool? _promptEmpty;        // Eingabezeile leer (update-idle-facts), null = unbekannt
+
     // Thread-Pool (OnArchiveStatus), unter _archiveBannerGate: zuletzt gesehener Raum des Archivs.
     private ArchiveRoom? _archiveRoomOffered;
 
@@ -59,6 +65,7 @@ public partial class MainWindow
             // mit „attach ‹id›“ gestartet → Feld attachedTo (fest für dieses Cockpit: „Neu
             // starten“ nimmt dieselben Argumente).
             _attachedTo = HandoffArguments.AttachTarget(options.ClaudeArgs);
+            _claudeArgs = HandoffArguments.HasOwnClaudeArgs(options.ClaudeArgs);   // fest, wie attachedTo
             _statusWriter = new CockpitStatusWriter(folder, TimeProvider.System, _log.Warn);
             var file = CockpitStatusPaths.FileName(Environment.ProcessId, _processStarted.ToUnixTimeMilliseconds());
             _log.Info($"Zentrale: Statusdatei „{System.IO.Path.Combine(folder, file)}“{(options.CockpitsDir is null ? "" : " (Prüf-Option)")}.");
@@ -140,44 +147,55 @@ public partial class MainWindow
         if (_statusWriter is not { } writer || _closed || _closeState != CloseState.Open) return;
         try
         {
-            var now = TimeProvider.System.GetUtcNow();
-            var main = _lastStatus?.State ?? MainState.Idle;
-            var ended = ClaudeEndedNow();
-            var tracker = _startup.Hooks?.Tracker;
-            // hält der Tracker „fertig“ wegen laufender Agenten zurück, arbeitet das Cockpit.
-            var doneHeld = tracker?.DoneHeld ?? false;
-            _statusTimes.Observe(main, ended, _anyWindowActive, now, doneHeld);
-            var facts = new CockpitStatusFacts(
-                Pid: Environment.ProcessId,
-                Started: _processStarted.ToUnixTimeMilliseconds(),
-                Hwnd: _hwnd,
-                Cwd: _startup.WorkingDirectory,
-                SessionId: tracker?.SessionId,
-                ProjectDir: tracker?.MainProjectDir,
-                Title: tracker?.MainTitle,
-                Main: main,
-                ClaudeEnded: ended,
-                Attention: _publisher?.LastAttention,
-                ProgramWaitKind: _programWaitKind,
-                Since: _statusTimes.Since,
-                Seen: _statusTimes.Seen,
-                Session: tracker?.SessionState(),
-                Usage: tracker?.Usage.Snapshot(),
-                Tracker: _publisher?.LastSnapshot,
-                EndHint: _controller?.EndHint,
-                ClaudePid: _claudePid,
-                Now: now,
-                DoneHeld: doneHeld,
-                AttachedTo: _attachedTo,
-                Frame: _frameState);   // none schreibt kein Feld (CockpitStatusSnapshot.From)
-            // zu wenig Platz am Standardort (Status des Dienstes, Volatile; null schreibt kein Feld).
-            writer.Update(CockpitStatusSnapshot.From(facts, _archive.Status.Room));
+            if (BuildCockpitStatus() is { } status)
+                writer.Update(status);
         }
         catch (Exception ex)
         {
             if (_statusFailures.ShouldLog())
                 _log.Error($"Zentrale: Stand nicht ermittelt ({_statusFailures.Count}. Fehler): {ex.GetType().Name}\n{ex.StackTrace}");
         }
+    }
+
+    /// <summary>Der Stand jetzt als Eintrag der Statusdatei (aus <see cref="UpdateCockpitStatus"/> und für den Eintrag in der
+    /// Wiederöffnen-Liste beim Schließen fürs Update). Nur UI-Thread; kann werfen (die Aufrufer fangen).</summary>
+    private CockpitStatus BuildCockpitStatus()
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var main = _lastStatus?.State ?? MainState.Idle;
+        var ended = ClaudeEndedNow();
+        var tracker = _startup.Hooks?.Tracker;
+        // hält der Tracker „fertig“ wegen laufender Agenten zurück, arbeitet das Cockpit.
+        var doneHeld = tracker?.DoneHeld ?? false;
+        _statusTimes.Observe(main, ended, _anyWindowActive, now, doneHeld);
+        var facts = new CockpitStatusFacts(
+            Pid: Environment.ProcessId,
+            Started: _processStarted.ToUnixTimeMilliseconds(),
+            Hwnd: _hwnd,
+            Cwd: _startup.WorkingDirectory,
+            SessionId: tracker?.SessionId,
+            ProjectDir: tracker?.MainProjectDir,
+            Title: tracker?.MainTitle,
+            Main: main,
+            ClaudeEnded: ended,
+            Attention: _publisher?.LastAttention,
+            ProgramWaitKind: _programWaitKind,
+            Since: _statusTimes.Since,
+            Seen: _statusTimes.Seen,
+            Session: tracker?.SessionState(),
+            Usage: tracker?.Usage.Snapshot(),
+            Tracker: _publisher?.LastSnapshot,
+            EndHint: _controller?.EndHint,
+            ClaudePid: _claudePid,
+            Now: now,
+            DoneHeld: doneHeld,
+            AttachedTo: _attachedTo,
+            Frame: _frameState,   // none schreibt kein Feld (CockpitStatusSnapshot.From)
+            ClaudeArgs: _claudeArgs,   // nur bei true ein Feld
+            LastInput: _lastInputAt,
+            PromptEmpty: _promptEmpty);
+        // zu wenig Platz am Standardort (Status des Dienstes, Volatile; null schreibt kein Feld).
+        return CockpitStatusSnapshot.From(facts, _archive.Status.Room);
     }
 
     /// <summary>Thread-Pool (aus OnArchiveStatus; Kopf dieser Datei): hat sich der Raum des Archivs geändert, die Statusdatei
@@ -255,11 +273,45 @@ public partial class MainWindow
                 case CentralCommand.Detach:
                     DetachFrame();
                     break;
+                // der Helfer bittet das Fenster, fürs Update zu schließen (jeder Zustand, auch bei
+                // laufendem Claude). Erst die Lage in die Wiederöffnen-Liste, dann schließen wie „Schließen“; eine offene Frage nach
+                // Hintergrund-Sitzungen endet mit „Behalten“ (HoldCloseForBackground).
+                case CentralCommand.UpdateClose:
+                    CloseForUpdate();
+                    break;
             }
         }
         catch (Exception ex)
         {
             _log.Error($"Zentrale: Befehl nicht ausgeführt: {ex.GetType().Name}\n{ex.StackTrace}");
+        }
+    }
+
+    private void CloseForUpdate()
+    {
+        if (_updateClosing) return;   // der Helfer wiederholt den Befehl; ein schon schließendes Fenster nimmt ihn nicht noch einmal
+        _updateClosing = true;
+        CompleteRestoreEntry();
+        _log.Info("Update-Schließen: Fenster wird fürs Update geschlossen.");   // de: Protokoll
+        ((IRouterWindow)this).CloseWindow();
+    }
+
+    /// <summary>Update-Schließen: eigenen Eintrag in <c>restore.json</c> ergänzen – im Rahmen der Zentrale das Rechteck, sonst die Lage
+    /// des Fensters (<c>WindowPlacementStore.Read</c>), dazu die Prüf-Optionen dieses Prozesses. Wirft nie.</summary>
+    private void CompleteRestoreEntry()
+    {
+        try
+        {
+            var own = BuildCockpitStatus();
+            var framed = _frameState == CockpitFrameStates.Framed ? FramedRect() : null;
+            var placement = framed is null ? WindowPlacementStore.Read(_hwnd, _log) : null;
+            var options = _startup.Options;
+            var paths = UpdatePaths.For(options?.UpdateData, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+            UpdateRestoreWriter.CompleteOwn(paths, own, placement, framed, options is null ? [] : HandoffArguments.TestArguments(options), _log);
+        }
+        catch (Exception ex)
+        {
+            _log.Warn($"Update-Schließen: Lage nicht ermittelt ({ex.GetType().Name}); das Fenster schließt trotzdem.");   // de: Protokoll
         }
     }
 

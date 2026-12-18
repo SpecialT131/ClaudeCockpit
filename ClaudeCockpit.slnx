@@ -6,6 +6,7 @@
     <Project Path="src/ClaudeCockpit.Pty/ClaudeCockpit.Pty.csproj" />
     <Project Path="src/ClaudeCockpit.Starter/ClaudeCockpit.Starter.csproj" />
     <Project Path="src/ClaudeCockpit.StatusLine/ClaudeCockpit.StatusLine.csproj" />
+    <Project Path="src/ClaudeCockpit.Updater/ClaudeCockpit.Updater.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ClaudeCockpit.App.JsTests/ClaudeCockpit.App.JsTests.csproj" />

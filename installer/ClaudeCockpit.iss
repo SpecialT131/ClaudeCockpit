@@ -1,7 +1,7 @@
 ; ClaudeCockpit.iss – Setup des Cockpits mit Inno Setup 7.1.0 (NuGet Tools.InnoSetup 7.1.0)
 ; Aufruf: nur über scripts\build.ps1 -Setup [-Pruefung] (installer\ClaudeCockpit.Installer.proj), mit den Defines
 ;         AppVersion (x.y.z), PublishDir (Ordner aus dotnet publish) und Pruefung (0 oder 1).
-; Stand: 2026-12-14
+; Stand: 2026-12-17
 
 #ifndef AppVersion
   #error "AppVersion fehlt (/DAppVersion=x.y.z)."
@@ -106,6 +106,13 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 #if Pruefung == "0"
 [Run]
 Filename: "{app}\ClaudeCockpit.exe"; Parameters: "--cockpit-start"; Description: "{#AppName} starten"; Flags: postinstall nowait skipifsilent
+#endif
+
+; Der Ordner der heruntergeladenen Setups und des Wiederöffnen-Zustands gehört der Installation
+; (nur die echte Fassung; die Prüfvariante hat eigene Daten und fasst den echten Ordner nie an).
+#if Pruefung == "0"
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\ClaudeCockpit\updates"
 #endif
 
 #if Pruefung == "0"
@@ -357,6 +364,14 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+#if Pruefung == "1"
+  // Prüfhaken der Rauchtests: ein Setup, das nach dem Start scheitert.
+  if GetEnv('CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER') = '1' then
+  begin
+    Result := 'Prüf-Fehlschlag (CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER)';
+    Exit;
+  end;
+#endif
   if not StopMcpServers() then
     Result := 'Ein Werkzeug-Server einer Hintergrund-Sitzung läuft noch (cockpit-mcp.exe) und ließ sich in 5 Sekunden '
       + 'nicht beenden. Bitte die Hintergrund-Sitzungen von Claude beenden oder kurz warten und das Setup dann erneut '

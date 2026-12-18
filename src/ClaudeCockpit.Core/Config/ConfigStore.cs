@@ -1,5 +1,5 @@
 // ConfigStore.cs – Pfad und Laden von config.json
-// Stand: 2026-12-10
+// Stand: 2026-12-17
 using System.Globalization;
 using System.Security;
 using System.Text;
@@ -150,6 +150,7 @@ public static class ConfigStore
                 SessionSwitchQuietSeconds = r.Int("sessionSwitch.quietSeconds", d.SessionSwitchQuietSeconds, 2, 60),
                 SessionSwitchReportPercent = r.Int("sessionSwitch.reportPercent", d.SessionSwitchReportPercent, 1, 95),
                 NotificationsSessionSwitch = r.Bool("notifications.sessionSwitch", d.NotificationsSessionSwitch),
+                UpdatesAutoCheck = r.Bool("updates.autoCheck", d.UpdatesAutoCheck),
                 TasksMcp = r.Bool("tasks.mcp", d.TasksMcp),
                 StatsMcp = r.Bool("stats.mcp", d.StatsMcp),
                 GuideEnabled = r.Bool("guide.enabled", d.GuideEnabled),

@@ -3,7 +3,7 @@
 //        (Art session) und die Zentrale selbst (Art central) beschreiben sich in einer kleinen JSON-Datei
 //        ‹pid›-‹startMs›.json (CockpitStatusPaths, CockpitStatusStore). Die Felder kommen aus den vorhandenen Zuständen
 //        des Cockpits; die Zentrale führt sie mit Claudes Daten zusammen.
-// Stand: 2026-12-03
+// Stand: 2026-12-17
 using System.Text.Json.Serialization;
 
 namespace ClaudeCockpit.Core.Central;
@@ -36,6 +36,12 @@ namespace ClaudeCockpit.Core.Central;
 /// <param name="Frame">Lage im Rahmen der Zentrale, sonst null – dann fehlt das Feld in der Datei.</param>
 /// <param name="ArchiveRoom">Zu wenig Platz am Standardort des Archivs, sonst null – dann fehlt
 /// das Feld in der Datei.</param>
+/// <param name="ClaudeArgs">Das Cockpit wurde mit eigenen Claude-Argumenten gestartet; nur dann
+/// <c>true</c>, sonst fehlt das Feld.</param>
+/// <param name="LastInput">Zeit der letzten Eingabe des Nutzers in Unix-Millisekunden,
+/// sonst null – dann fehlt das Feld.</param>
+/// <param name="PromptEmpty">Die Eingabezeile ist leer (<c>true</c>) oder nicht, null = unbekannt;
+/// null lässt das Feld weg.</param>
 public sealed record CockpitStatus(
     string Kind,
     int Pid,
@@ -60,7 +66,10 @@ public sealed record CockpitStatus(
     int? ClaudePid = null,
     string? AttachedTo = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Frame = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StatusArchiveRoom? ArchiveRoom = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StatusArchiveRoom? ArchiveRoom = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ClaudeArgs = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? LastInput = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PromptEmpty = null);
 
 /// <summary>Zu wenig Platz am Standardort des Archivs: Laufwerk, freier Platz und was
 /// frei sein muss (<paramref name="NeededBytes"/> = Schätzung + 10 GiB, <c>ArchiveRoom.NeededBytes</c>). Aus einer fremden

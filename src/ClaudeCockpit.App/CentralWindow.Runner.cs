@@ -1,6 +1,6 @@
 // CentralWindow.Runner.cs – Ausführer der automatischen Aufgaben in der Zentrale, sein Dienst für den Bereich „Aufgaben“,
 //                           Toasts der Läufe und das Abzeichen der Zentrale in der Taskleiste
-// Stand: 2026-12-07
+// Stand: 2026-12-17
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.App.Platform;
 using ClaudeCockpit.Core.AutoTasks;
@@ -153,6 +153,11 @@ public partial class CentralWindow
                 SelectTaskRun(taskId, runId);   // CentralWindow.Tasks.cs
                 return;
             }
+            if (target.Kind == ToastTarget.UpdateKind && _update is { } update)
+            {
+                update.OnToastActivated();   // nach vorn, bei „bereit“ der Dialog
+                return;
+            }
             BringToFront();
         }
         catch (Exception ex)
@@ -190,6 +195,7 @@ public partial class CentralWindow
             _tasksHost.Stop();       // vor dem Dienst; wirft nie
             _tasksService?.Stop();
         });
+        Guarded("Beenden der Update-Prüfung", () => _update?.Dispose());   // de: Protokoll
         Guarded("Abgeben des Ausführers", () => _taskRunner?.Dispose());   // de: Protokoll
     }
 
@@ -197,11 +203,13 @@ public partial class CentralWindow
     /// Wirft nie.</summary>
     private void ReleaseRunnerParts()
     {
+        Guarded("Beenden der Update-Prüfung", () => _update?.Dispose());   // de: Protokoll
         Guarded("Abgeben des Ausführers", () => _taskRunner?.Dispose());   // de: Protokoll
         Guarded("Toasts", () =>
         {
             _toasts.Activated -= OnToastActivated;
-            _toasts.RemoveAll();
+            if (_updateClosing) _toasts.RemoveAll(ToastTags.Update);   // fürs Update: der Hinweis „wird aktualisiert“ bleibt stehen
+            else _toasts.RemoveAll();
             _toasts.Dispose();
         });
     }

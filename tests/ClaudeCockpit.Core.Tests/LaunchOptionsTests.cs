@@ -1,5 +1,5 @@
 // LaunchOptionsTests.cs – Prüf-Optionen der automatischen Aufgaben: --cockpit-tasks-data und --cockpit-task-claude
-// Stand: 2026-12-08
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Launch;
@@ -691,6 +691,7 @@ public sealed partial class LaunchOptionsTests
                 : type == typeof(long) ? 5L
                 : type == typeof(UiLanguage) ? UiLanguage.En
                 : type == typeof(PixelRect) ? new PixelRect(0, 0, 10, 10)
+                : type == typeof(WindowPlacement) ? new WindowPlacement(0, 0, 10, 10, false)
                 : throw new InvalidOperationException($"Typ der Eigenschaft {property.Name} unbekannt: {type}");
             property.SetValue(o, value);
             var handedOn = HandoffArguments.BuildCentral(o, pickFolder: false).Count > 1;
@@ -727,5 +728,131 @@ public sealed partial class LaunchOptionsTests
         Assert.Contains(ArchiveDefaultOption + " <Ordner>", e.Message, StringComparison.Ordinal);
         Assert.Contains(ArchiveDefaultFreeOption + " <GB>", e.Message, StringComparison.Ordinal);
         Assert.Contains("--cockpit-language <de|en>", e.Message, StringComparison.Ordinal);
+        Assert.Contains("--cockpit-update-feed <Adresse>", e.Message, StringComparison.Ordinal);
+        Assert.Contains("--cockpit-update-data <Ordner>", e.Message, StringComparison.Ordinal);
+        Assert.Contains("--cockpit-update-key <Base64>", e.Message, StringComparison.Ordinal);
+    }
+
+    // Prüf-Feed, Prüf-Ordner und Prüf-Schlüssel
+    private const string UpdFeed = "http://127.0.0.1:5123/";
+
+    private static string UpdKey(System.Security.Cryptography.ECCurve curve)
+    {
+        using var k = System.Security.Cryptography.ECDsa.Create(curve);
+        return Convert.ToBase64String(k.ExportSubjectPublicKeyInfo());
+    }
+
+    [Fact]
+    public void Update_Dreiklang_wird_gelesen()
+    {
+        var data = InTemp("Cockpit Prüfung", "upd");
+        var key = UpdKey(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var o = Parse("--cockpit-update-feed", UpdFeed, "--cockpit-update-data", data, "--cockpit-update-key", key);
+        Assert.Equal(UpdFeed, o.UpdateFeed);
+        Assert.Equal(data, o.UpdateData);
+        Assert.Equal(key, o.UpdateKey);
+        Assert.True(o.HasTestOptions);
+        Assert.True(Parse("--cockpit-update-feed", UpdFeed, "--cockpit-update-data", data).HasTestOptions);
+        Assert.Empty(o.ClaudeArgs);
+    }
+
+    [Theory]
+    [InlineData("http://localhost:5123/", "--cockpit-update-feed erwartet http://127.0.0.1:‹Port›/.")]
+    [InlineData("https://127.0.0.1:5123/", "--cockpit-update-feed erwartet http://127.0.0.1:‹Port›/.")]
+    [InlineData("http://127.0.0.1/", "--cockpit-update-feed erwartet http://127.0.0.1:‹Port›/.")]
+    public void Update_Feed_ungueltig_wirft(string feed, string message)
+    {
+        var data = InTemp("Cockpit Prüfung", "upd");
+        var e = Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-update-feed", feed, "--cockpit-update-data", data));
+        Assert.Equal(message, e.Message);
+    }
+
+    [Fact]
+    public void Update_Feed_ohne_Data_wirft()
+    {
+        var e = Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-update-feed", UpdFeed));
+        Assert.Equal("--cockpit-update-feed braucht --cockpit-update-data.", e.Message);
+    }
+
+    [Fact]
+    public void Update_Key_ohne_Feed_wirft()
+    {
+        var key = UpdKey(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var e = Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-update-key", key));
+        Assert.Equal("--cockpit-update-key gilt nur zusammen mit --cockpit-update-feed.", e.Message);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("P384")]
+    public void Update_Key_ungueltig_wirft(string kind)
+    {
+        var data = InTemp("Cockpit Prüfung", "upd");
+        var key = kind == "P384" ? UpdKey(System.Security.Cryptography.ECCurve.NamedCurves.nistP384) : kind;
+        var e = Assert.Throws<LaunchOptionsException>(() =>
+            Parse("--cockpit-update-feed", UpdFeed, "--cockpit-update-data", data, "--cockpit-update-key", key));
+        Assert.Equal("--cockpit-update-key erwartet einen öffentlichen P-256-Schlüssel (Base64).", e.Message);
+    }
+
+    [Fact]
+    public void Update_Data_ausserhalb_von_Temp_wirft()
+    {
+        var e = Assert.Throws<LaunchOptionsException>(() =>
+            Parse("--cockpit-update-feed", UpdFeed, "--cockpit-update-data", @"C:\Windows\upd"));
+        Assert.Contains("--cockpit-update-data", e.Message, StringComparison.Ordinal);
+        Assert.Contains("Temp-Ordner", e.Message, StringComparison.Ordinal);
+    }
+
+    // --cockpit-window=links,oben,breite,höhe[,max] (einmalige Lage beim Wiederöffnen).
+    [Fact]
+    public void Window_vier_Werte()
+    {
+        var o = Parse("--cockpit-window=-1910,8,1500,1300");
+        Assert.Equal(new WindowPlacement(-1910, 8, 1500, 1300, false), o.Window);
+        Assert.Empty(o.ClaudeArgs);
+        Assert.Null(Parse("--continue").Window);
+        Assert.Equal(new WindowPlacement(1, 2, 3, 4, false), Parse("--cockpit-window=0,0,9,9", "--cockpit-window=1,2,3,4").Window);   // die letzte gilt
+        Assert.Equal(new WindowPlacement(-32767, 32767, 32767, 1, false), Parse("--cockpit-window=-32767,32767,32767,1").Window);
+    }
+
+    [Fact]
+    public void Window_mit_max_ist_maximiert()
+        => Assert.Equal(new WindowPlacement(10, 20, 800, 600, true), Parse("--cockpit-window=10,20,800,600,max").Window);
+
+    [Theory]
+    [InlineData("--cockpit-window=1,2,3")]
+    [InlineData("--cockpit-window=1,2,0,4")]
+    [InlineData("--cockpit-window=1,2,3,0")]
+    [InlineData("--cockpit-window=1,2,-3,4")]
+    [InlineData("--cockpit-window=40000,2,3,4")]
+    [InlineData("--cockpit-window=1,2,3,40000")]
+    [InlineData("--cockpit-window=1,2,3,4,min")]
+    [InlineData("--cockpit-window=1,2,3,4,max,x")]
+    [InlineData("--cockpit-window=a,2,3,4")]
+    [InlineData("--cockpit-window=")]
+    [InlineData("--cockpit-window")]
+    public void Window_ungueltig(string arg)
+    {
+        var e = Assert.Throws<LaunchOptionsException>(() => Parse(arg));
+        Assert.Contains("--cockpit-window", e.Message);
+    }
+
+    [Fact]
+    public void Window_ohne_Gleichheitszeichen_nimmt_nie_das_naechste_Argument()
+        => Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-window", "1,2,3,4"));
+
+    [Fact]
+    public void Window_nicht_mit_start_oder_frame()
+    {
+        Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-start", "--cockpit-window=1,2,3,4"));
+        Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-pick-folder", "--cockpit-window=1,2,3,4"));
+        Assert.Throws<LaunchOptionsException>(() => Parse("--cockpit-frame=1,2,3,4", "--cockpit-window=1,2,3,4"));
+    }
+
+    [Fact]
+    public void Window_ist_keine_Pruefoption()
+    {
+        Assert.False(Parse("--cockpit-window=1,2,3,4").HasTestOptions);
+        Assert.Equal([], HandoffArguments.TestArguments(Parse("--cockpit-window=1,2,3,4")));
     }
 }

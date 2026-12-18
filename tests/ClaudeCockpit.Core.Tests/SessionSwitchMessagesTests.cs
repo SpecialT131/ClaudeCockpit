@@ -2,7 +2,7 @@
 // Zweck: session-switch-report und session-switch-action (Seite → Host, streng),
 //        session-switch und session-switch-run (Host → Seite, genau die Felder des Vertrags, nie Ordner, Dateiname oder
 //        Bericht); beide Seite → Host-Typen nehmen nur die Hauptseite an (alle anderen Fenster verwerfen sie).
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using System.Text.Json;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.SessionSwitch;
@@ -118,7 +118,7 @@ public sealed class SessionSwitchMessagesTests
             .Where(t => t.IsSubclassOf(typeof(WebMessage)) && !t.IsAbstract)
             .Select(t => WebMessageParser.TypeName((WebMessage)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(t)))
             .ToHashSet();
-        Assert.Equal(137, names.Count);
+        Assert.Equal(145, names.Count);
         Assert.Contains("session-switch-report", names);
         Assert.Contains("session-switch-action", names);
 

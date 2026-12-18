@@ -1,6 +1,6 @@
 // MainWindow.xaml.cs – Hauptfenster: verbindet WebView2 (WebViewHost), Bridge (WebViewBridgeSink, MessageRouter),
 //                      Sitzungssteuerung (TerminalSessionController über PtyLauncher) und die Plattformteile
-// Stand: 2026-12-11
+// Stand: 2026-12-17
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -226,6 +226,7 @@ public partial class MainWindow : Window, IRouterWindow
         _taskRunner = CreateTaskRunner(startup, log);
         _tasksService = CreateTasksService(startup);   // Fenster „Aufgaben“ und Punkt am Knopf
         RefreshTasksDotNow();                          // Punkt einmal zählen (Thread-Pool); der Handschlag schickt ihn
+        InitUpdate();                                  // Dienst und Präsentierer (MainWindow.Update.cs); wirft nie
         // Claude hat ein Werkzeug von cockpit-aufgaben benutzt (Thread-Pool) → sofort neu lesen wie
         // nach Changed des Ausführers (OnTaskRunnerChanged geht selbst über den Dispatcher).
         if (startup.Hooks is { } hooks)
@@ -339,7 +340,8 @@ public partial class MainWindow : Window, IRouterWindow
         ApplyTheme(); // Titelleiste vor dem ersten Anzeigen
         // Mit --cockpit-frame ersetzt das Rechteck des Rahmens die Lage aus window.json
         // (MainWindow.Frame.cs); ein ungültiges Rechteck gilt wie ohne Option.
-        if (!BeginFrameAtStart() && WindowPlacementStore.Restore(_hwnd, WindowPlacementStore.DefaultPath, _log))
+        // --cockpit-window (Lage vor dem Update, nur auf einem Bildschirm) ersetzt window.json (MainWindow.Update.cs).
+        if (!BeginFrameAtStart() && !ApplyWindowOptionAtStart() && WindowPlacementStore.Restore(_hwnd, WindowPlacementStore.DefaultPath, _log))
             WindowState = WindowState.Maximized; // WPF auf denselben Stand bringen
         // Eigenen Eintrag in agent-windows.json melden (Bildschirm des Hauptfensters; Thread-Pool, ohne Warten), damit
         // andere Cockpits ihr Agentenfenster nicht über dieses legen.
@@ -667,6 +669,7 @@ public partial class MainWindow : Window, IRouterWindow
         sink.Send(HostMessages.PreviewWindows(_detachedPreviews.Entries));
         sink.Send(HostMessages.Session(_startup.SessionInfo()));
         SendConfig(sink);
+        _update?.SendView();   // Stand der Update-Funktion (nachdem config angekommen ist)
         foreach (var error in _startup.Errors)
             sink.Send(HostMessages.Banner("error", error));
         if (_startup.Hooks is { } hooks)
@@ -1086,6 +1089,7 @@ public partial class MainWindow : Window, IRouterWindow
             if (previous.DevTools != _config.DevTools)
                 sink.Send(HostMessages.Banner("info", CockpitTexts.Current.DevToolsRestart));
         }
+        _update?.OnConfigChanged();   // Ansicht neu (autoCheck), Dienst liest neu
         OnSessionSwitchConfigChanged();   // Wechsel-Automatik: Configure, Ordnerprüfung nach Wechsel
     }
 
@@ -1217,6 +1221,7 @@ public partial class MainWindow : Window, IRouterWindow
 
     private void OnActivated(object? sender, EventArgs e)
     {
+        _update?.OnActivated();   // Stand neu lesen
         PostUpdateGitActive();
         if (_closeState != CloseState.Open) return;
         // Activated kommt noch während WM_ACTIVATE, bevor DefWindowProc den Fokus setzt (WebViewFocus): erst danach fragen.
@@ -1435,6 +1440,9 @@ public partial class MainWindow : Window, IRouterWindow
                     else
                         OpenOrFocusAgentWindow(null, target.Key, byToast: true);
                     break;
+                case ToastTarget.UpdateKind:   // Fenster nach vorn, bei „bereit“ der Dialog
+                    if (_update is { } update) update.OnToastActivated(); else BringMainToFront();
+                    break;
                 case ToastTarget.TaskKind:   // Lauf einer automatischen Aufgabe: Kennungen nach
                                              // AutoTask.IsValidId und AutoTaskRunFolders.IsRunId, nie als Pfad
                     if (target.TryGetTaskRun(out var taskId, out var runId))
@@ -1491,6 +1499,7 @@ public partial class MainWindow : Window, IRouterWindow
         _usageReports?.Stop();   // Nachlesen der Nutzung ebenso
         _artifactBackfill?.Stop();   // Nachlesen der Artefakte ebenso
         _artifactCatalog?.Stop();    // und das Artefakt-Verzeichnis
+        _update?.Dispose();   // Dienst endet (≤ 300 ms), keine Sendungen mehr
         _taskRunner?.Dispose();   // Ausführer abgeben (Mutex frei; wartet ≤ 300 ms, den Rest erledigt sein Thread); ein laufender Lauf läuft weiter
         // Eigenen Eintrag aus agent-windows.json nehmen: Thread-Pool, ohne Warten; bleibt er beim
         // Prozessende liegen, fällt er beim nächsten Update eines anderen Cockpits über IsAlive weg.
@@ -1558,7 +1567,8 @@ public partial class MainWindow : Window, IRouterWindow
         StopCockpitStatus();   // Statusdatei der Zentrale: Löschen aus OnClosing abwarten
         // Nach dem Takt (kein Show mehr): eigene Toasts aus der Zentrale, dann freigeben.
         _toasts.Activated -= OnToastActivated;
-        _toasts.RemoveAll();
+        if (_updateClosing) _toasts.RemoveAll(ToastTags.Update);   // fürs Update: der Hinweis „wird aktualisiert“ bleibt stehen
+        else _toasts.RemoveAll();
         _toasts.Dispose();
         _sink?.Close();
         _host.Close();
@@ -1578,6 +1588,7 @@ public partial class MainWindow : Window, IRouterWindow
         _usageReports?.Dispose();   // ebenso ≤ 2 s; wirft nie
         _artifactBackfill?.Dispose();   // ebenso ≤ 2 s; wirft nie
         _artifactCatalog?.Dispose();    // ebenso ≤ 2 s; den Store schließt sein Thread selbst; wirft nie
+        _update?.Dispose();   // meist schon in OnClosing (mehrfach aufrufbar)
         _taskRunner?.Dispose();   // meist schon in OnClosing; sonst hier (mehrfach aufrufbar, wirft nie)
         OnSessionSwitchClosed();  // Wechsel-Automatik: Worker der Ordnerprüfung freigeben
         _watcher.Dispose();

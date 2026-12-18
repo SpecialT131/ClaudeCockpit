@@ -1,9 +1,10 @@
 // status-bar.js – Statusleiste unten im Hauptfenster
-// Stand: 2026-12-05
+// Stand: 2026-12-17
 
 import { onPress, setAttr, dropAttr } from './dom.js';
 import { setIcon } from './icons.js';
 import { statusBarTexts as T } from './texts/status-bar.js';
+import { UPDATE_ICON, describeUpdateButton } from './update-view.js';
 
 /** Symbol der Fehler und Warnungen der Statusleiste (Name in ICONS; Tests vergleichen den Namen, nie ein Zeichen). */
 const ERROR_ICON = 'error';
@@ -172,11 +173,12 @@ export function describeTasksDot(count, review = 0) {
 }
 
 /**
- * @param {{ claude: HTMLElement, conpty: HTMLElement, searchButton: HTMLButtonElement, agentWindow?: HTMLButtonElement, archive?: HTMLButtonElement, tasks?: HTMLButtonElement, central?: HTMLButtonElement, frame?: HTMLButtonElement }} elements
+ * @param {{ claude: HTMLElement, conpty: HTMLElement, searchButton: HTMLButtonElement, agentWindow?: HTMLButtonElement, archive?: HTMLButtonElement, tasks?: HTMLButtonElement, central?: HTMLButtonElement, frame?: HTMLButtonElement, update?: HTMLButtonElement }} elements
  *        claude/conpty: je ein .status-item mit den Kindern .status-symbol und .status-value; tasks mit den Kindern
  *        .status-dot und .status-dot-text
  * @param {{ onSearch: () => void, onAgentWindow?: () => void, onArchive?: () => void, onTasks?: () => void, onCentral?: () => void,
- *           onFrameRelease?: () => void, onFrameRequest?: () => void, onFrameGone?: () => void }} handlers
+ *           onFrameRelease?: () => void, onFrameRequest?: () => void, onFrameGone?: () => void,
+ *           onUpdate?: () => void, onUpdateGone?: () => void }} handlers
  */
 export function createStatusBar(elements, handlers) {
   elements.searchButton.addEventListener('click', () => handlers.onSearch());
@@ -284,6 +286,31 @@ export function createStatusBar(elements, handlers) {
     drawFrame();
   }
 
+  // Update: Knopf mit Symbol und Version, nur bei enabled und „bereit“ (update-view.js); Klick
+  // öffnet den Dialog (onUpdate). Verschwindet der Knopf mit dem Fokus, ruft die Leiste onUpdateGone (main.js: Fokus in die Ansicht).
+  const updateButton = elements.update || null;
+  let updateView = describeUpdateButton(null);
+  function drawUpdate() {
+    if (!updateButton) return;
+    const doc = updateButton.ownerDocument ?? globalThis.document ?? null;
+    const hadFocus = !!doc && doc.activeElement === updateButton;
+    const symbol = updateButton.querySelector('.status-symbol');
+    const value = updateButton.querySelector('.status-value');
+    setIcon(symbol, UPDATE_ICON);
+    if (value && value.textContent !== updateView.text) value.textContent = updateView.text;
+    if (updateView.title) {
+      if (updateButton.title !== updateView.title) updateButton.title = updateView.title;
+    } else dropAttr(updateButton, 'title');
+    if (updateButton.hidden !== !updateView.shown) updateButton.hidden = !updateView.shown;
+    if (hadFocus && !updateView.shown && handlers.onUpdateGone) handlers.onUpdateGone();
+  }
+  if (updateButton) {
+    onPress(updateButton, () => {
+      if (updateView.shown && handlers.onUpdate) handlers.onUpdate();
+    });
+    drawUpdate();
+  }
+
   function fill(item, model) {
     item.dataset.state = model.state;
     item.title = model.title;
@@ -319,6 +346,11 @@ export function createStatusBar(elements, handlers) {
     setTasksDot(count, review = 0) {
       tasksState.dot = describeTasksDot(count, review);
       drawTasks();
+    },
+    /** Knopf „Update“ nach der Nachricht update (UpdateView des Hosts); null oder nicht „bereit“ verbirgt ihn. */
+    setUpdate(view) {
+      updateView = describeUpdateButton(view);
+      drawUpdate();
     },
     /** Knopf des Rahmens nach frame-state { frame, central }. */
     setFrame({ frame, central } = {}) {

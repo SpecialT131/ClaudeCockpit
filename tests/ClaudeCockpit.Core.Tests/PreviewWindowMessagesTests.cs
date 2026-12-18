@@ -1,5 +1,5 @@
 // PreviewWindowMessagesTests.cs – die feste Liste der Nachrichten des Vorschaufensters (PreviewWindowMessages.Accepts)
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Bridge;
 
 namespace ClaudeCockpit.Core.Tests;
@@ -49,7 +49,7 @@ public class PreviewWindowMessagesTests
             }
         }
         foreach (var n in Plain.Concat(WithTab)) Assert.Contains(n, names);
-        Assert.Equal(137, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(145, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
     }
 
     [Fact]

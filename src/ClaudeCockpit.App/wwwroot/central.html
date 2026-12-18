@@ -9,7 +9,7 @@
          „Voraussetzungen“ (6.10) und die Fläche „Ordner hier ablegen“ (6.8). Unter ≈ 1180 px verdichtet sich die Kopfzeile
          (central.css): Abzeichen als Glocke mit Zahl (#central-badge-count); der Name bleibt.
          Feste Vorlage; alle Inhalte setzen die Module als Text ein (central-main.js legt Einstieg und Seite an).
-  Stand: 2026-12-08
+  Stand: 2026-12-17
 -->
 <html lang="de" data-surface="central">
 <head>
@@ -68,6 +68,7 @@
       <button type="button" class="wb-badge" id="central-badge" title="Holt die erste wartende Sitzung nach vorn" data-t-title="central.head.badgeTitle" hidden><span class="wb-icon" aria-hidden="true">&#xEA8F;</span><span class="wb-badge__text" id="central-badge-text"></span><span class="wb-badge__count" id="central-badge-count" aria-hidden="true"></span></button>
       <button type="button" class="wb-iconbtn" id="central-artifact-tabs" aria-label="claude.ai-Reiter öffnen" data-t-aria-label="central.head.artifactTabsLabel" title="claude.ai-Reiter" data-t-title="central.head.artifactTabs" hidden><span class="wb-icon" aria-hidden="true">&#xE8A7;</span></button>
       <button type="button" class="wb-iconbtn" id="central-refresh" aria-label="Aktualisieren" data-t-aria-label="central.head.refresh" title="Aktualisieren (F5)" data-t-title="central.head.refreshTitle"><span class="wb-icon" aria-hidden="true">&#xE72C;</span></button>
+      <button type="button" class="wb-iconbtn wb-iconbtn--update" id="central-update" hidden><span class="wb-icon" aria-hidden="true"></span><span class="wb-update__text"></span></button>
       <button type="button" class="wb-iconbtn" id="central-settings" aria-label="Einstellungen" data-t-aria-label="central.head.settings" title="Einstellungen" data-t-title="central.head.settings" aria-haspopup="menu"
               aria-expanded="false" aria-controls="central-settings-menu"><span class="wb-icon" aria-hidden="true">&#xE713;</span></button>
     </header>
@@ -280,6 +281,8 @@
     </div>
 
     <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" hidden></div>
+
+    <div class="update-dialog" id="update-dialog" role="dialog" aria-modal="true" hidden></div>
 
     <div class="wb-drop" id="central-drop" hidden>
       <div class="wb-drop__card wb-glass" id="central-drop-card">

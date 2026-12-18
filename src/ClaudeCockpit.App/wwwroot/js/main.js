@@ -1,5 +1,5 @@
 // main.js
-// Stand: 2026-12-10
+// Stand: 2026-12-17
 
 import { termOf, MAIN_TERM } from './bridge.js';
 import { createPageEntry } from './page-entry.js';
@@ -48,6 +48,9 @@ import { createMessagesTab } from './messages-tab.js';
 import { createArtifactsTab } from './artifacts-tab.js';
 import { createEditorChoice } from './editor-choice.js';
 import { createCloseBackground } from './close-background.js';
+import { createUpdateDialog } from './update-dialog.js';
+import { createUpdateIdleReporter } from './update-idle.js';
+import { screenLock } from './session-switch-sequence.js';
 import { createGitStatus } from './git-status.js';
 import { createContextMenu } from './context-menu.js';
 import { createFileMenu } from './file-menu.js';
@@ -286,10 +289,14 @@ const statusBar = createStatusBar(
     claude: byId('status-claude'), conpty: byId('status-conpty'), searchButton: byId('search-open'),
     agentWindow: byId('status-agent-window'), archive: byId('status-archive'), tasks: byId('status-tasks'),
     central: byId('status-central'), frame: byId('status-frame'), sidebarToggle: byId('sidebar-toggle'), settings: byId('status-settings'),
+    update: byId('status-update'),
   },
   {
     // Knopf „Agentenfenster“: öffnet oder holt das Fenster nach vorn. Über onPress, die gehaltene
     // Eingabetaste schickt einmal; der Host wartet zusätzlich auf das Loslassen. Der Fokus bleibt auf dem Knopf.
+    // Knopf „Update“: öffnet den Dialog; verschwindet er mit dem Fokus, geht dieser in die aktive Ansicht.
+    onUpdate: () => updateDialog.open(updateView, byId('status-update')),
+    onUpdateGone: focusActiveView,
     onAgentWindow: () => bridge.send('agent-window-open', {}),
     // Knopf „Archiv“: öffnet oder holt das Archivfenster nach vorn; der Host wartet auf das Loslassen.
     onArchive: () => bridge.send('archive-open', {}),
@@ -633,6 +640,27 @@ const closeBackground = createCloseBackground(byId('close-background'), {
   overlays,
 });
 
+// Update-Funktion: Der Host schickt update { … } (Stand der Funktion; ein offener Dialog zeichnet neu oder schließt)
+// und update-show-dialog (Klick auf die Meldung). Der Dialog öffnet nur bei „bereit“; Fokus danach wie bei „Cockpit schließen“.
+let updateView = null;
+const updateDialog = createUpdateDialog(byId('update-dialog'), {
+  send: bridge.send,
+  canRestore: node => !terminalHost.contains(node),
+  onClosed: focusActiveView,
+  overlays,
+});
+// Eingabe-Ruhe: in der Phase „wartet“ meldet die Seite alle 5 s, ob die Eingabezeile leer ist und wann zuletzt
+// getippt wurde. Nur beobachtend: der keydown-Lauscher (capture, passive) verändert nie eine Taste (Regel „alle Tasten an Claude“).
+const updateIdle = createUpdateIdleReporter({
+  send: bridge.send,
+  now: () => Date.now(),
+  readLock: () => (terminal ? screenLock(terminal.screenSnapshot()) : 'no-prompt-line'),
+  hasPrompt: true,
+  setTimer: (fn, ms) => setInterval(fn, ms),
+  clearTimer: handle => clearInterval(handle),
+});
+document.addEventListener('keydown', () => updateIdle.noteInput(), { capture: true, passive: true });
+
 /**
  * Öffnen aus dem Cockpit (Seitenleiste, Ordnersuche, preview-show): wie openPath; „in der Sitzung geändert“ gilt auch,
  * wenn der letzte files-Schnappschuss Änderungen der Datei kennt.
@@ -809,6 +837,9 @@ settingsMenu = createSettingsMenu({
   setFocusView: applyFocusView,
   // Erste Anleitung: ⚙ → „Anleitung …“ öffnet den Dialog (nur auf eine Handlung des Nutzers).
   onGuide: () => guideDialog.open(),
+  // Update-Funktion: Gruppe „Updates“ nach der letzten Nachricht update; „ansehen“ öffnet den Dialog (nur auf Handlung).
+  getUpdate: () => updateView,
+  onUpdateShow: () => updateDialog.open(updateView, byId('status-settings')),
 });
 
 function closeDetailKeepingFocus() {
@@ -935,6 +966,7 @@ const startup = createStartup({
         terminal.search,
         { onClosed: trigger => { if (!closingSearchForTab) focusActiveView(trigger); } });
       terminal.onOutput(noteBuffer); // alternativer Puffer = Claudes Vollbild
+      terminal.onUserInput(() => updateIdle.noteInput()); // Eingabe-Ruhe (nur die Zeit merken)
       terminal.onUserInput(onGuideTerminalInput); // Erste Anleitung: nur eine offene Blase verschwindet, ungemerkt
       terminal.start(); // fit(), dann ready mit der Größe
       terminal.focus();
@@ -1109,6 +1141,13 @@ bridge.on('search-results', message => filesTab.results(message));
 // „Öffnen mit …“: der Dialog antwortet genau einmal je Anfrage mit editor-chosen.
 bridge.on('editor-choice', message => editorChoice.show(message));
 bridge.on('close-background', message => closeBackground.show(message));
+bridge.on('update', message => {
+  updateView = message && typeof message === 'object' ? message : null;
+  statusBar.setUpdate(updateView);
+  updateDialog.update(updateView);
+  updateIdle.setView(updateView);
+});
+bridge.on('update-show-dialog', () => updateDialog.open(updateView, byId('status-update')));
 
 // Git-Anzeige: Knopf und Liste, dazu die Quelle „Gegen HEAD“ der Vorschau (neue version → neu anfordern);
 // git-diff → Darstellung aus headDiffView für den Reiter dieses Pfads (eine Antwort für einen anderen Pfad findet keinen).

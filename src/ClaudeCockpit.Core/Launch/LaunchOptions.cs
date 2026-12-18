@@ -1,7 +1,8 @@
 // LaunchOptions.cs – Start-Argumente des Cockpits: Cockpit-Optionen heraustrennen, Rest unverändert an Claude
-// Stand: 2026-12-05
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Artifacts;
 using ClaudeCockpit.Core.Texts;
+using ClaudeCockpit.Core.Update;
 using ClaudeCockpit.Core.Windowing;
 
 namespace ClaudeCockpit.Core.Launch;
@@ -23,8 +24,12 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
     internal const string CockpitsDirOption = "--cockpit-cockpits-dir";
     internal const string AgentsProbeOption = "--cockpit-agents-probe";
     internal const string FrameOption = "--cockpit-frame";
+    internal const string WindowOption = "--cockpit-window";
     internal const string StatsDataOption = "--cockpit-stats-data";
     internal const string GuideDataOption = "--cockpit-guide-data";
+    internal const string UpdateFeedOption = "--cockpit-update-feed";
+    internal const string UpdateDataOption = "--cockpit-update-data";
+    internal const string UpdateKeyOption = "--cockpit-update-key";
     internal const string ArchiveDefaultOption = "--cockpit-archive-default";
     internal const string ArchiveDefaultFreeOption = "--cockpit-archive-default-free";
     public const string LanguageOption = "--cockpit-language";
@@ -91,6 +96,16 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
     /// Temp-Ordner und nie in den Ordnern des Cockpits (<see cref="GuideFolder"/>); geht nie an Claude.</summary>
     public string? GuideData { get; init; }
 
+    /// <summary><c>--cockpit-update-feed http://127.0.0.1:&lt;Port&gt;/</c>: Prüfserver statt GitHub für die Update-Prüfung; wie übergeben, geprüft mit <see cref="UpdateUrlPolicy.TryCreateTestFeed"/>; nur zusammen mit
+    /// <see cref="UpdateData"/>; geht nie an Claude.</summary>
+    public string? UpdateFeed { get; init; }
+
+    /// <summary><c>--cockpit-update-data &lt;ordner&gt;</c>: Ordner der Update-Dateien (<c>state.json</c>, Setup) statt
+    /// <c>%LOCALAPPDATA%\ClaudeCockpit\updates</c> (nur mit <see cref="UpdateFeed"/>); vollständig, normalisiert, echt unter dem Temp-Ordner; geht nie an Claude.</summary>
+    public string? UpdateData { get; init; }
+
+    public string? UpdateKey { get; init; }
+
     /// <summary><c>--cockpit-language de|en</c>: Sprache der Oberfläche vor <c>language</c> in config.json; nur <c>de</c> oder <c>en</c>, höchstens einmal; geht nie an Claude.</summary>
     public UiLanguage? Language { get; init; }
 
@@ -110,12 +125,17 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
         ArchiveSource is not null || RecentFoldersFile is not null || ArtifactViewData is not null || TasksData is not null
         || TaskClaude is not null || ArtifactCatalog is not null || CockpitsDir is not null || AgentsProbe is not null
         || StatsData is not null || ArchiveDefault is not null || ArchiveDefaultFreeGb is not null || GuideData is not null
-        || Language is not null;
+        || UpdateFeed is not null || UpdateData is not null || UpdateKey is not null || Language is not null;
 
     /// <summary><c>--cockpit-frame=links,oben,breite,höhe</c>: Rahmen des Hauptfensters in physischen Pixeln (rechts und unten
     /// ausschließlich, wie <see cref="PixelRect"/>; links und oben auch negativ); die Zentrale startet so ein Cockpit direkt im
     /// Rahmen. Keine Prüf-Option; geht nie an Claude.</summary>
     public PixelRect? Frame { get; init; }
+
+    /// <summary><c>--cockpit-window=links,oben,breite,höhe[,max]</c>: einmalige Lage des Hauptfensters beim Wiederöffnen nach einem
+    /// Update. Keine
+    /// Prüf-Option; geht nie an Claude; nicht mit <see cref="Frame"/> und nicht mit der Zentrale.</summary>
+    public WindowPlacement? Window { get; init; }
 
     public static LaunchOptions Parse(IReadOnlyList<string> args, string currentDirectory)
     {
@@ -138,9 +158,13 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
         string? guideData = null;
         UiLanguage? language = null;
         PixelRect? frame = null;
+        WindowPlacement? window = null;
         var central = false;
         var pickFolder = false;
         var cwdGiven = false;
+        string? updateFeed = null;
+        string? updateData = null;
+        string? updateKey = null;
         var fromStart = false;
         var claudeArgs = new List<string>(args.Count);
 
@@ -183,12 +207,19 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
                 frame = ParseFrame(eq < 0 ? null : arg[(eq + 1)..]);
                 continue;
             }
+            if (name == WindowOption)
+            {
+                // Nur mit „=“; der Wert im nächsten Argument zählt nie.
+                window = ParseWindow(eq < 0 ? null : arg[(eq + 1)..]);
+                continue;
+            }
             if (name != CwdOption && name != ArchiveSourceOption && name != RecentFoldersOption && name != ArtifactViewDataOption
                 && name != TasksDataOption && name != TaskClaudeOption && name != ArtifactCatalogOption
                 && name != CockpitsDirOption && name != AgentsProbeOption && name != StatsDataOption
-                && name != ArchiveDefaultOption && name != ArchiveDefaultFreeOption && name != GuideDataOption && name != LanguageOption)
+                && name != ArchiveDefaultOption && name != ArchiveDefaultFreeOption && name != GuideDataOption
+                && name != UpdateFeedOption && name != UpdateDataOption && name != UpdateKeyOption && name != LanguageOption)
                 throw new LaunchOptionsException(
-                    $"Unbekannte Cockpit-Option „{name}“. Bekannt sind nur „{CwdOption} <Pfad>“, „{ArchiveSourceOption} <Ordner>“, „{RecentFoldersOption} <Datei>“, „{ArtifactViewDataOption} <Ordner>“, „{TasksDataOption} <Ordner>“, „{TaskClaudeOption} <Programm>“, „{ArtifactCatalogOption} <Ordner>“, „{CockpitsDirOption} <Ordner>“, „{AgentsProbeOption} <Programm>“, „{StatsDataOption} <Ordner>“, „{ArchiveDefaultOption} <Ordner>“, „{ArchiveDefaultFreeOption} <GB>“, „{GuideDataOption} <Ordner>“, „{LanguageOption} <de|en>“, „{FrameOption}=<links,oben,breite,höhe>“, „{StartOption}“, „{PickFolderOption}“, „{FromStartOption}“ und „{UnregisterNotificationsOption}“.");
+                    $"Unbekannte Cockpit-Option „{name}“. Bekannt sind nur „{CwdOption} <Pfad>“, „{ArchiveSourceOption} <Ordner>“, „{RecentFoldersOption} <Datei>“, „{ArtifactViewDataOption} <Ordner>“, „{TasksDataOption} <Ordner>“, „{TaskClaudeOption} <Programm>“, „{ArtifactCatalogOption} <Ordner>“, „{CockpitsDirOption} <Ordner>“, „{AgentsProbeOption} <Programm>“, „{StatsDataOption} <Ordner>“, „{ArchiveDefaultOption} <Ordner>“, „{ArchiveDefaultFreeOption} <GB>“, „{GuideDataOption} <Ordner>“, „{UpdateFeedOption} <Adresse>“, „{UpdateDataOption} <Ordner>“, „{UpdateKeyOption} <Base64>“, „{LanguageOption} <de|en>“, „{FrameOption}=<links,oben,breite,höhe>“, „{StartOption}“, „{PickFolderOption}“, „{WindowOption}=<links,oben,breite,höhe[,max]>“, „{FromStartOption}“ und „{UnregisterNotificationsOption}“.");
 
             string? value = null;
             if (eq >= 0)
@@ -246,6 +277,27 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
             if (name == GuideDataOption)
             {
                 guideData = GuideFolder(value, Path.GetTempPath(), CockpitFolders());
+                continue;
+            }
+
+            if (name == UpdateFeedOption)
+            {
+                // nur ein Prüfserver auf 127.0.0.1; sonst fragte ein Rauchtest GitHub.
+                if (!UpdateUrlPolicy.TryCreateTestFeed(value, out _))
+                    throw new LaunchOptionsException($"{UpdateFeedOption} erwartet http://127.0.0.1:‹Port›/.");
+                updateFeed = value;
+                continue;
+            }
+
+            if (name == UpdateDataOption)
+            {
+                updateData = TempOnlyPath(UpdateDataOption, value, "der Ordner");
+                continue;
+            }
+
+            if (name == UpdateKeyOption)
+            {
+                updateKey = CheckUpdateKey(value);
                 continue;
             }
 
@@ -327,8 +379,16 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
             throw new LaunchOptionsException($"„{startName}“ lässt sich nicht mit „{CwdOption}“ verbinden.");
         if (central && frame is not null)
             throw new LaunchOptionsException($"„{startName}“ lässt sich nicht mit „{FrameOption}“ verbinden.");
+        if (central && window is not null)
+            throw new LaunchOptionsException($"„{startName}“ lässt sich nicht mit „{WindowOption}“ verbinden.");
+        if (frame is not null && window is not null)
+            throw new LaunchOptionsException($"„{FrameOption}“ lässt sich nicht mit „{WindowOption}“ verbinden.");
         if (taskClaude is not null && tasksData is null)
             throw new LaunchOptionsException($"„{TaskClaudeOption}“ gilt nur zusammen mit „{TasksDataOption}“ (nur für Rauchtests).");
+        if (updateFeed is not null && updateData is null)
+            throw new LaunchOptionsException($"{UpdateFeedOption} braucht {UpdateDataOption}.");
+        if (updateKey is not null && updateFeed is null)
+            throw new LaunchOptionsException($"{UpdateKeyOption} gilt nur zusammen mit {UpdateFeedOption}.");
         if (archiveDefaultFree is not null && archiveDefault is null)
             throw new LaunchOptionsException($"„{ArchiveDefaultFreeOption}“ gilt nur zusammen mit „{ArchiveDefaultOption}“ (nur für Rauchtests).");
 
@@ -351,9 +411,28 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
             ArchiveDefault = archiveDefault,
             ArchiveDefaultFreeGb = archiveDefaultFree,
             GuideData = guideData,
+            UpdateFeed = updateFeed,
+            UpdateData = updateData,
+            UpdateKey = updateKey,
             Language = language,
             Frame = frame,
+            Window = window,
         };
+    }
+
+    private static string CheckUpdateKey(string? value)
+    {
+        var message = $"{UpdateKeyOption} erwartet einen öffentlichen P-256-Schlüssel (Base64).";
+        if (string.IsNullOrWhiteSpace(value)) throw new LaunchOptionsException(message);
+        try
+        {
+            _ = new UpdateKey("test", Convert.FromBase64String(value));
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException)
+        {
+            throw new LaunchOptionsException(message);
+        }
+        return value;
     }
 
     /// <summary>Wert von <c>--cockpit-frame=</c> (<paramref name="value"/> null = ohne „=“): genau vier Ganzzahlen, durch Komma
@@ -373,6 +452,26 @@ public sealed record LaunchOptions(string WorkingDirectory, IReadOnlyList<string
         }
         if (n[2] <= 0 || n[3] <= 0) throw new LaunchOptionsException(form);
         return new PixelRect(n[0], n[1], n[0] + n[2], n[1] + n[3]);
+    }
+
+    /// <summary>Wert von <c>--cockpit-window=</c> (<paramref name="value"/> null = ohne „=“): vier Ganzzahlen links, oben, Breite, Höhe
+    /// (jede innerhalb ±32 767, Breite und Höhe größer als 0) und optional als fünftes genau <c>max</c>; sonst
+    /// <see cref="LaunchOptionsException"/> ohne den Wert in der Meldung.</summary>
+    private static WindowPlacement ParseWindow(string? value)
+    {
+        var form = $"Die Option „{WindowOption}“ braucht die Form „{WindowOption}=links,oben,breite,höhe[,max]“ (vier ganze Zahlen in Pixeln, Breite und Höhe größer als 0, jeder Wert innerhalb ±32 767, optional „max“).";
+        var parts = value?.Split(',');
+        if (parts is not { Length: 4 or 5 }) throw new LaunchOptionsException(form);
+        if (parts.Length == 5 && parts[4] != "max") throw new LaunchOptionsException(form);
+        var n = new int[4];
+        for (var i = 0; i < 4; i++)
+        {
+            if (!int.TryParse(parts[i], System.Globalization.NumberStyles.AllowLeadingSign,
+                    System.Globalization.CultureInfo.InvariantCulture, out n[i]) || n[i] is < -32767 or > 32767)
+                throw new LaunchOptionsException(form);
+        }
+        if (n[2] <= 0 || n[3] <= 0) throw new LaunchOptionsException(form);
+        return new WindowPlacement(n[0], n[1], n[2], n[3], parts.Length == 5);
     }
 
     /// <summary>Wert einer Prüf-Option, die nur echt unter dem Temp-Ordner gilt (<c>--cockpit-artifact-view-data</c>,

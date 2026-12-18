@@ -1,6 +1,6 @@
 // CentralHandoff.cs – Entscheidung beim Start der Zentrale (selbst Zentrale werden, an die laufende weiterreichen, warten
 //                     oder aufgeben) und der Eintrag der Zentrale in ihrer Statusdatei
-// Stand: 2026-11-20
+// Stand: 2026-12-17
 namespace ClaudeCockpit.Core.Central;
 
 /// <summary>Ergebnis eines Versuchs, den Mutex der Zentrale anzulegen (App: CentralMutex.TryAcquire).</summary>
@@ -81,14 +81,14 @@ public static class CentralHandoff
     }
 
     /// <summary>Eintrag der Zentrale für ihre Statusdatei: Art central, Zustand idle, ohne Sitzung.</summary>
-    public static CockpitStatus OwnStatus(int pid, long started, long hwnd, DateTimeOffset now)
+    public static CockpitStatus OwnStatus(int pid, long started, long hwnd, DateTimeOffset now, long? lastInput = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pid);
         ArgumentOutOfRangeException.ThrowIfNegative(started);
         return new CockpitStatus(CockpitStatusKinds.Central, pid, started, hwnd, Cwd: null, ProjectDir: null, SessionId: null,
                                  Title: null, State: CockpitStates.Idle, WaitingFor: null, Since: null, Seen: null, Model: null,
                                  Effort: null, Context: null, Agents: null, Background: 0, Quota: null, EndHint: null,
-                                 Updated: now);
+                                 Updated: now, LastInput: lastInput);
     }
 
     private static bool IsCentralWithWindow(CockpitStatus entry) =>

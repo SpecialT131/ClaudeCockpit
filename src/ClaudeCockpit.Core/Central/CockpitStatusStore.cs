@@ -6,7 +6,7 @@
 //        Write meldet sein Ergebnis als StatusWriteResult, eine nicht
 //        lesbare Startzeit gilt als tot, ReadAll mit deleteDead räumt alte temporäre Dateien weg; Lesen, atomares
 //        Schreiben und die Prüfung des Kontingents nutzt auch CentralQuota (internal).
-// Stand: 2026-11-20
+// Stand: 2026-12-17
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
@@ -39,7 +39,7 @@ public static class CockpitStatusStore
     private const int MoveRetries = 3;
     private const string TempExtension = ".tmp";
     private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan StartTolerance = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan StartTolerance = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan StaleTempAge = TimeSpan.FromMinutes(1);
     private static ReadOnlySpan<byte> Utf8Bom => [0xEF, 0xBB, 0xBF];
 

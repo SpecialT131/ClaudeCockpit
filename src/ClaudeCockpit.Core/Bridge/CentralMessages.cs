@@ -30,7 +30,7 @@
 //        dazu artifact-tab (Reiter der Anzeige; kein central-…, 26 bleiben).
 //        dazu central-stats-hint (126 Typen, 27 central-…).
 //        dazu guide-request, guide-seen, guide-reset und guide-enabled (kein central-…-Typ); nicht guide-offer (nur Hauptseite).
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 namespace ClaudeCockpit.Core.Bridge;
 
 public static class CentralMessages
@@ -104,6 +104,14 @@ public static class CentralMessages
             case OpenLinkMessage:
             case TasksMcpMessage:
             case StatsMcpMessage:   // Menü ⚙ wie tasks-mcp (kein central-…-Typ, Zähler 27 bleibt)
+            case UpdateCheckNowMessage:   // Menü ⚙ der Zentrale
+            case UpdateAutoCheckMessage:
+            case UpdateOpenNotesMessage:
+            case UpdateInstallMessage:
+            case UpdateWaitMessage:
+            case UpdateWaitCancelMessage:
+            case UpdateDialogMessage:
+            case UpdateIdleFactsMessage:
             case GuideRequestMessage:   // Hinweise der Zentrale (nicht guide-offer: nur Hauptseite)
             case GuideSeenMessage:
             case GuideResetMessage:

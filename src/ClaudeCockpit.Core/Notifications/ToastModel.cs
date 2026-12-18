@@ -4,7 +4,7 @@
 //        Toasts nach diesem Modell, der Host zeigt sie über die XML-API (Texte nur als Textknoten) und wertet den
 //        Klick aus. Reine Logik ohne Windows-API, testbar ohne Fenster; alle Typen sind unveränderlich bzw.
 //        zustandslos und damit thread-sicher (TryParse läuft im Rückruf Activated auf dem Thread-Pool).
-// Stand: 2026-11-17
+// Stand: 2026-12-17
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -42,6 +42,9 @@ public sealed record ToastTarget(string Kind, string? Key)
     /// <summary>Art „Agentenfenster mit dem Agenten <see cref="Key"/>“.</summary>
     public const string AgentKind = "agent";
 
+    /// <summary>Art „Dialog der Update-Funktion öffnen“; gültig nur ohne <see cref="Key"/>.</summary>
+    public const string UpdateKind = "update";
+
     /// <summary>true bei einem Ziel <c>agent</c> mit „bg:“-Kennung: Rahmen „Hintergrund“.</summary>
     public static bool IsBackground(ToastTarget? target) =>
         target is { Kind: AgentKind, Key: { } key } && key.StartsWith(BackgroundSessionDto.AttentionPrefix, StringComparison.Ordinal);
@@ -72,7 +75,7 @@ public sealed record ToastTarget(string Kind, string? Key)
     /// „‹aufgabe›/‹lauf›“ (<see cref="AutoTask.IsValidId"/>, <see cref="AutoTaskRunFolders.IsRunId"/>).</summary>
     public bool IsValid => Kind switch
     {
-        MainKind or WindowKind => Key is null,
+        MainKind or WindowKind or UpdateKind => Key is null,
         RunKind => WebMessageParser.IsValidRunKey(Key),
         AgentKind => WebMessageParser.IsValidAgentId(Key) && IsWellFormedUtf16(Key!),
         TaskKind => SplitTaskKey(Key, out _, out _),
@@ -180,6 +183,7 @@ public static class ToastLaunch
     {
         if (value == ToastTarget.MainKind) return ToastTarget.Main;
         if (value == ToastTarget.WindowKind) return ToastTarget.Window;
+        if (value == ToastTarget.UpdateKind) return new ToastTarget(ToastTarget.UpdateKind, null);
         ToastTarget? target = null;
         if (value.StartsWith(RunPrefix, StringComparison.Ordinal) && Decode(value[RunPrefix.Length..]) is { } run)
             target = ToastTarget.Run(run);
@@ -230,6 +234,9 @@ public static class ToastTags
 
     /// <summary>Präfix je Lauf einer automatischen Aufgabe: <c>task-‹aufgabe›/‹lauf›</c>.</summary>
     public const string TaskPrefix = "task";
+
+    /// <summary>Ein Toast für „Update bereit“ bzw. „Update nicht vertrauenswürdig“.</summary>
+    public const string Update = "update";
 
     /// <summary>Zeichen der Prüfsumme in einem gekürzten Tag.</summary>
     private const int HashChars = 16;

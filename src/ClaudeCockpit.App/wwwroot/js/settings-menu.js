@@ -3,9 +3,10 @@
 //        Menü-Baustein context-menu.js): Gruppe „Farbschema“ mit „Wie Windows“ (system), „Dunkel“ (dark), „Hell“ (light),
 //        Trenner, seit Stufe B der Artefakte die zwei Einträge der Anzeige claude.ai (unten), Trenner, „Alle Einstellungen:
 //        config.json im Editor öffnen“.
-// Stand: 2026-12-05
+// Stand: 2026-12-17
 
 import { onPress } from './dom.js';
+import { UPDATE_AUTO, UPDATE_CHECK_NOW, UPDATE_SHOW, updateMenuItems } from './update-view.js';
 import { settingsTexts } from './texts/settings.js';
 
 /** Werte von config.json „theme“ in der Reihenfolge des Menüs. */
@@ -36,7 +37,8 @@ const GUIDE = 'guide';
  * @returns {object[]} Einträge für createContextMenu().open (items)
  */
 export function settingsMenuItems(theme, artifactsInApp = false, tasksMcp = false,
-  { prerequisites = false, termScheme = undefined, focusView = undefined, statsMcp = undefined, guide = false } = {}) {
+  { prerequisites = false, termScheme = undefined, focusView = undefined, statsMcp = undefined, guide = false,
+    update = undefined, now = undefined } = {}) {
   const current = THEMES.includes(theme) ? theme : 'system';
   const items = [{ kind: 'heading', label: settingsTexts.heading }];
   for (const value of THEMES) {
@@ -60,6 +62,7 @@ export function settingsMenuItems(theme, artifactsInApp = false, tasksMcp = fals
   if (statsMcp !== undefined) {
     items.push({ id: STATS_MCP, label: settingsTexts.statsMcp, kind: 'check', checked: statsMcp === true, title: settingsTexts.statsMcpTitle });
   }
+  items.push(...updateMenuItems(update, now));
   items.push({ kind: 'separator' });
   items.push({ id: ARTIFACT_SIGNOUT, label: settingsTexts.artifactSignout });
   if (guide === true) {
@@ -87,6 +90,7 @@ export function createSettingsMenu({
   button, menu, send, getTheme, setTheme, getArtifactsInApp = () => false, setArtifactsInApp = null,
   getTasksMcp = () => false, setTasksMcp = null, getStatsMcp = null, setStatsMcp = null, onPrerequisites = null, onGuide = null, doc = globalThis.document,
   getTermScheme = null, setTermScheme = null, getFocusView = null, setFocusView = null,
+  getUpdate = null, onUpdateShow = null,
 }) {
   function choose(id, trigger) {
     if (typeof id !== 'string') return;
@@ -96,6 +100,19 @@ export function createSettingsMenu({
     }
     if (id === GUIDE) {
       if (typeof onGuide === 'function') onGuide(trigger);
+      return;
+    }
+    if (id === UPDATE_SHOW) {
+      if (typeof onUpdateShow === 'function') onUpdateShow(trigger);
+      return;
+    }
+    if (id === UPDATE_CHECK_NOW) {
+      send('update-check-now', {});
+      return;
+    }
+    if (id === UPDATE_AUTO) {
+      const view = typeof getUpdate === 'function' ? getUpdate() : null;
+      send('update-auto-check', { on: !(view && view.autoCheck === true) });
       return;
     }
     if (id === OPEN_CONFIG) {
@@ -157,6 +174,8 @@ export function createSettingsMenu({
         termScheme: typeof getTermScheme === 'function' ? getTermScheme() : undefined,
         focusView: typeof getFocusView === 'function' ? getFocusView() : undefined,
         statsMcp: typeof getStatsMcp === 'function' ? getStatsMcp() : undefined,
+        update: typeof getUpdate === 'function' ? getUpdate() : undefined,
+        now: new Date(),
       }),
       anchor: button,
       opener: button,

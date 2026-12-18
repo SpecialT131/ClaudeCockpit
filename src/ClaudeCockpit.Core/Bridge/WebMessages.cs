@@ -22,6 +22,7 @@ using ClaudeCockpit.Core.Session;
 using ClaudeCockpit.Core.Stats;
 using ClaudeCockpit.Core.Teams;
 using ClaudeCockpit.Core.Text;
+using ClaudeCockpit.Core.Update;
 using ClaudeCockpit.Core.Usage;
 
 namespace ClaudeCockpit.Core.Bridge;
@@ -284,6 +285,31 @@ public sealed record ArtifactsInAppMessage(bool On) : WebMessage;
 public sealed record TasksMcpMessage(bool On) : WebMessage;
 /// <summary>Menü ⚙ „Statistik für Claude freigeben (MCP)“: <c>On</c> = neuer Wert von <c>stats.mcp</c>.</summary>
 public sealed record StatsMcpMessage(bool On) : WebMessage;
+
+/// <summary><c>update-check-now</c>: „Jetzt nach Updates suchen“; keine Felder.</summary>
+public sealed record UpdateCheckNowMessage : WebMessage;
+
+/// <summary><c>update-auto-check</c> { on }: Menü ⚙ „Automatisch nach Updates suchen“ (<c>updates.autoCheck</c>); <c>on</c> Pflicht als JSON-Wahrheitswert.</summary>
+public sealed record UpdateAutoCheckMessage(bool On) : WebMessage;
+
+/// <summary><c>update-open-notes</c>: Knopf „Alle Neuerungen“; trägt nie eine Adresse von der Seite (der Host nimmt die gespeicherte Seite des Angebots).</summary>
+public sealed record UpdateOpenNotesMessage : WebMessage;
+
+/// <summary><c>update-install</c>: „Jetzt installieren“; keine Felder, nie ein Pfad von der Seite.</summary>
+public sealed record UpdateInstallMessage : WebMessage;
+
+/// <summary><c>update-wait</c>: „Installieren, sobald Ruhe ist“ (warten auf Ruhe); keine Felder.</summary>
+public sealed record UpdateWaitMessage : WebMessage;
+
+/// <summary><c>update-wait-cancel</c>: das Warten auf Ruhe abbrechen; keine Felder.</summary>
+public sealed record UpdateWaitCancelMessage : WebMessage;
+
+/// <summary><c>update-dialog</c> { open }: der Dialog der Update-Funktion ist offen bzw. zu; <c>open</c> Pflicht als JSON-Wahrheitswert.</summary>
+public sealed record UpdateDialogMessage(bool Open) : WebMessage;
+
+/// <summary><c>update-idle-facts</c> { promptEmpty, lastInputAt }: Tatsachen der Seite für die Ruhe: ist die Eingabezeile leer
+/// (<c>null</c> = unbekannt) und wann war die letzte Eingabe des Nutzers (Unix-Millisekunden ≥ 0, <c>null</c> = unbekannt).</summary>
+public sealed record UpdateIdleFactsMessage(bool? PromptEmpty, long? LastInputAt) : WebMessage;
 /// <summary>Anleitung: Die Seite fragt den Stand der Datei <c>guide.json</c> an und nennt dabei alle
 /// Hinweise, die sie kennt (<paramref name="Known"/>: nur Kennung und Version, 1–64); <paramref name="Series"/> (<c>central</c>,
 /// <c>cockpit</c> oder <c>agents</c>) bittet um die Freigabe einer Folge, <paramref name="Force"/> nimmt sie auch gegen einen anderen
@@ -790,6 +816,16 @@ public static partial class WebMessageParser
                 "voice-button-mode" => ReadVoiceButtonMode(m),
                 "tasks-mcp" => ReadTasksMcp(m),
                 "stats-mcp" => ReadStatsMcp(m),
+                // ohne Terminalbezug; nie eine Adresse von der Seite.
+                "update-check-now" => new UpdateCheckNowMessage(),
+                "update-auto-check" => ReadUpdateAutoCheck(m),
+                "update-open-notes" => new UpdateOpenNotesMessage(),
+                // ohne Terminalbezug; nie ein Pfad von der Seite.
+                "update-install" => new UpdateInstallMessage(),
+                "update-wait" => new UpdateWaitMessage(),
+                "update-wait-cancel" => new UpdateWaitCancelMessage(),
+                "update-dialog" => ReadUpdateDialog(m),
+                "update-idle-facts" => ReadUpdateIdleFacts(m),
                 // ohne Terminalbezug; eine Liste mit einem ungültigen Eintrag verwirft die ganze Nachricht.
                 "guide-request" => ReadGuideRequest(m),
                 "guide-seen" => ReadGuideSeen(m),
@@ -938,6 +974,14 @@ public static partial class WebMessageParser
             ArtifactsProjectPrefsMessage => "artifacts-project-prefs",
             TasksMcpMessage => "tasks-mcp",
             StatsMcpMessage => "stats-mcp",
+            UpdateCheckNowMessage => "update-check-now",
+            UpdateAutoCheckMessage => "update-auto-check",
+            UpdateOpenNotesMessage => "update-open-notes",
+            UpdateInstallMessage => "update-install",
+            UpdateWaitMessage => "update-wait",
+            UpdateWaitCancelMessage => "update-wait-cancel",
+            UpdateDialogMessage => "update-dialog",
+            UpdateIdleFactsMessage => "update-idle-facts",
             GuideRequestMessage => "guide-request",
             GuideSeenMessage => "guide-seen",
             GuideOfferMessage => "guide-offer",
@@ -1162,6 +1206,37 @@ public static partial class WebMessageParser
         m.TryGet("on", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False
             ? new StatsMcpMessage(on.ValueKind == JsonValueKind.True)
             : null;
+
+    /// <summary><c>update-auto-check</c>: <c>on</c> Pflicht als JSON-Wahrheitswert; sonst null (verworfen).</summary>
+    private static UpdateAutoCheckMessage? ReadUpdateAutoCheck(JsonElement m) =>
+        m.TryGet("on", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? new UpdateAutoCheckMessage(on.ValueKind == JsonValueKind.True)
+            : null;
+
+    /// <summary><c>update-dialog</c>: <c>open</c> Pflicht als JSON-Wahrheitswert; sonst null (verworfen).</summary>
+    private static UpdateDialogMessage? ReadUpdateDialog(JsonElement m) =>
+        m.TryGet("open", out var open) && open.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? new UpdateDialogMessage(open.ValueKind == JsonValueKind.True)
+            : null;
+
+    /// <summary><c>update-idle-facts</c>: <c>promptEmpty</c> Wahrheitswert oder null/fehlt, <c>lastInputAt</c> ganze Zahl ≥ 0 oder
+    /// null/fehlt; jeder andere Typ oder Wert verwirft die Nachricht.</summary>
+    private static UpdateIdleFactsMessage? ReadUpdateIdleFacts(JsonElement m)
+    {
+        bool? empty = null;
+        if (m.TryGet("promptEmpty", out var e) && e.ValueKind != JsonValueKind.Null)
+        {
+            if (e.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+            empty = e.ValueKind == JsonValueKind.True;
+        }
+        long? last = null;
+        if (m.TryGet("lastInputAt", out var l) && l.ValueKind != JsonValueKind.Null)
+        {
+            if (l.ValueKind != JsonValueKind.Number || !l.TryGetInt64(out var n) || n < 0) return null;
+            last = n;
+        }
+        return new UpdateIdleFactsMessage(empty, last);
+    }
 
     /// <summary>Höchstzahl der Einträge einer Liste der Anleitung (<see cref="GuideRules.MaxEntries"/>).</summary>
     private const int MaxGuideList = GuideRules.MaxEntries;
@@ -1924,6 +1999,40 @@ public static partial class HostMessages
     /// </summary>
     public static string Keymap(string layout, IReadOnlyDictionary<int, int> ctrl, IReadOnlyDictionary<int, int> ctrlShift) =>
         Serialize(new { type = "keymap", layout, ctrl = NonZero(ctrl), ctrlShift = NonZero(ctrlShift) });
+
+    /// <summary><c>update</c>: Stand der Update-Funktion für die Seite, die 20 Felder von
+    /// <see cref="UpdateView"/> in camelCase; nie eine Adresse oder ein Pfad.</summary>
+    public static string Update(UpdateView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        return Serialize(new
+        {
+            type = "update",
+            enabled = view.Enabled,
+            disabled = view.Disabled,
+            installed = view.Installed,
+            phase = view.Phase,
+            version = view.Version,
+            excerpt = view.Excerpt,
+            hasReleasePage = view.HasReleasePage,
+            reason = view.Reason,
+            lastCheckAt = view.LastCheckAt,
+            lastCheckOutcome = view.LastCheckOutcome,
+            lastCheckHttpStatus = view.LastCheckHttpStatus,
+            checking = view.Checking,
+            autoCheck = view.AutoCheck,
+            canCheckNow = view.CanCheckNow,
+            windows = view.Windows.Select(w => new { kind = w.Kind, name = w.Name, state = w.State, newSession = w.NewSession, noStartArgs = w.NoStartArgs, attached = w.Attached }),
+            backgroundSessions = view.BackgroundSessions,
+            taskRuns = view.TaskRuns,
+            lastInstallReason = view.LastInstallReason,
+            lastInstallVersion = view.LastInstallVersion,
+            lastInstallDetail = view.LastInstallDetail,
+        });
+    }
+
+    /// <summary><c>update-show-dialog</c>: die Hauptseite öffnet den Dialog der Update-Funktion (Klick auf den Toast).</summary>
+    public static string UpdateShowDialog() => Serialize(new { type = "update-show-dialog" });
 
     public static string Agents(TrackerSnapshot snapshot) => Serialize(new { type = "agents", snapshot });
     public static string Detail(AgentDetail? detail, string id) => Serialize(new { type = "agent-detail", id, detail });

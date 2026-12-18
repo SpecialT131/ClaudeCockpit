@@ -1,5 +1,5 @@
 // BridgeTests.cs
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -165,7 +165,7 @@ public sealed partial class BridgeTests
     public void Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll()   // eine Tabelle der Namen (WebMessageParser)
     {
         var types = MessageTypes();
-        Assert.Equal(137, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
+        Assert.Equal(145, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
         foreach (var type in types)
         {
             var name = NameOf(type);
@@ -233,7 +233,7 @@ public sealed partial class BridgeTests
         // Jeder Typ der Liste existiert (Tippfehler in der Liste fielen sonst nicht auf).
         var names = MessageTypes().Select(NameOf).ToHashSet();
         foreach (var n in AgentWindowAccepted) Assert.Contains(n, names);
-        Assert.Equal(137, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
+        Assert.Equal(145, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
     }
 
     [Fact]
@@ -684,6 +684,8 @@ public sealed partial class BridgeTests
         "search" => [("id", "1"), ("query", "\"\"")],
         "editor-chosen" => [("request", "1"), ("choice", "\"\"")],
         "close-background-chosen" => [("request", "1"), ("choice", "\"keep\"")],
+        "update-auto-check" => [("on", "true")],
+        "update-dialog" => [("open", "true")],
         "set-theme" => [("theme", "\"dark\"")],
         "set-term-scheme" => [("scheme", "\"windows\"")],
         "link-check" => [("id", "1"), ("items", "[\"a\"]")],

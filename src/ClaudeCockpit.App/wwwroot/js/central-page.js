@@ -2,12 +2,16 @@
 // Zweck: verdrahtet die Bausteine der Zentrale mit der Bridge: Liste (central-list.js), Detailseite (central-detail.js),
 //        Startteile (central-start.js), Menüs (context-menu.js, settings-menu.js) und Hinweise (banner-bar.js). Schickt nur
 //        Nachrichten, die die Tür der Zentrale annimmt (CentralMessages.Accepts); nichts erreicht Claude.
-// Stand: 2026-12-08
+// Stand: 2026-12-17
 
 import { dropAttr, el, onPress, setAttr, setHidden, setText } from './dom.js';
 import { createBannerBar } from './banner-bar.js';
 import { createContextMenu, createMenuHold } from './context-menu.js';
 import { createSettingsMenu } from './settings-menu.js';
+import { createUpdateDialog } from './update-dialog.js';
+import { createUpdateIdleReporter } from './update-idle.js';
+import { UPDATE_ICON, describeUpdateButton } from './update-view.js';
+import { setIcon } from './icons.js';
 import { createGuide } from './guide-bubble.js';
 import { createGuideDialog } from './guide-dialog.js';
 import { guideKey, isSeen as guideIsSeen } from './guide-plan.js';
@@ -245,7 +249,7 @@ export function createCentralPage({
   const guideShown = () => !paused && !minimizedNow() && !(data.frame && Array.isArray(data.frame.columns) && data.frame.columns.length > 0);
   const guide = createGuide({
     doc, win: 'central', send,
-    isCovered: () => settingsRoot.isOpen() || rowMenu.isOpen() || start.isDialogOpen() || tasksArea.modalOpen() || guideDialog.isOpen()
+    isCovered: () => settingsRoot.isOpen() || rowMenu.isOpen() || start.isDialogOpen() || tasksArea.modalOpen() || guideDialog.isOpen() || updateDialog.isOpen()
       || (!!prereqZone && prereqZone.hidden !== true && (prereqZone.childNodes ?? prereqZone.children ?? []).length > 0)
       || (!!dropZone && dropZone.hidden !== true),
     isActive: guideShown,
@@ -283,12 +287,42 @@ export function createCentralPage({
   /** Nach jedem Aufbau von Liste, Reiter oder Detail: eine wartende Blase erscheint, sobald ihr Ziel sichtbar ist. */
   const guideRelayout = () => { guideTryOpen(); guide.relayout(); };
 
+  // Update-Funktion: Knopf mit Symbol und Version neben ⚙ (nur bei „bereit“), Gruppe „Updates“ im Menü ⚙ und der
+  // Dialog; der Host schickt update { … } und update-show-dialog (Klick auf die Meldung).
+  const updateButton = byId('central-update');
+  const updateDialog = createUpdateDialog(byId('update-dialog'), { send, onClosed: () => fallbackFocus() });
+  let updateView = null;
+  // Eingabe-Ruhe: die Zentrale hat keine Eingabezeile (promptEmpty null); nur die Zeit der Tasten, rein beobachtend.
+  const updateIdle = createUpdateIdleReporter({
+    send, now: () => Date.now(), readLock: () => null, hasPrompt: false,
+    setTimer: (fn, ms) => setInterval(fn, ms), clearTimer: handle => clearInterval(handle),
+  });
+  if (doc && typeof doc.addEventListener === 'function') doc.addEventListener('keydown', () => updateIdle.noteInput(), { capture: true, passive: true });
+  const drawUpdateButton = () => {
+    const described = describeUpdateButton(updateView);
+    if (!updateButton) return;
+    const hadFocus = !!doc && doc.activeElement === updateButton;
+    setIcon(updateButton.querySelector('.wb-icon'), UPDATE_ICON);
+    setText(updateButton.querySelector('.wb-update__text'), described.text);
+    if (described.title) {
+      setAttr(updateButton, 'title', described.title);
+      setAttr(updateButton, 'aria-label', described.title);
+    } else {
+      dropAttr(updateButton, 'title');
+      dropAttr(updateButton, 'aria-label');
+    }
+    setHidden(updateButton, !described.shown);
+    if (hadFocus && !described.shown) fallbackFocus();
+  };
+  if (updateButton) onPress(updateButton, () => updateDialog.open(updateView, updateButton));
+
   createSettingsMenu({
     button: gear, menu: settingsRoot, send, getTheme, setTheme: value => setTheme(value),
     getArtifactsInApp: () => artifactsInApp, setArtifactsInApp: on => { artifactsInApp = on; },
     getTasksMcp: () => tasksMcp, setTasksMcp: on => { tasksMcp = on; },
     getStatsMcp: () => statsMcp, setStatsMcp: on => { statsMcp = on; },
     onPrerequisites: () => start.openDialog(gear), onGuide: () => guideDialog.open(gear), doc,
+    getUpdate: () => updateView, onUpdateShow: () => updateDialog.open(updateView, gear),
   });
 
   // ---------- Liste ----------
@@ -1588,6 +1622,15 @@ export function createCentralPage({
   }
 
   // ---------- Nachrichten des Hosts ----------
+
+  // Update-Funktion: Stand der Funktion; ein offener Dialog zeichnet neu oder schließt.
+  bridge.on('update', message => {
+    updateView = message && typeof message === 'object' ? message : null;
+    drawUpdateButton();
+    updateDialog.update(updateView);
+    updateIdle.setView(updateView);
+  });
+  bridge.on('update-show-dialog', () => updateDialog.open(updateView, gear));
 
   bridge.on('config', message => {
     setTheme(message && message.terminal ? message.terminal.theme : undefined);

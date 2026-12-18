@@ -1,6 +1,6 @@
 // StartupState.cs – was beim Start feststeht: Arbeitsordner, Konfiguration, gefundenes Claude, geladene ConPTY,
 //                    Cockpit-Hooks (HookSession), Startplan und die Fehler, die als banner („error“) erscheinen
-// Stand: 2026-12-06
+// Stand: 2026-12-17
 using System.Globalization;
 using System.IO;
 using ClaudeCockpit.App.Logging;
@@ -165,12 +165,17 @@ internal sealed record StartupState(
                                 options, mode, recentFolders, taskPaths);
     }
 
+    /// <summary>Sprache nach Prüf-Option, <c>config.json</c> und Windows (der einzige Ort, an dem <c>config.Language</c> gelesen wird); auch für
+    /// den Hinweis der Startsperre. Setzt nichts.</summary>
+    internal static UiLanguage LanguageOf(LaunchOptions? options, CockpitConfig config) =>
+        UiLanguageRules.Resolve(options?.Language, config.Language, CultureInfo.CurrentUICulture);
+
     /// <summary>Löst Sprache und Formatkultur dieses Prozesses auf, setzt sie einmal (<see cref="UiText.SetProcess"/>)
     /// und schreibt eine Protokollzeile. Der einzige Ort, an dem <c>config.Language</c> gelesen wird.</summary>
     private static void SetLanguage(LaunchOptions? options, CockpitConfig config, FileLog log)
     {
         var uiCulture = CultureInfo.CurrentUICulture;
-        var language = UiLanguageRules.Resolve(options?.Language, config.Language, uiCulture);
+        var language = LanguageOf(options, config);
         var formatCulture = UiLanguageRules.FormatCulture(language, CultureInfo.CurrentCulture);
         UiText.SetProcess(language, formatCulture);
         var source = options?.Language is not null ? "Prüf-Option"   // de: Protokoll

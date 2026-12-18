@@ -1,5 +1,5 @@
 // App.xaml.cs – Einstieg des Cockpits: Protokoll, globale Fehlerhandler, Startvorbereitung, Hauptfenster
-// Stand: 2026-12-04
+// Stand: 2026-12-17
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
@@ -44,6 +44,11 @@ public partial class App : Application
             Shutdown(ToastRegistration.Unregister(log) ? 0 : 1);
             return;
         }
+
+        // läuft gerade eine Installation, trägt die Startsperre diesen Start in die Wiederöffnen-Liste ein und
+        // beendet die App, bevor sie „ClaudeCockpit.Running“ hält; scheitert sie selbst, startet das Cockpit wie immer.
+        if (UpdateStartGate.TryDivert(e.Args, Environment.CurrentDirectory, log))
+            return;
 
         CockpitMutex.Acquire(log);
         var startup = StartupState.Prepare(e.Args, log);

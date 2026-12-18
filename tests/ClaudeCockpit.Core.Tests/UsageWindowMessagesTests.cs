@@ -6,7 +6,7 @@
 //        verworfen („kein Terminal“ für Nachrichten mit term, sonst „nur im Hauptfenster“). Nach dem Andocken nur noch log
 //        (Grund „angedockt“, vor jedem anderen Grund). Die Hauptseite schickt usage-open bei abgedocktem Reiter nicht an
 //        den Dienst (RefusedOnMainPage; der Router holt dann das Fenster nach vorn).
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Bridge;
 
 namespace ClaudeCockpit.Core.Tests;
@@ -49,7 +49,7 @@ public class UsageWindowMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(137, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(145, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
     }
 
     [Fact]

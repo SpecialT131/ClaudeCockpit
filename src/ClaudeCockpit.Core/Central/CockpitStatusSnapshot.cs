@@ -4,7 +4,7 @@
 //        CockpitStatusFacts; From bildet daraus den Eintrag, den CockpitStatusWriter (App) gedrosselt schreibt.
 //        CockpitStatusTimes führt die Zeiten since (letzter Zustandswechsel) und seen (zuletzt irgendein Fenster des
 //        Cockpits aktiv) für DeriveState.
-// Stand: 2026-12-03
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Agents;
 using ClaudeCockpit.Core.Archive;
 using ClaudeCockpit.Core.Hooks;
@@ -38,6 +38,9 @@ namespace ClaudeCockpit.Core.Central;
 /// <param name="DoneHeld">Der Tracker hält „fertig“ wegen laufender Agenten der Hauptsitzung zurück; ohne Tracker false.</param>
 /// <param name="AttachedTo">Kurzkennung aus <c>attach ‹id›</c> der Claude-Argumente, sonst null.</param>
 /// <param name="Frame">Lage im Rahmen der Zentrale, sonst null.</param>
+/// <param name="ClaudeArgs">Das Cockpit hat eigene Claude-Argumente; <c>From</c> schreibt das Feld nur bei <c>true</c>.</param>
+/// <param name="LastInput">Letzte Eingabe des Nutzers in Unix-Millisekunden, sonst null.</param>
+/// <param name="PromptEmpty">Eingabezeile leer; null = unbekannt.</param>
 public sealed record CockpitStatusFacts(
     int Pid,
     long Started,
@@ -60,7 +63,10 @@ public sealed record CockpitStatusFacts(
     DateTimeOffset Now,
     bool DoneHeld = false,
     string? AttachedTo = null,
-    string? Frame = null);
+    string? Frame = null,
+    bool ClaudeArgs = false,
+    long? LastInput = null,
+    bool? PromptEmpty = null);
 
 /// <summary>Eintrag der Statusdatei aus den Fakten eines Cockpits (Regeln im Kopf der Datei).</summary>
 public static class CockpitStatusSnapshot
@@ -99,7 +105,10 @@ public static class CockpitStatusSnapshot
             ClaudePid: facts.ClaudePid is > 0 ? facts.ClaudePid : null,
             AttachedTo: HookOrigin.IsValidJobId(facts.AttachedTo) ? facts.AttachedTo : null,
             Frame: facts.Frame is CockpitFrameStates.Framed or CockpitFrameStates.Detached ? facts.Frame : null,
-            ArchiveRoom: archiveRoom is { } room ? new StatusArchiveRoom(room.Drive, room.FreeBytes, room.NeededBytes) : null);
+            ArchiveRoom: archiveRoom is { } room ? new StatusArchiveRoom(room.Drive, room.FreeBytes, room.NeededBytes) : null,
+            ClaudeArgs: facts.ClaudeArgs ? true : null,
+            LastInput: facts.LastInput,
+            PromptEmpty: facts.PromptEmpty);
     }
 
     /// <summary>Art des Wartens: OSC 7501, dann die jüngste Freigabe der Hauptsitzung, dann die älteste übrige.</summary>

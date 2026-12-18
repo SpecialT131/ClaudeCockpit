@@ -22,7 +22,7 @@
 //        fünfter Reiter „Statistik“ #central-tab-stats (E9D2, ohne Zahl und Punkt) und sein Bereich
 //        #central-panel-stats mit dem festen Gerüst aus central.html (Rollfläche, Kopf mit h1 und Chips, Quellen- und Zählzeile, Leisten,
 //        Sprungleiste, Inhalt mit drei stillen Platzhaltern, leerem Zustand und Abschnitten).
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 namespace ClaudeCockpit.App.JsTests;
 
 internal static class CentralDom
@@ -57,7 +57,9 @@ internal static class CentralDom
         artifactTabsBtn.setAttribute('aria-label', 'claude.ai-Reiter öffnen'); artifactTabsBtn.setAttribute('title', 'claude.ai-Reiter');
         const refresh = node('button', 'central-refresh', 'wb-iconbtn');
         const gear = node('button', 'central-settings', 'wb-iconbtn'); gear.setAttribute('aria-haspopup', 'menu');
-        head.append(searchBox, period, onlyActive, badge, artifactTabsBtn, refresh, gear);
+        const updateBtn = node('button', 'central-update', 'wb-iconbtn wb-iconbtn--update'); updateBtn.hidden = true;
+        updateBtn.append(node('span', null, 'wb-icon'), node('span', null, 'wb-update__text'));
+        head.append(searchBox, period, onlyActive, badge, artifactTabsBtn, refresh, updateBtn, gear);
         const prereq = node('div', 'central-prereq', 'wb-prereq-zone');
         const areas = node('div', 'central-areas', 'wb-areas');
         const tabSessions = node('button', 'central-tab-sessions', 'wb-tab'); tabSessions.setAttribute('role', 'tab');
@@ -291,7 +293,10 @@ internal static class CentralDom
         tasksConfirm.append(tasksConfirmBox);
         const editorChoiceRoot = node('div', 'editor-choice', 'editor-choice'); editorChoiceRoot.hidden = true;
         editorChoiceRoot.setAttribute('role', 'dialog'); editorChoiceRoot.setAttribute('aria-modal', 'true');
-        app.append(head, prereq, areas, panel, dialog, tasksConfirm, editorChoiceRoot, drop);
+        // Update-Funktion Teil 2, Task 9: Knopf neben ⚙ (verborgen bis „bereit“) und Wurzel des Dialogs wie central.html.
+        const updateRoot = node('div', 'update-dialog', 'update-dialog'); updateRoot.hidden = true;
+        updateRoot.setAttribute('role', 'dialog'); updateRoot.setAttribute('aria-modal', 'true');
+        app.append(head, prereq, areas, panel, dialog, tasksConfirm, editorChoiceRoot, updateRoot, drop);
         document.body.append(app);
         const byId = id => document.getElementById(id);
 

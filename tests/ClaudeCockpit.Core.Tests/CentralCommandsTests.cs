@@ -6,7 +6,7 @@
 //        CentralFrameMe = 12 (nur Zentrale) und die Prüfung des lParam je Code (AcceptsLParam): Frame nur mit einem Rechteck,
 //        das FrameLayout.TryDecodeRect annimmt, CentralFrameMe nur mit einer Prozessnummer 1 bis int.MaxValue, alle übrigen nur 0.
 //        FrameStay = 6 (legen ohne die Z-Reihenfolge zu ändern) wie Frame.
-// Stand: 2026-11-25
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Central;
 using ClaudeCockpit.Core.Windowing;
 
@@ -23,7 +23,7 @@ public sealed class CentralCommandsTests
         Assert.Equal(2, (int)CentralCommand.Close);
         Assert.Equal(10, (int)CentralCommand.CentralShow);
         Assert.Equal(11, (int)CentralCommand.CentralPickFolder);
-        Assert.Equal(["Front", "Close", "Frame", "Release", "Detach", "FrameStay", "CentralShow", "CentralPickFolder", "CentralFrameMe", "CentralShowArtifact", "CentralArtifactSignOut"],
+        Assert.Equal(["Front", "Close", "Frame", "Release", "Detach", "FrameStay", "UpdateClose", "CentralShow", "CentralPickFolder", "CentralFrameMe", "CentralShowArtifact", "CentralArtifactSignOut", "CentralUpdateClose"],
                      Enum.GetNames<CentralCommand>());
     }
 
@@ -49,6 +49,34 @@ public sealed class CentralCommandsTests
     }
 
     [Fact]
+    public void Update_Schliessen_Codes_7_und_15_sind_fest()
+    {
+        // neue Befehle bekommen neue Codes; 7 an Cockpits, 15 an die Zentrale.
+        Assert.Equal(7, (int)CentralCommand.UpdateClose);
+        Assert.Equal(15, (int)CentralCommand.CentralUpdateClose);
+        Assert.Equal((nint)7, CentralCommands.Encode(CentralCommand.UpdateClose));
+        Assert.Equal((nint)15, CentralCommands.Encode(CentralCommand.CentralUpdateClose));
+        Assert.True(CentralCommands.TryDecode(7, out var cockpit));
+        Assert.Equal(CentralCommand.UpdateClose, cockpit);
+        Assert.True(CentralCommands.TryDecode(15, out var central));
+        Assert.Equal(CentralCommand.CentralUpdateClose, central);
+    }
+
+    [Fact]
+    public void Update_Schliessen_Accept_Matrix()
+    {
+        // UpdateClose: nur im Cockpit und in jedem Zustand (auch bei laufendem Claude), nie in der Zentrale.
+        foreach (var state in new[] { CockpitStates.Waiting, CockpitStates.Working, CockpitStates.Done, CockpitStates.Idle, CockpitStates.Ended, "unbekannt", "", null! })
+        {
+            Assert.True(CentralCommands.Accept(CentralCommand.UpdateClose, false, state), state);
+            Assert.False(CentralCommands.Accept(CentralCommand.UpdateClose, true, state), state);
+            // CentralUpdateClose: nur in der Zentrale.
+            Assert.True(CentralCommands.Accept(CentralCommand.CentralUpdateClose, true, state), state);
+            Assert.False(CentralCommands.Accept(CentralCommand.CentralUpdateClose, false, state), state);
+        }
+    }
+
+    [Fact]
     public void TryDecode_nur_bekannte_Codes()
     {
         foreach (var command in Enum.GetValues<CentralCommand>())
@@ -61,7 +89,7 @@ public sealed class CentralCommandsTests
         }
         // Werte außerhalb von int (64 Bit): unterhalb hätten sie denselben Code, gelten aber nicht.
         long aboveInt = (1L << 32) | 1, aboveFrame = (1L << 32) | 3, lowest = long.MinValue;
-        foreach (var bad in new nint[] { 0, -1, 7, 9, 15, 255, 257, int.MaxValue, int.MinValue, (nint)aboveInt, (nint)aboveFrame, (nint)lowest })
+        foreach (var bad in new nint[] { 0, -1, 8, 9, 16, 255, 257, int.MaxValue, int.MinValue, (nint)aboveInt, (nint)aboveFrame, (nint)lowest })
         {
             Assert.False(CentralCommands.TryDecode(bad, out var cmd), bad.ToString());
             Assert.Equal(default, cmd);
@@ -73,7 +101,7 @@ public sealed class CentralCommandsTests
     {
         Assert.Equal((nint)1, CentralCommands.Encode(CentralCommand.Front));
         Assert.Equal((nint)11, CentralCommands.Encode(CentralCommand.CentralPickFolder));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CentralCommands.Encode((CentralCommand)7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CentralCommands.Encode((CentralCommand)8));
         Assert.Throws<ArgumentOutOfRangeException>(() => CentralCommands.Encode(default));
     }
 
@@ -108,8 +136,8 @@ public sealed class CentralCommandsTests
         }
 
         // Unbekannte Werte des enum (etwa aus einer Rechnung) nimmt niemand an.
-        Assert.False(CentralCommands.Accept((CentralCommand)7, false, CockpitStates.Ended));
-        Assert.False(CentralCommands.Accept((CentralCommand)7, true, CockpitStates.Ended));
+        Assert.False(CentralCommands.Accept((CentralCommand)8, false, CockpitStates.Ended));
+        Assert.False(CentralCommands.Accept((CentralCommand)8, true, CockpitStates.Ended));
         Assert.False(CentralCommands.Accept(default, false, CockpitStates.Ended));
     }
 
@@ -153,7 +181,8 @@ public sealed class CentralCommandsTests
         var rect = FrameLayout.EncodeRect(new PixelRect(0, 0, 800, 600));
         long lowest = long.MinValue, highest = long.MaxValue;   // über Variablen: die App ist nur win-x64 (64-Bit-lParam)
         foreach (var command in new[] { CentralCommand.Front, CentralCommand.Close, CentralCommand.Release, CentralCommand.Detach,
-                                        CentralCommand.CentralShow, CentralCommand.CentralPickFolder, CentralCommand.CentralShowArtifact, CentralCommand.CentralArtifactSignOut })
+                                        CentralCommand.CentralShow, CentralCommand.CentralPickFolder, CentralCommand.CentralShowArtifact, CentralCommand.CentralArtifactSignOut,
+                                        CentralCommand.UpdateClose, CentralCommand.CentralUpdateClose })
         {
             Assert.True(CentralCommands.AcceptsLParam(command, 0), command.ToString());
             foreach (var bad in new nint[] { 1, -1, 4711, rect, int.MaxValue, (nint)lowest, (nint)highest })
@@ -161,7 +190,7 @@ public sealed class CentralCommandsTests
         }
 
         // Unbekannte Werte des enum: nie, auch nicht mit 0.
-        Assert.False(CentralCommands.AcceptsLParam((CentralCommand)7, 0));
+        Assert.False(CentralCommands.AcceptsLParam((CentralCommand)8, 0));
         Assert.False(CentralCommands.AcceptsLParam(default, 0));
     }
 

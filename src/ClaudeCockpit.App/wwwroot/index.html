@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   index.html – Startseite der Cockpit-Oberfläche (https://cockpit.example/index.html)
-  Stand: 2026-12-10
+  Stand: 2026-12-17
 -->
 <html lang="de" data-surface="cockpit">
 <head>
@@ -243,6 +243,10 @@
         <span class="status-symbol" aria-hidden="true"></span>
         <span class="status-value" data-t="statusBar.frame.release.text">Lösen</span>
       </button>
+      <button type="button" class="status-button status-button--update" id="status-update" hidden>
+        <span class="status-symbol" aria-hidden="true"></span>
+        <span class="status-value"></span>
+      </button>
       <span class="status-sep" aria-hidden="true"></span>
       <button type="button" class="button" id="status-settings" aria-haspopup="menu" aria-expanded="false"
               aria-controls="settings-menu" title="Einstellungen" aria-label="Einstellungen"
@@ -295,6 +299,8 @@
     <div class="editor-choice" id="editor-choice" role="dialog" aria-modal="true" data-pointer-focus="take" hidden></div>
 
     <div class="close-background" id="close-background" role="dialog" aria-modal="true" data-pointer-focus="take" hidden></div>
+
+    <div class="update-dialog" id="update-dialog" role="dialog" aria-modal="true" data-pointer-focus="take" hidden></div>
   </div>
 </body>
 </html>

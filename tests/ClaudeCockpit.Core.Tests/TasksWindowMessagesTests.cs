@@ -65,7 +65,7 @@ public sealed class TasksWindowMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(137, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(145, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
     }
 
     [Fact]

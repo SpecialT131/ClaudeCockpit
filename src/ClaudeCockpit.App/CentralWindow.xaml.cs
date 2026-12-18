@@ -1,6 +1,6 @@
 // CentralWindow.xaml.cs – Fenster der Zentrale: WebView2 mit central.html, eigene Statusdatei (Art central), Befehle eines
 //                         Zweitstarts, Neuaufbau nach einem Absturz des Browserprozesses
-// Stand: 2026-12-13
+// Stand: 2026-12-17
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -91,6 +91,7 @@ public partial class CentralWindow : SideWindow
         _taskRunner = CreateTaskRunner(startup);         // Ausführer auch in der Zentrale; ohne Orte keiner
         _tasksService = CreateTasksService(startup);     // Dienst des Bereichs „Aufgaben“
         _tasksHost = CreateTasksHost(startup);           // Bereich „Aufgaben“
+        InitUpdate();                                    // Dienst und Präsentierer (CentralWindow.Update.cs); wirft nie
     }
 
     /// <summary>Prüfungen (vor jedem Fenster), dann Platz und Werte für den Rahmen.</summary>
@@ -134,7 +135,7 @@ public partial class CentralWindow : SideWindow
         _statusWriter = writer;
         var file = Path.Combine(folder, CockpitStatusPaths.FileName(Environment.ProcessId, started));
         Log.Info($"{LogPrefix}Statusdatei „{file}“{(_startup.Options?.CockpitsDir is null ? "" : " (Prüf-Option)")}.");
-        writer.Update(CentralHandoff.OwnStatus(Environment.ProcessId, started, Hwnd, TimeProvider.System.GetUtcNow()));
+        writer.Update(OwnStatusNow());   // CentralWindow.Update.cs: mit lastInput aus update-idle-facts
     }
 
     // Verhindert das Schließen nie. Ab jetzt keine Befehle mehr; die Datei verschwindet gleich (im
@@ -235,6 +236,13 @@ public partial class CentralWindow : SideWindow
             if (command == CentralCommand.CentralArtifactSignOut)
             {
                 Dispatcher.BeginInvoke(new Action(() => Guarded("Abmelden aus einem Cockpit", OnArtifactSignOutCommand)));   // de: Protokoll
+                return;
+            }
+            // für das Update schließen. Vor dem allgemeinen BringToFront (die Zentrale kommt nicht nach vorn,
+            // sie schließt nur); die Arbeit über den Dispatcher, nie im Hook (CentralWindow.Update.cs).
+            if (command == CentralCommand.CentralUpdateClose)
+            {
+                Dispatcher.BeginInvoke(new Action(() => Guarded("Schließen fürs Update", CloseForUpdate)));   // de: Protokoll
                 return;
             }
             BringToFront();
@@ -392,6 +400,18 @@ public partial class CentralWindow : SideWindow
             case StatsMcpMessage stats:
                 SetStatsMcp(stats.On);
                 return;
+            case UpdateCheckNowMessage:
+            case UpdateAutoCheckMessage:
+            case UpdateOpenNotesMessage:
+            case UpdateInstallMessage:   // Verarbeitung im Präsentierer
+            case UpdateWaitMessage:
+            case UpdateWaitCancelMessage:
+            case UpdateDialogMessage:
+                _update?.Handle(message);
+                return;
+            case UpdateIdleFactsMessage idleFacts:   // gehört der eigenen Statusdatei
+                ApplyIdleFacts(idleFacts);
+                return;
             // die vier Nachrichten, die die Zentrale annimmt (kein guide-offer), an den Host des Prozesses.
             case GuideRequestMessage guideRequest:
                 if (Sink is { } guideSink)
@@ -489,6 +509,7 @@ public partial class CentralWindow : SideWindow
         _stateThrottle.Reset();   // die neue Seite bekommt den Stand sofort
         SendConfig(sink);
         Ready = true;
+        SendUpdateView();   // Stand der Update-Funktion
         Log.Info($"{LogPrefix}Seite bereit ({(_announced ? "neu geladen" : "erster Handschlag")}).");
         _announced = true;
         RefreshStartData();   // Ordner und Voraussetzungen (laufende oder letzte Messung), dann central-state

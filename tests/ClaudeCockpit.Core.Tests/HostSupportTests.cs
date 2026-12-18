@@ -1,5 +1,5 @@
 // HostSupportTests.cs
-// Stand: 2026-11-18
+// Stand: 2026-12-17
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Logging;
@@ -91,6 +91,16 @@ public sealed class LogFilesTests
         Assert.Equal("cockpit-2026-10-20.log", LogFiles.FileName(Today));
         Assert.Equal("cockpit-2026-01-05.log", LogFiles.FileName(new DateOnly(2026, 1, 5)));
         Assert.Equal(14, LogFiles.RetentionDays);
+    }
+
+    [Fact]
+    public void UpdateFileName_passt_zum_Suchmuster()
+    {
+        var name = LogFiles.UpdateFileName(Today);
+        Assert.Equal("cockpit-update-2026-10-20.log", name);
+        Assert.True(System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(LogFiles.SearchPattern, name, true));
+        Assert.True(LogFiles.IsExpired(LogFiles.UpdateFileName(new DateOnly(2026, 10, 5)), Today));
+        Assert.False(LogFiles.IsExpired(LogFiles.UpdateFileName(new DateOnly(2026, 10, 6)), Today));
     }
 
     [Theory]

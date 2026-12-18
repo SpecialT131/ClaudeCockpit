@@ -1,5 +1,5 @@
 // CockpitConfig.cs
-// Stand: 2026-12-11
+// Stand: 2026-12-17
 using System.Collections.ObjectModel;
 
 namespace ClaudeCockpit.Core.Config;
@@ -282,6 +282,9 @@ public sealed record CockpitConfig
 
     /// <summary>JSON <c>notifications.sessionSwitch</c>: Toast bei Pause und Fehler des Sitzungswechsels.</summary>
     public bool NotificationsSessionSwitch { get; init; } = true;
+
+    /// <summary>JSON <c>updates.autoCheck</c>: automatisch nach Updates suchen; Standard <c>true</c>.</summary>
+    public bool UpdatesAutoCheck { get; init; } = true;
 
     // ---- Aufgaben für Claude
 

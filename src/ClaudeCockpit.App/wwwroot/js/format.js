@@ -2,7 +2,7 @@
 // Zweck: alle Seiten formatieren über diese Funktionen nach dem Formatprofil der
 //        Windows-Region (locale.js, Query der Seite); bei de-DE ist jede Ausgabe zeichengleich mit der bisherigen.
 //        Kein Intl, kein toLocaleString (Jint).
-// Stand: 2026-12-05
+// Stand: 2026-12-17
 
 import { formatProfile } from './locale.js';
 import { formatTexts } from './texts/format.js';
@@ -72,3 +72,12 @@ export function weekdayLong(date) { return formatTexts.weekdaysLong[date.getDay(
 
 /** Mehrzahl nach dem Muster eins/viele; Ausnahmen je Sprache stehen im Text des Bereichs. */
 export function plural(n, one, many) { return n === 1 ? one : many; }
+
+/**
+ * Kalendertage von `date` bis `now` nach Ortszeit: 0 = am selben Tag, 1 = gestern, negativ = später als `now`.
+ * Rechnet über Tagesnummern (Date.UTC der Ortsdatumsteile), damit die Zeitumstellung nie einen Tag verschiebt.
+ */
+export function calendarDaysBefore(date, now) {
+  const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(now) - day(date)) / 86400000);
+}

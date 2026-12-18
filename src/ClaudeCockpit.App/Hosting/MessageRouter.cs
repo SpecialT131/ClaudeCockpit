@@ -1,5 +1,5 @@
 // MessageRouter.cs – verteilt die Nachrichten der Oberfläche (JS → Host) an Sitzungssteuerung, Fenster und Plattform
-// Stand: 2026-12-11
+// Stand: 2026-12-17
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
 using ClaudeCockpit.Core.Agents;
@@ -188,6 +188,8 @@ internal interface IRouterWindow
 
     /// <summary>stats-mcp: neuer Wert von <c>stats.mcp</c>.</summary>
     void StatsMcp(bool on);
+
+    void UpdateMessage(WebMessage message);
 
     /// <summary>voice-button-mode: neuer Wert von <c>voice.buttonMode</c>, <c>hold</c> oder <c>toggle</c>.</summary>
     void VoiceButtonMode(string mode);
@@ -519,6 +521,10 @@ internal sealed class MessageRouter(
                 break;
             case StatsMcpMessage statsMcp:
                 window.StatsMcp(statsMcp.On);
+                break;
+            case UpdateCheckNowMessage or UpdateAutoCheckMessage or UpdateOpenNotesMessage
+                or UpdateInstallMessage or UpdateWaitMessage or UpdateWaitCancelMessage or UpdateDialogMessage or UpdateIdleFactsMessage:
+                window.UpdateMessage(message);
                 break;
             case VoiceButtonModeMessage voiceButtonMode:
                 window.VoiceButtonMode(voiceButtonMode.Mode);

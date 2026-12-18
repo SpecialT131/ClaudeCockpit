@@ -1,5 +1,5 @@
 // SetupScriptTests.cs
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Tests.Shared;
 
@@ -137,5 +137,45 @@ public sealed partial class SetupScriptTests
         var lines = SetupLines();
         Assert.Contains("LicenseFile=LICENSE.rtf", lines);
         Assert.Contains(lines, l => l.StartsWith("Source: \"..\\LICENSE\"; DestDir: \"{app}\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>Oberste Präprozessor-Bedingung (#if/#elif/#else) an der ersten Zeile mit <paramref name="needle"/>; null, wenn keine.</summary>
+    private static string? ConditionAt(string needle)
+    {
+        var conditions = new Stack<string>();
+        foreach (var raw in SetupScript().Split('\n'))
+        {
+            var line = raw.Trim();
+            if (Regex.IsMatch(line, @"^#\s*(if|ifdef|ifndef)\b")) { conditions.Push(line); continue; }
+            if (Regex.IsMatch(line, @"^#\s*(elif|else)\b")) { conditions.Pop(); conditions.Push(line); continue; }
+            if (Regex.IsMatch(line, @"^#\s*endif\b")) { conditions.Pop(); continue; }
+            if (line.StartsWith(';') || line.StartsWith("//", StringComparison.Ordinal)) continue;
+            if (line.Contains(needle, StringComparison.Ordinal))
+                return conditions.Count > 0 ? conditions.Peek() : null;
+        }
+        Assert.Fail($"Zeile mit „{needle}“ fehlt.");
+        return null;
+    }
+
+    [Fact]
+    public void Deinstallation_loescht_updates_nur_in_der_echten_Fassung()
+    {
+        Assert.Contains("[UninstallDelete]", SetupScript());
+        Assert.Equal(RealVariant, ConditionAt("[UninstallDelete]"));
+        Assert.Equal(RealVariant, ConditionAt(@"Type: filesandordirs; Name: ""{localappdata}\ClaudeCockpit\updates"""));
+    }
+
+    [Fact]
+    public void Pruef_Fehlschlag_nur_in_der_Pruefvariante()
+    {
+        var iss = SetupScript();
+        Assert.Contains("GetEnv('CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER') = '1'", iss);
+        Assert.Contains("Prüf-Fehlschlag (CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER)", iss);
+        Assert.Equal("#if Pruefung == \"1\"", ConditionAt("CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER') = '1'"));
+        // vor dem Beenden der Werkzeug-Server
+        Assert.True(iss.IndexOf("CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER') = '1'", StringComparison.Ordinal)
+            < iss.IndexOf("if not StopMcpServers() then\r\n    Result", StringComparison.Ordinal)
+            || iss.IndexOf("CLAUDE_COCKPIT_PRUEF_SETUP_FEHLER') = '1'", StringComparison.Ordinal)
+            < iss.IndexOf("if not StopMcpServers() then\n    Result", StringComparison.Ordinal));
     }
 }

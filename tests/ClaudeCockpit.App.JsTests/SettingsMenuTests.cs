@@ -8,7 +8,7 @@
 //        selbst (Tasten, Lage, Fokus beim Schließen) prüfen ContextMenuTests; Knopf und Menü im echten WebView2 der
 //        Rauchtest kf-farbschema.ps1. „Artefakte im Cockpit zeigen
 //        (claude.ai)“ mit Haken und „claude.ai im Cockpit: abmelden und Daten löschen“.
-// Stand: 2026-12-05
+// Stand: 2026-12-17
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class SettingsMenuTests
@@ -499,4 +499,68 @@ public sealed class SettingsMenuTests
             Assert.True(names.Contains(name), $"„{name}“ steht nicht in SettingsTexts.{suffix}.cs (gefunden: {string.Join(" | ", names)})");
         }
     }
+
+    // Gruppe „Updates“ zwischen den Schaltern und den Befehlen.
+    private const string UpdateView = """
+        const view = (o = {}) => ({ enabled: true, disabled: null, installed: '1.5.0', phase: 'none', version: null, excerpt: '',
+          hasReleasePage: false, reason: null, lastCheckAt: null, lastCheckOutcome: null, lastCheckHttpStatus: null,
+          checking: false, autoCheck: true, canCheckNow: true, ...o });
+        const noon = new Date(2026, 11, 17, 12, 0);
+
+        """;
+
+    [Fact]
+    public void Update_Gruppe_steht_vor_dem_Trenner_der_Befehle() => Check(UpdateView + """
+        const plain = settingsMenuItems('dark', false, false);
+        const withUpdate = settingsMenuItems('dark', false, false, { update: view(), now: noon });
+        const ids = items => items.map(i => i.id ?? i.kind);
+        eq(ids(withUpdate).slice(0, 8), ids(plain).slice(0, 8), 'bis zu den Schaltern unverändert');
+        const sign = ids(withUpdate).indexOf('artifact-view-signout');
+        eq(ids(withUpdate).slice(sign - 7, sign + 2), ['tasks-mcp', 'separator', 'heading', 'note', 'update-auto', 'update-check-now', 'separator', 'artifact-view-signout', 'open-config'].slice(0, 9),
+           'Schalter, Trenner, Updates, Trenner, Befehle');
+        eq(ids(withUpdate).filter(x => x === 'separator').length, ids(plain).filter(x => x === 'separator').length + 1, 'ein Trenner mehr');
+        eq(settingsMenuItems('dark', false, false, { update: null, now: noon }), plain, 'ohne Nachricht keine Gruppe');
+        eq(settingsMenuItems('dark', false, false, { update: undefined }), plain, 'Option fehlt');
+        const ready = settingsMenuItems('dark', false, false, { update: view({ phase: 'ready', version: '1.6.0' }), now: noon });
+        eq(ready.some(i => i.id === 'update-show'), true, 'bereit: Eintrag ansehen');
+        """);
+
+    [Fact]
+    public void Wahl_der_Update_Eintraege_schickt_die_Nachrichten() => Check(UpdateView + """
+        let current = view({ autoCheck: true });
+        const shown = [];
+        const button2 = new FakeElement('button');
+        createSettingsMenu({
+          button: button2, menu, send: (type, fields) => calls.push(['send', type, fields]),
+          getTheme: () => 'system', setTheme: () => {}, getUpdate: () => current, onUpdateShow: trigger => shown.push(trigger ? trigger.type : 'ohne'),
+        });
+        button2.fire('click', { detail: 1 });
+        const spec = lastSpec();
+        eq(spec.items.some(i => i.id === 'update-auto' && i.checked === true), true, 'Haken nach autoCheck');
+        spec.onChoose('update-auto', { type: 'click' });
+        eq(calls, [['send', 'update-auto-check', { on: false }]], 'an → aus');
+        calls.length = 0;
+        current = view({ autoCheck: false });
+        spec.onChoose('update-auto');
+        eq(calls, [['send', 'update-auto-check', { on: true }]], 'aus → an');
+        calls.length = 0;
+        spec.onChoose('update-check-now');
+        eq(calls, [['send', 'update-check-now', {}]], 'Jetzt suchen');
+        calls.length = 0;
+        spec.onChoose('update-show', { type: 'keydown' });
+        eq([calls, shown], [[], ['keydown']], 'ansehen öffnet den Dialog der Seite, keine Nachricht');
+        button2.fire('click', { detail: 1 });
+        menuOpen = false;
+        button2.fire('click', { detail: 1 });
+        const fresh = lastSpec().items.find(i => i.id === 'update-auto');
+        eq(fresh.checked, false, 'Einträge entstehen bei jedem Öffnen neu');
+        const bare = new FakeElement('button');
+        createSettingsMenu({ button: bare, menu, send: (type, fields) => calls.push(['send', type, fields]), getTheme: () => 'system', setTheme: () => {} });
+        menuOpen = false;
+        bare.fire('click', { detail: 1 });
+        eq(lastSpec().items.some(i => String(i.id).startsWith('update')), false, 'ohne getUpdate (Seiten ohne Update) keine Gruppe');
+        calls.length = 0;
+        lastSpec().onChoose('update-show');
+        eq(calls, [], 'ohne onUpdateShow kein Fehler');
+        """);
 }

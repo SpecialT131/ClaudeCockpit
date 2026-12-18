@@ -1,5 +1,5 @@
 // ToastService.cs – Windows-Benachrichtigungen (Toasts) des Cockpits: prüfen, zeigen, ersetzen, entfernen, Klick melden
-// Stand: 2026-12-01
+// Stand: 2026-12-17
 using System.Globalization;
 using System.Windows.Threading;
 using ClaudeCockpit.App.Logging;
@@ -96,17 +96,17 @@ internal sealed class ToastService : IDisposable
     }
 
     /// <summary>Zeigt <paramref name="content"/> (ersetzt einen gezeigten Toast mit gleichem Tag), nur wenn
-    /// <see cref="Available"/>. Wirft nie.</summary>
-    public void Show(ToastContent content)
+    /// <see cref="Available"/>. Liefert true, wenn der Toast gezeigt wurde. Wirft nie.</summary>
+    public bool Show(ToastContent content)
     {
-        if (content is null) return;
+        if (content is null) return false;
         var tag = content.Tag;
         if (string.IsNullOrEmpty(tag))
         {
             _log.Warn("Toast ohne Tag verworfen.");
-            return;
+            return false;
         }
-        if (!Available || _notifier is not { } notifier) return;
+        if (!Available || _notifier is not { } notifier) return false;
 
         using var section = UiActivity.Enter(UiSections.ToastShow);
         ToastNotification? toast = null;
@@ -127,7 +127,7 @@ internal sealed class ToastService : IDisposable
             // WinRT meldet Fehler als COMException u. a. (auch ein ungültiges Tag); der alte Toast bleibt gemerkt.
             if (toast is not null) Detach(toast);
             _log.Warn($"Toast nicht gezeigt: {tag} ({Describe(ex)}).");
-            return;
+            return false;
         }
 
         if (_shown.Remove(tag, out var replaced)) Detach(replaced);
@@ -136,6 +136,7 @@ internal sealed class ToastService : IDisposable
         _log.Info(content.SuppressPopup ? $"Toast gezeigt: {tag} (still)" : $"Toast gezeigt: {tag}");
         // War der Wert unbekannt, steht er jetzt bei Windows: die nächste Abfrage liest ihn sofort (Kopf, „Erste Anmeldung“).
         if (_settingUnknown) _checked = false;
+        return true;
     }
 
     /// <summary>Nimmt den gezeigten Toast mit <paramref name="tag"/> aus der Mitteilungszentrale. Ein Tag, den dieser Dienst
@@ -174,6 +175,20 @@ internal sealed class ToastService : IDisposable
         {
             _log.Warn($"Toasts nicht entfernt (Gruppe {_group}; {Describe(ex)}).");
         }
+    }
+
+    /// <summary>Nimmt alle eigenen Toasts außer dem mit <paramref name="keepTag"/> aus der Mitteilungszentrale (einzeln, nicht per
+    /// Gruppe); zeigt dieser Dienst keinen Toast mit diesem Tag, wirkt es wie <see cref="RemoveAll()"/>. Für das Schließen fürs
+    /// Update: der Hinweis „wird aktualisiert“ soll bleiben. Wirft nie.</summary>
+    public void RemoveAll(string keepTag)
+    {
+        if (string.IsNullOrEmpty(keepTag) || !_shown.ContainsKey(keepTag))
+        {
+            RemoveAll();
+            return;
+        }
+        foreach (var tag in _shown.Keys.Where(t => !string.Equals(t, keepTag, StringComparison.Ordinal)).ToList())
+            Remove(tag);
     }
 
     /// <summary>Meldet alle Ereignisse ab. Entfernt keine Toasts – das macht der Host vorher mit <see cref="RemoveAll"/>.</summary>

@@ -1,0 +1,33 @@
+<!--
+  ClaudeCockpit.Updater – cockpit-update.exe, das Hilfsprogramm der Update-Funktion
+  Zweck: Prüft die Signatur des Setups erneut, startet es still ohne Shell und öffnet danach die vorher offenen Cockpits und
+         die Zentrale wieder. Der Ablauf steht in Core (UpdateHelperRun); dieses Projekt ist nur die Windows-Seite
+         (UpdaterPlatform) und der Einstieg. NativeAOT wie cockpit-mcp.exe (ProjectReference auf Core, Eigenschaften dort
+         begründet), aber WinExe: Es zeigt nie ein Konsolenfenster; Meldungen nur über MessageBox.
+  Stand: 2026-12-17
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>cockpit-update</AssemblyName>
+    <RootNamespace>ClaudeCockpit.Updater</RootNamespace>
+    <ApplicationIcon>..\ClaudeCockpit.App\Assets\cockpit.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ClaudeCockpit.Core\ClaudeCockpit.Core.csproj" />
+  </ItemGroup>
+
+</Project>

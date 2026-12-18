@@ -1,5 +1,5 @@
 // HandoffArguments.cs – Argumente für die Übergabe an einen neuen Cockpit-Prozess und Wahl des Zielordners
-// Stand: 2026-12-05
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Windowing;
@@ -24,10 +24,12 @@ public static partial class HandoffArguments
     /// Optionen des laufenden Cockpits (nur die Prüf-Optionen gehen mit); <paramref name="resumeSessionId"/> = Sitzung
     /// eines Laufs für „--resume ‹id›“ statt „--continue“ (nur in GUID-Form, <see cref="IsSessionId"/>, und nie zusammen
     /// mit <paramref name="continueSession"/>, sonst <see cref="ArgumentException"/>).</summary>
-    public static IReadOnlyList<string> Build(string folder, bool continueSession, LaunchOptions current, string? resumeSessionId = null, PixelRect? frame = null)
+    public static IReadOnlyList<string> Build(string folder, bool continueSession, LaunchOptions current, string? resumeSessionId = null, PixelRect? frame = null, WindowPlacement? window = null)
     {
         ArgumentNullException.ThrowIfNull(current);
         RequireFolder(folder);
+        if (frame is not null && window is not null)
+            throw new ArgumentException("Rahmen und Fensterlage schließen sich aus.", nameof(window));
         if (resumeSessionId is not null)
         {
             if (!IsSessionId(resumeSessionId))
@@ -39,6 +41,7 @@ public static partial class HandoffArguments
         var args = new List<string>(24);
         AddValue(args, LaunchOptions.CwdOption, folder);
         AddFrame(args, frame);
+        AddWindow(args, window);
         if (continueSession)
         {
             args.Add(ContinueArgument);
@@ -69,16 +72,19 @@ public static partial class HandoffArguments
     /// <summary>Argumente eines Cockpits, das sich an die laufende Hintergrund-Sitzung <paramref name="jobId"/> hängt: <c>--cockpit-cwd ‹folder›</c>, die Prüf-Optionen von <paramref name="current"/>, zuletzt <c>attach ‹jobId›</c>.
     /// <paramref name="folder"/> muss vollständig sein, <paramref name="jobId"/> eine Kurzkennung nach
     /// <see cref="HookOrigin.IsValidJobId"/>; sonst <see cref="ArgumentException"/>.</summary>
-    public static IReadOnlyList<string> BuildAttach(LaunchOptions current, string folder, string jobId, PixelRect? frame = null)
+    public static IReadOnlyList<string> BuildAttach(LaunchOptions current, string folder, string jobId, PixelRect? frame = null, WindowPlacement? window = null)
     {
         ArgumentNullException.ThrowIfNull(current);
         RequireFolder(folder);
+        if (frame is not null && window is not null)
+            throw new ArgumentException("Rahmen und Fensterlage schließen sich aus.", nameof(window));
         if (!HookOrigin.IsValidJobId(jobId))
             throw new ArgumentException("Keine gültige Kurzkennung einer Hintergrund-Sitzung.", nameof(jobId));
 
         var args = new List<string>(24);
         AddValue(args, LaunchOptions.CwdOption, folder);
         AddFrame(args, frame);
+        AddWindow(args, window);
         AddTestOptions(args, current);
         args.Add(AttachArgument);
         args.Add(jobId);
@@ -117,9 +123,12 @@ public static partial class HandoffArguments
             : programDirectory;
     }
 
-    /// <summary>Die Prüf-Optionen des laufenden Cockpits in fester Reihenfolge, je nur wenn gesetzt (Kopf).</summary>
-    private static void AddTestOptions(List<string> args, LaunchOptions current)
+    /// <summary>Die Prüf-Optionen von <paramref name="current"/> als Paare in der festen Reihenfolge der Übergabe, je nur wenn
+    /// gesetzt.</summary>
+    public static IReadOnlyList<string> TestArguments(LaunchOptions current)
     {
+        ArgumentNullException.ThrowIfNull(current);
+        var args = new List<string>(20);
         AddValue(args, LaunchOptions.ArchiveSourceOption, current.ArchiveSource);
         AddValue(args, LaunchOptions.RecentFoldersOption, current.RecentFoldersFile);
         AddValue(args, LaunchOptions.ArtifactViewDataOption, current.ArtifactViewData);
@@ -133,8 +142,30 @@ public static partial class HandoffArguments
         AddValue(args, LaunchOptions.ArchiveDefaultFreeOption,
                  current.ArchiveDefaultFreeGb?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         AddValue(args, LaunchOptions.GuideDataOption, current.GuideData);
+        AddValue(args, LaunchOptions.UpdateFeedOption, current.UpdateFeed);
+        AddValue(args, LaunchOptions.UpdateDataOption, current.UpdateData);
+        AddValue(args, LaunchOptions.UpdateKeyOption, current.UpdateKey);
         AddValue(args, LaunchOptions.LanguageOption, current.Language is { } language ? UiLanguageRules.Code(language) : null);
+        return args.AsReadOnly();
     }
+
+    /// <summary>Ob <paramref name="claudeArgs"/> mehr enthält als die Argumente, die ein Wiederöffnen selbst setzt:
+    /// <c>--resume ‹GUID›</c>, <c>--continue</c> oder <c>attach ‹Kennung›</c> (jeweils allein). Leer: false.</summary>
+    public static bool HasOwnClaudeArgs(IReadOnlyList<string> claudeArgs)
+    {
+        ArgumentNullException.ThrowIfNull(claudeArgs);
+        return claudeArgs.Count switch
+        {
+            0 => false,
+            1 => !string.Equals(claudeArgs[0], ContinueArgument, StringComparison.Ordinal),
+            2 => !((string.Equals(claudeArgs[0], ResumeArgument, StringComparison.Ordinal) && IsSessionId(claudeArgs[1]))
+                   || AttachTarget(claudeArgs) is not null),
+            _ => true,
+        };
+    }
+
+    /// <summary>Die Prüf-Optionen des laufenden Cockpits in fester Reihenfolge, je nur wenn gesetzt (Kopf).</summary>
+    private static void AddTestOptions(List<string> args, LaunchOptions current) => args.AddRange(TestArguments(current));
 
     /// <summary>Zielordner aus <c>central-new</c> bzw. dem Ordnerdialog (Kopf): normalisiert oder null.</summary>
     public static string? TargetFolder(string? path, Func<string, bool> directoryExists)
@@ -186,6 +217,18 @@ public static partial class HandoffArguments
         if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(frame));
         args.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{LaunchOptions.FrameOption}={r.Left},{r.Top},{width},{height}"));
+    }
+
+    /// <summary>Die Lage als ein Argument <c>--cockpit-window=links,oben,breite,höhe[,max]</c>; ohne Lage nichts. Eine Lage, die <see cref="LaunchOptions.Parse"/> ablehnte (Breite
+    /// oder Höhe nicht größer als 0, ein Wert außerhalb ±32 767), ist ein Programmfehler (<see cref="ArgumentOutOfRangeException"/>).</summary>
+    private static void AddWindow(List<string> args, WindowPlacement? window)
+    {
+        if (window is not { } w) return;
+        foreach (var v in new[] { w.Left, w.Top, w.Width, w.Height })
+            if (v is < -32767 or > 32767) throw new ArgumentOutOfRangeException(nameof(window));
+        if (w.Width <= 0 || w.Height <= 0) throw new ArgumentOutOfRangeException(nameof(window));
+        args.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{LaunchOptions.WindowOption}={w.Left},{w.Top},{w.Width},{w.Height}{(w.Maximized ? ",max" : "")}"));
     }
 
     /// <summary>Option mit Wert als zwei Argumente; ohne Wert nichts.</summary>

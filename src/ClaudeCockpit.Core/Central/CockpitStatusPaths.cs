@@ -1,5 +1,5 @@
 // CockpitStatusPaths.cs – Orte der Statusdateien, Dateiname je Prozess, Name des Mutex der Zentrale
-// Stand: 2026-11-20
+// Stand: 2026-12-17
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -60,9 +60,18 @@ public static class CockpitStatusPaths
         if (testFolder is null) return DefaultCentralMutexName;
         if (!Path.IsPathFullyQualified(testFolder))
             throw new ArgumentException("Der Prüf-Ordner der Zentrale muss ein voller Pfad sein.", nameof(testFolder));
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(testFolder));
+        return DefaultCentralMutexName + "." + FolderHash(testFolder);
+    }
+
+    /// <summary>16 Hex-Zeichen (klein): Anfang von SHA-256 über den vollen Pfad in Großbuchstaben (UTF-8), ohne Trennzeichen
+    /// am Ende; gemeinsam mit <c>UpdatePaths</c> (Mutex-Suffix für Prüf-Ordner). Kein voller Pfad → ArgumentException.</summary>
+    internal static string FolderHash(string folder)
+    {
+        if (!Path.IsPathFullyQualified(folder))
+            throw new ArgumentException("Der Prüf-Ordner muss ein voller Pfad sein.", nameof(folder));
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant()));
-        return DefaultCentralMutexName + "." + Convert.ToHexStringLower(hash, 0, 8);
+        return Convert.ToHexStringLower(hash, 0, 8);
     }
 
     private static bool IsAsciiDigits(ReadOnlySpan<char> text) =>

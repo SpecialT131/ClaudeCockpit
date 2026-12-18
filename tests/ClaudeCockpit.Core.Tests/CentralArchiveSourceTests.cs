@@ -1,5 +1,5 @@
 // CentralArchiveSourceTests.cs – Quelltext-Tests des Archivfensters der Zentrale (nur lesen, Anspringen der Fundstelle) im Host (App)
-// Stand: 2026-12-07
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -255,7 +255,7 @@ public sealed partial class CentralArchiveSourceTests
         // Cockpit: der Raum des Archivdienstes geht in den Schnappschuss; ein geänderter Raum stößt die Statusdatei über den
         // Dispatcher an (Vergleich unter _archiveBannerGate, vor dem frühen Ende der Hinweise).
         var central = Code(App("MainWindow.Central.cs"));
-        Assert.Contains("CockpitStatusSnapshot.From(facts, _archive.Status.Room)", Body(central, "private void UpdateCockpitStatus("));
+        Assert.Contains("CockpitStatusSnapshot.From(facts, _archive.Status.Room)", Body(central, "private CockpitStatus BuildCockpitStatus("));
         var offer = Body(central, "private void OfferArchiveRoomForCentral(");
         Assert.Contains("lock (_archiveBannerGate)", offer);
         Assert.Contains("Dispatcher.BeginInvoke(", offer);

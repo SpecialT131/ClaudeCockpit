@@ -2,7 +2,7 @@
   cockpit.css – Aufbau und Gestaltung des Hauptfensters
   Zweck: Zeile .workspace über der Statusleiste;
          Hinweisleiste, Suchleiste und Ende-Anzeige überlagern den Terminalbereich und ändern seine Größe nie. Nur Variablen aus tokens.css, keine Farbwerte (PageMarkupTests).
-  Stand: 2026-12-10
+  Stand: 2026-12-17
 */
 
 [hidden] {
@@ -2160,6 +2160,190 @@ html:not([data-theme]) .app {
 .close-background__actions .button {
   height: 32px;
   padding: 0 var(--wb-space-4);
+}
+
+/* ---------- Dialog „Update auf Claude Cockpit …“ ----------
+   Gestalt wie der Dialog „Cockpit schließen“ (eigene Regeln mit denselben Werten, damit dessen Wächter unberührt bleiben): deckende Ebene, Glaskarte, Hauptknopf „Später“.
+   Kopf mit Titel links und „installiert“ rechts, „Neu:“ mit dem Auszug (reiner Text, Zeilenumbrüche bleiben), Link-Knopf ohne Rand
+   in der Akzentfarbe mit Symbol für extern. [hidden] blendet die Ebene aus (Regel [hidden] oben). */
+.update-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 100%);
+  padding: var(--space-2);
+  background: var(--wb-scrim);
+}
+
+.update-dialog__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wb-space-2);
+  width: min(560px, 100%);
+  max-width: 560px;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: var(--wb-space-5) var(--wb-space-6);
+  border-radius: var(--wb-radius-panel);
+  font-size: var(--wb-fs-reading);
+}
+
+.update-dialog__title {
+  margin: 0;
+  font: 600 var(--wb-fs-dialog)/var(--wb-lh-dialog) var(--wb-font-head);
+}
+
+.update-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: var(--wb-space-2);
+}
+
+.update-dialog__actions .button {
+  height: 32px;
+  padding: 0 var(--wb-space-4);
+}
+
+.update-dialog__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--wb-space-1) var(--wb-space-4);
+}
+
+.update-dialog__installed {
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-dialog__news {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-height: 0;
+}
+
+.update-dialog__label {
+  margin: 0;
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+}
+
+.update-dialog__excerpt {
+  margin: 0;
+  max-height: 40vh;
+  overflow: auto; /* ein langer Auszug rollt, die Knöpfe bleiben sichtbar */
+  font-size: var(--wb-fs-reading);
+  line-height: var(--wb-lh-reading);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.update-dialog__actions .update-dialog__notes {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin-right: auto; /* der Link steht links, „Später“ rechts */
+  border-color: transparent;
+  background: transparent;
+  color: var(--wb-accent-text);
+}
+
+.update-dialog__actions .update-dialog__notes:hover {
+  background: var(--wb-bg-hover);
+  color: var(--wb-accent-hover);
+}
+
+/* Fehlschlag, Fensterliste und Zusammenfassung im Dialog. Zustand steht immer als Zeichen und Text, die Farbe kommt dazu. */
+.update-dialog__failed {
+  display: flex;
+  gap: var(--wb-space-2);
+  align-items: baseline;
+  margin: 0;
+  color: var(--wb-error);
+  font-size: var(--wb-fs-body);
+}
+
+.update-dialog__windowbox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-height: 0;
+}
+
+.update-dialog__windows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  max-height: 30vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto; /* viele Fenster rollen, die Knöpfe bleiben sichtbar */
+  list-style: none;
+}
+
+.update-dialog__window {
+  display: grid;
+  grid-template-columns: 16px auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--wb-space-2);
+  font-size: var(--wb-fs-body);
+}
+
+.update-dialog__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.update-dialog__state {
+  color: var(--wb-text-2);
+  overflow-wrap: anywhere;
+}
+
+.update-dialog__mark--working { color: var(--wb-state-running); }
+.update-dialog__mark--waiting { color: var(--wb-state-waiting); }
+.update-dialog__mark--done { color: var(--wb-state-done); }
+.update-dialog__mark--idle { color: var(--wb-state-idle); }
+.update-dialog__mark--ended,
+.update-dialog__mark--unknown { color: var(--wb-state-ended); }
+
+.update-dialog__continues,
+.update-dialog__bgnote {
+  margin: 0;
+  color: var(--wb-text-2);
+  font-size: var(--wb-fs-body);
+}
+
+/* Knopf „Update“ in der Statusleiste: Symbol und Version in der Akzentfarbe (Zustand steht auch im Titel und im Wort „Update …“). */
+.status-bar .status-button--update {
+  color: var(--wb-accent-text);
+}
+
+.status-bar .status-button--update:hover {
+  color: var(--wb-accent-hover);
+}
+
+/* Knopf in der Zentrale: wie .wb-iconbtn, aber so breit wie Symbol und Version. */
+.wb-iconbtn--update {
+  display: inline-flex;
+  gap: var(--space-half);
+  width: auto;
+  padding: 0 var(--wb-space-2);
+  color: var(--wb-accent-text);
+}
+
+.wb-iconbtn--update[hidden] {
+  display: none;
+}
+
+.wb-iconbtn--update .wb-update__text:empty {
+  display: none;
 }
 
 /* ---------- Reiter „Nutzung“ ----------

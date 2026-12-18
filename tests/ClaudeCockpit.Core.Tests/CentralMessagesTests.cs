@@ -1,6 +1,6 @@
 // CentralMessagesTests.cs – die feste Liste der Zentrale (CentralMessages.Accepts), der Parser ihrer Nachrichten (central-*)
 //                           und die Host-Nachrichten central-state und central-messages
-// Stand: 2026-12-14
+// Stand: 2026-12-17
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.AutoTasks;
@@ -50,7 +50,7 @@ public sealed partial class CentralMessagesTests
     /// <summary>Was die Zentrale annimmt; dazu command nur mit dem Namen close.</summary>
     private static readonly string[] Accepted =
     [
-        .. CentralTypes, .. TaskTypes, "log", "set-theme", "open-config", "open-link", "tasks-mcp", "stats-mcp", "artifacts-in-app", "artifact-view-signout",
+        .. CentralTypes, .. TaskTypes, "log", "set-theme", "open-config", "open-link", "tasks-mcp", "stats-mcp", "update-check-now", "update-auto-check", "update-open-notes", "update-install", "update-wait", "update-wait-cancel", "update-dialog", "update-idle-facts", "artifacts-in-app", "artifact-view-signout",
         .. FileTypes, "archive-search", "artifact-open-browser",   // Suche in Gesprächen, „Im Browser öffnen“
         "artifact-view-open", "archive-agent",   // Anzeige im Fenster, Sitzung des Archivs
         "artifact-tab",   // Reiter der Anzeige (die Aktionen prüft der Router)
@@ -87,7 +87,7 @@ public sealed partial class CentralMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(137, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(145, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
         // Die 26 der Seite der Zentrale und central-open der Hauptseite.
         Assert.Equal(27, names.Count(n => n.StartsWith("central-", StringComparison.Ordinal)));
         Assert.DoesNotContain("central-open", Accepted);

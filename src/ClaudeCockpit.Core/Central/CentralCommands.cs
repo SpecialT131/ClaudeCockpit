@@ -4,7 +4,7 @@
 //        PostMessage an das hwnd aus der Statusdatei; der Code steht im wParam. Der Empfänger liest den Code nur mit TryDecode, den lParam nur nach AcceptsLParam und führt den
 //        Befehl nur aus, wenn Accept zustimmt. Rein, ohne Fenster und Plattform: RegisterWindowMessage, PostMessage,
 //        AllowSetForegroundWindow und die Prüfung „hwnd gehört pid“ macht die App.
-// Stand: 2026-11-25
+// Stand: 2026-12-17
 namespace ClaudeCockpit.Core.Central;
 
 /// <summary>Befehl der registrierten Fensternachricht <see cref="CentralCommands.MessageName"/>; der Wert ist der Code im
@@ -29,6 +29,10 @@ public enum CentralCommand
     /// <summary>An ein Cockpit: in das Rechteck im <c>lParam</c> legen, ohne die Z-Reihenfolge zu ändern und ohne zu aktivieren.</summary>
     FrameStay = 6,
 
+    /// <summary>An ein Cockpit: für das Update schließen. Nur der Helfer sendet ihn, nachdem er <c>restore.json</c> angelegt hat; das Cockpit ergänzt seine Lage
+    /// in der Liste und schließt dann wie „Schließen“, Hintergrund-Sitzungen laufen weiter (offene Frage gilt als „Behalten“).</summary>
+    UpdateClose = 7,
+
     /// <summary>An die Zentrale: zeige dich.</summary>
     CentralShow = 10,
 
@@ -45,6 +49,9 @@ public enum CentralCommand
     /// <summary>An die Zentrale: Reiterdatei der Anzeige leeren, wenn das Cockpit abgemeldet hat (<c>central-artifact-sign-out</c>;
     /// lParam 0).</summary>
     CentralArtifactSignOut = 14,
+
+    /// <summary>An die Zentrale: für das Update schließen.</summary>
+    CentralUpdateClose = 15,
 }
 
 /// <summary>Kodieren, Erkennen und Annehmen der Befehle (Regeln im Kopf der Datei).</summary>
@@ -60,7 +67,7 @@ public static class CentralCommands
         ? (nint)(int)command
         : throw new ArgumentOutOfRangeException(nameof(command), command, "Unbekannter Befehl der Zentrale.");
 
-    /// <summary>Befehl aus dem <c>wParam</c>: true nur für genau einen der elf Codes; sonst false mit
+    /// <summary>Befehl aus dem <c>wParam</c>: true nur für genau einen der 13 Codes; sonst false mit
     /// <c>default</c>. Wirft nie.</summary>
     public static bool TryDecode(nint wParam, out CentralCommand command)
     {
@@ -86,21 +93,23 @@ public static class CentralCommands
 
     /// <summary>Ob der Empfänger den Befehl ausführt: <paramref name="isCentral"/> = der Empfänger ist die Zentrale,
     /// <paramref name="state"/> = sein Zustand (beim Cockpit der Wert der Statusdatei, <see cref="CockpitStates"/>). Front,
-    /// Frame, FrameStay, Release und Detach nur im Cockpit (in jedem Zustand), Close nur im Cockpit mit genau
-    /// <see cref="CockpitStates.Ended"/>, CentralShow, CentralPickFolder und CentralFrameMe nur in der Zentrale; alles andere
+    /// Frame, FrameStay, Release, Detach und UpdateClose nur im Cockpit (in jedem Zustand), Close nur im Cockpit mit genau
+    /// <see cref="CockpitStates.Ended"/>, CentralShow, CentralPickFolder, CentralFrameMe und CentralUpdateClose nur in der Zentrale; alles andere
     /// nie. Wirft nie (null gilt als nicht beendet).</summary>
     public static bool Accept(CentralCommand command, bool isCentral, string state) => command switch
     {
         CentralCommand.Front or CentralCommand.Frame or CentralCommand.Release or CentralCommand.Detach
-            or CentralCommand.FrameStay => !isCentral,
+            or CentralCommand.FrameStay or CentralCommand.UpdateClose => !isCentral,
         CentralCommand.Close => !isCentral && string.Equals(state, CockpitStates.Ended, StringComparison.Ordinal),
         CentralCommand.CentralShow or CentralCommand.CentralPickFolder or CentralCommand.CentralFrameMe
-            or CentralCommand.CentralShowArtifact or CentralCommand.CentralArtifactSignOut => isCentral,
+            or CentralCommand.CentralShowArtifact or CentralCommand.CentralArtifactSignOut
+            or CentralCommand.CentralUpdateClose => isCentral,
         _ => false,
     };
 
     private static bool IsKnown(CentralCommand command) => command is CentralCommand.Front or CentralCommand.Close
         or CentralCommand.Frame or CentralCommand.Release or CentralCommand.Detach or CentralCommand.FrameStay
         or CentralCommand.CentralShow or CentralCommand.CentralPickFolder or CentralCommand.CentralFrameMe
-        or CentralCommand.CentralShowArtifact or CentralCommand.CentralArtifactSignOut;
+        or CentralCommand.CentralShowArtifact or CentralCommand.CentralArtifactSignOut or CentralCommand.UpdateClose
+        or CentralCommand.CentralUpdateClose;
 }

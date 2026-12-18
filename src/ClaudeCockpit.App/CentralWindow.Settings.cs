@@ -1,5 +1,5 @@
 // CentralWindow.Settings.cs
-// Stand: 2026-12-07
+// Stand: 2026-12-17
 using System.Text.Json.Nodes;
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.App.Platform;
@@ -59,6 +59,7 @@ public partial class CentralWindow
                 SendConfig(sink);
                 QueueCentralState();   // agents „off“/„pending“ folgt central.agentsPoll
             }
+            _update?.OnConfigChanged();   // Ansicht neu (autoCheck), Dienst liest neu
         }
         catch (Exception ex)
         {

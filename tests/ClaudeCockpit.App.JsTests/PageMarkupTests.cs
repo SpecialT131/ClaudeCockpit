@@ -1,5 +1,5 @@
 // PageMarkupTests.cs – feste Regeln für index.html und die Stylesheets in css/
-// Stand: 2026-12-10
+// Stand: 2026-12-17
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Tests.Shared;
 
@@ -545,9 +545,10 @@ public sealed partial class PageMarkupTests
         var footer = Regex.Match(html, "<footer[^>]*id=\"status-bar\"[^>]*>(.*?)</footer>", RegexOptions.Singleline);
         var buttons = Regex.Matches(footer.Groups[1].Value, "<button\\b[^>]*>").Select(m => m.Value).ToList();
         // #status-frame steht bewusst zwischen „◈ Zentrale“ und „⚙“.
-        Assert.Contains("id=\"status-agent-window\"", buttons[^4], StringComparison.Ordinal);
-        Assert.Contains("id=\"status-central\"", buttons[^3], StringComparison.Ordinal);
-        Assert.Contains("id=\"status-frame\"", buttons[^2], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-agent-window\"", buttons[^5], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-central\"", buttons[^4], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-frame\"", buttons[^3], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-update\"", buttons[^2], StringComparison.Ordinal);
         Assert.Contains("id=\"status-settings\"", buttons[^1], StringComparison.Ordinal);
         foreach (var other in new[] { "agents.html", "archive.html", "preview.html", "usage.html", "tasks.html", "central.html", "artifact-window.html" })
         {
@@ -682,7 +683,7 @@ public sealed partial class PageMarkupTests
             .ToList();
         Assert.Equal(["status-hooks", "status-git", "status-claude", "status-conpty", "status-spacer", "status-model", "status-voice",
             "status-voice-menu", "status-switch", "status-sep", "search-open", "sidebar-toggle", "status-sep", "status-tasks", "status-archive",
-            "status-agent-window", "status-central", "status-frame", "status-sep", "status-settings"], folge);
+            "status-agent-window", "status-central", "status-frame", "status-update", "status-sep", "status-settings"], folge);
         foreach (Match sep in Regex.Matches(footer.Groups[1].Value, "<span\\b[^>]*class=\"status-sep\"[^>]*>"))
             Assert.Contains("aria-hidden=\"true\"", sep.Value, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"tabindex=""[1-9]", footer.Groups[1].Value);
@@ -1753,7 +1754,7 @@ public sealed partial class PageMarkupTests
         Assert.True(inner.IndexOf("id=\"sidebar-panel-artifacts\"", StringComparison.Ordinal) > inner.IndexOf("id=\"sidebar-panel-messages\"", StringComparison.Ordinal),
             "Panel „Artefakte“ steht nicht nach dem Panel „Nachrichten“");
         var markup = Regex.Replace(html, "<!--.*?-->", "", RegexOptions.Singleline);
-        Assert.Equal(7, Regex.Matches(markup, "data-pointer-focus=").Count);
+        Assert.Equal(8, Regex.Matches(markup, "data-pointer-focus=").Count);
 
         var agentsCss = html.IndexOf("href=\"css/agents.css\"", StringComparison.Ordinal);
         var messagesCss = html.IndexOf("href=\"css/messages.css\"", StringComparison.Ordinal);
@@ -1991,11 +1992,12 @@ public sealed partial class PageMarkupTests
         Assert.Contains("<span class=\"status-value\" data-t=\"statusBar.labels.agentWindow\">Agentenfenster</span>", element.Groups[1].Value, StringComparison.Ordinal);
         var footer = Regex.Match(html, "<footer[^>]*id=\"status-bar\"[^>]*>(.*?)</footer>", RegexOptions.Singleline);
         var buttons = Regex.Matches(footer.Groups[1].Value, "<button\\b[^>]*>").Select(m => m.Value).ToList();
-        Assert.Contains("id=\"status-agent-window\"", buttons[^4], StringComparison.Ordinal);
-        Assert.Contains("id=\"status-central\"", buttons[^3], StringComparison.Ordinal);
-        Assert.Contains("id=\"status-frame\"", buttons[^2], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-agent-window\"", buttons[^5], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-central\"", buttons[^4], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-frame\"", buttons[^3], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-update\"", buttons[^2], StringComparison.Ordinal);
         Assert.Contains("id=\"status-settings\"", buttons[^1], StringComparison.Ordinal);
-        Assert.Contains("id=\"sidebar-toggle\"", buttons[^7], StringComparison.Ordinal);
+        Assert.Contains("id=\"sidebar-toggle\"", buttons[^8], StringComparison.Ordinal);
         Assert.DoesNotContain("status-agent-window", Read("agents.html"), StringComparison.Ordinal);
     }
 
@@ -2019,8 +2021,8 @@ public sealed partial class PageMarkupTests
         Assert.Contains("<span class=\"status-dot-text visually-hidden\"></span>", inner, StringComparison.Ordinal);
         var footer = Regex.Match(html, "<footer[^>]*id=\"status-bar\"[^>]*>(.*?)</footer>", RegexOptions.Singleline);
         var buttons = Regex.Matches(footer.Groups[1].Value, "<button\\b[^>]*>").Select(m => m.Value).ToList();
-        Assert.Contains("id=\"status-tasks\"", buttons[^6], StringComparison.Ordinal);
-        Assert.Contains("id=\"status-archive\"", buttons[^5], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-tasks\"", buttons[^7], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-archive\"", buttons[^6], StringComparison.Ordinal);
         Assert.DoesNotContain("status-tasks", Read("agents.html"), StringComparison.Ordinal);
         // Gedrückt wie die übrigen Knöpfe (Grund --wb-seg-selected, Strich unten), der Punkt in der Akzentfarbe.
         var css = StyleSheets().Single(s => s.Name == "cockpit.css").Css;
@@ -2405,8 +2407,8 @@ public sealed partial class PageMarkupTests
         Assert.Contains("<span class=\"status-alert-text visually-hidden\"></span>", element.Groups[1].Value, StringComparison.Ordinal);
         var footer = Regex.Match(html, "<footer[^>]*id=\"status-bar\"[^>]*>(.*?)</footer>", RegexOptions.Singleline);
         var buttons = Regex.Matches(footer.Groups[1].Value, "<button\\b[^>]*>").Select(m => m.Value).ToList();
-        Assert.Contains("id=\"status-archive\"", buttons[^5], StringComparison.Ordinal);
-        Assert.Contains("id=\"status-agent-window\"", buttons[^4], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-archive\"", buttons[^6], StringComparison.Ordinal);
+        Assert.Contains("id=\"status-agent-window\"", buttons[^5], StringComparison.Ordinal);
         Assert.DoesNotContain("status-archive", Read("agents.html"), StringComparison.Ordinal);
     }
 
@@ -2428,7 +2430,7 @@ public sealed partial class PageMarkupTests
         var markup = Regex.Replace(html, "<!--.*?-->", "", RegexOptions.Singleline);
         Assert.Contains("data-pointer-focus=\"take\"", OpeningTag(html, "session-switch-popup"), StringComparison.Ordinal);
         Assert.DoesNotContain("data-pointer-focus", OpeningTag(html, "status-switch"), StringComparison.Ordinal);
-        Assert.Equal(7, Regex.Matches(markup, "data-pointer-focus=").Count);
+        Assert.Equal(8, Regex.Matches(markup, "data-pointer-focus=").Count);
         Assert.DoesNotContain("data-pointer-focus", Regex.Replace(Read("agents.html"), "<!--.*?-->", "", RegexOptions.Singleline), StringComparison.Ordinal);
     }
 
