@@ -1,50 +1,45 @@
 // tasks-format.js – reine Regeln der Seite des Fensters „Aufgaben“
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 
 import { windowKeyAction } from './cockpit-keys.js';
 import { moveFocus } from './dom.js';
 import { formatDate, formatDayMonth, formatDecimal, formatInteger, formatTime, weekdayShort } from './format.js';
 import { taskReviewTexts } from './texts/task-review.js';
+import { tasksTexts } from './texts/tasks.js';
 
 const MAX_RAW = 40;
 
+const ST = tasksTexts.states;
 const STATES = new Map([
-  ['waiting', { label: 'wartet', icon: 'pending', tone: 'waiting' }],
-  ['running', { label: 'läuft', icon: 'running', tone: 'running' }],
-  ['done', { label: 'fertig', icon: 'done', tone: 'done' }],
-  ['toolDenied', { label: 'Werkzeug abgelehnt', icon: 'lock', tone: 'warn' }],
-  ['quotaExhausted', { label: 'Kontingent erschöpft', icon: 'usage', tone: 'warn' }],
-  ['error', { label: 'Fehler', icon: 'error', tone: 'error' }],
-  ['budgetLimit', { label: 'Kostengrenze', icon: 'budget', tone: 'warn' }],
-  ['timeLimit', { label: 'Zeitlimit', icon: 'tasks', tone: 'warn' }],
-  ['stopped', { label: 'gestoppt', icon: 'ended', tone: 'stopped' }],
-  ['aborted', { label: 'abgebrochen', icon: 'unknown', tone: 'error' }],
+  ['waiting', { label: ST.waiting, icon: 'pending', tone: 'waiting' }],
+  ['running', { label: ST.running, icon: 'running', tone: 'running' }],
+  ['done', { label: ST.done, icon: 'done', tone: 'done' }],
+  ['toolDenied', { label: ST.toolDenied, icon: 'lock', tone: 'warn' }],
+  ['quotaExhausted', { label: ST.quotaExhausted, icon: 'usage', tone: 'warn' }],
+  ['error', { label: ST.error, icon: 'error', tone: 'error' }],
+  ['budgetLimit', { label: ST.budgetLimit, icon: 'budget', tone: 'warn' }],
+  ['timeLimit', { label: ST.timeLimit, icon: 'tasks', tone: 'warn' }],
+  ['stopped', { label: ST.stopped, icon: 'ended', tone: 'stopped' }],
+  ['aborted', { label: ST.aborted, icon: 'unknown', tone: 'error' }],
 ]);
 
 const APPROVALS = new Map([
-  ['inherit', 'Wie deine Sitzungen'],
-  ['default', 'Nur erlaubte Werkzeuge'],
-  ['acceptEdits', 'Dateien ändern erlaubt'],
-  ['auto', 'Auto'],
+  ['inherit', tasksTexts.approvals.inherit],
+  ['default', tasksTexts.approvals.default],
+  ['acceptEdits', tasksTexts.approvals.acceptEdits],
+  ['auto', tasksTexts.approvals.auto],
 ]);
 
 // Freigabemodus eines Laufs (permissionLabel). Wörter wie AutoTaskView.ModeWord (Core), damit Kopf und Formular gleich
 // sprechen – außer bei default: ModeWord sagt „Nachfragen“ (so verhalten sich die Sitzungen), ein Lauf mit -p fragt aber
 // nie, er lehnt ab.
-const MODES = new Map([
-  ['default', 'Nur erlaubte Werkzeuge'],
-  ['acceptEdits', 'Dateien ändern erlaubt'],
-  ['plan', 'nur planen'],
-  ['auto', 'Auto mit Claudes Prüfer'],
-  ['dontAsk', 'nur erlaubte Werkzeuge'],
-  ['bypassPermissions', 'volle Rechte ohne Rückfrage'],
-]);
+const MODES = new Map(Object.entries(tasksTexts.modes));
 
 const MCP = new Map([
-  ['connected', { icon: 'check', text: 'verbunden', tone: 'done' }],
-  ['needs-auth', { icon: 'warn', text: 'Anmeldung nötig', tone: 'warn' }],
-  ['failed', { icon: 'error', text: 'fehlgeschlagen', tone: 'error' }],
-  ['pending', { icon: 'pending', text: 'verbindet', tone: 'waiting' }],
+  ['connected', { icon: 'check', text: tasksTexts.mcp.connected, tone: 'done' }],
+  ['needs-auth', { icon: 'warn', text: tasksTexts.mcp.needsAuth, tone: 'warn' }],
+  ['failed', { icon: 'error', text: tasksTexts.mcp.failed, tone: 'error' }],
+  ['pending', { icon: 'pending', text: tasksTexts.mcp.pending, tone: 'waiting' }],
 ]);
 
 /** Läufe je Aufgabe ohne Aufklappen. */
@@ -64,7 +59,7 @@ function stateOf(state) {
   const known = typeof state === 'string' ? STATES.get(state) : undefined;
   if (known) return known;
   const raw = state === null || state === undefined || state === '' ? null : clean(state);
-  return { label: raw === null ? 'unbekannt' : `unbekannt (${raw})`, icon: 'unknown', tone: 'error' };
+  return { label: raw === null ? ST.unknown : ST.unknownRaw({ raw }), icon: 'unknown', tone: 'error' };
 }
 
 /** Text des Zustands; unbekannt → „unbekannt (‹wert›)“. */
@@ -82,7 +77,7 @@ export function stateTone(state) {
   return stateOf(state).tone;
 }
 
-/** Betrag mit zwei Nachkommastellen, Komma und Tausenderpunkt („1.234,50“). */
+/** Betrag mit zwei Nachkommastellen, Dezimal- und Gruppenzeichen des Profils („1.234,50“, „1,234.50“). */
 function money(usd) {
   const cents = Math.round(usd * 100);
   const whole = formatInteger(Math.floor(cents / 100));
@@ -92,14 +87,14 @@ function money(usd) {
 /** Kosten laut Claude: „≈ 0,21 $“; unter einem halben Cent „< 0,01 $“; ohne Zahl ''. */
 export function formatCost(usd) {
   if (!isNumber(usd) || usd < 0) return '';
-  if (usd > 0 && usd < 0.005) return '< 0,01 $';
-  return `≈ ${money(usd)} $`;
+  if (usd > 0 && usd < 0.005) return tasksTexts.money.under;
+  return tasksTexts.money.approx({ amount: money(usd) });
 }
 
 /** Höchstkosten einer Aufgabe: „1,50 $“; ohne Zahl ''. */
 export function formatBudget(usd) {
   if (!isNumber(usd) || usd < 0) return '';
-  return `${money(usd)} $`;
+  return tasksTexts.money.exact({ amount: money(usd) });
 }
 
 /** Dauer „m:ss“, ab einer Stunde „h:mm:ss“ (Sekunden abgeschnitten); ohne gültige Zahl ''. */
@@ -128,62 +123,73 @@ function shiftedDay(nowMs, days) {
 }
 
 /**
- * Zeitpunkt in Ortszeit: heute „22:00“, sonst „Mi 18.11. 08:00“, anderes Jahr mit Jahr; ohne nowMs immer mit Jahr.
- * options.relative: gestern „gestern 02:00“, morgen „morgen 07:30“ (auch über den
- * Jahreswechsel); ohne die Option (auch null) wie bisher.
+ * Teile eines Zeitpunkts in Ortszeit: { kind, clock, date }; ungültig null. kind: 'today' (derselbe Kalendertag wie nowMs),
+ * 'yesterday' und 'tomorrow' (nur mit options.relative, auch über den Jahreswechsel), 'year' (anderes Jahr, und ohne nowMs immer),
+ * sonst 'date'. clock = Uhrzeit nach Profil; date = Wochentag und Tag.Monat, bei 'year' mit Jahr. Entschieden wird über die Art,
+ * nie über ein Wort oder die Form des Textes.
  */
-export function formatWhen(iso, nowMs, options) {
+export function whenParts(iso, nowMs, options) {
   const ms = toMs(iso);
-  if (ms === null) return '';
+  if (ms === null) return null;
   const d = new Date(ms);
   const clock = formatTime(d);
   const date = `${weekdayShort(d)} ${formatDayMonth(d)}`;
   const dateWithYear = `${weekdayShort(d)} ${formatDate(d)}`;
-  if (!isNumber(nowMs)) return `${dateWithYear} ${clock}`;
+  if (!isNumber(nowMs)) return { kind: 'year', clock, date: dateWithYear };
   const now = new Date(nowMs);
   if (!!options && typeof options === 'object' && options.relative === true) {
-    if (sameDay(d, now)) return clock;
-    if (sameDay(d, shiftedDay(nowMs, -1))) return `gestern ${clock}`;
-    if (sameDay(d, shiftedDay(nowMs, 1))) return `morgen ${clock}`;
+    if (sameDay(d, now)) return { kind: 'today', clock, date };
+    if (sameDay(d, shiftedDay(nowMs, -1))) return { kind: 'yesterday', clock, date };
+    if (sameDay(d, shiftedDay(nowMs, 1))) return { kind: 'tomorrow', clock, date };
   }
-  if (now.getFullYear() !== d.getFullYear()) return `${dateWithYear} ${clock}`;
-  if (now.getMonth() === d.getMonth() && now.getDate() === d.getDate()) return clock; // format-ok: Rechnung
-  return `${date} ${clock}`;
+  if (now.getFullYear() !== d.getFullYear()) return { kind: 'year', clock, date: dateWithYear };
+  if (sameDay(d, now)) return { kind: 'today', clock, date };
+  return { kind: 'date', clock, date };
+}
+
+/**
+ * Zeitpunkt in Ortszeit: heute „22:00“, sonst „Mi 18.11. 08:00“, anderes Jahr mit Jahr; ohne nowMs immer mit Jahr.
+ * options.relative: gestern „gestern 02:00“, morgen „morgen 07:30“ (auch über den
+ * Jahreswechsel); ohne die Option (auch null) wie bisher. Englisch „yesterday 2:00 AM“, „tomorrow 7:30 AM“.
+ */
+export function formatWhen(iso, nowMs, options) {
+  const parts = whenParts(iso, nowMs, options);
+  if (parts === null) return '';
+  const { kind, clock, date } = parts;
+  if (kind === 'today') return clock;
+  if (kind === 'yesterday') return tasksTexts.time.yesterday({ clock });
+  if (kind === 'tomorrow') return tasksTexts.time.tomorrow({ clock });
+  return tasksTexts.time.dateClock({ date, clock });
 }
 
 /** Kopfzeile: wer die Aufgaben ausführt und der nächste Termin über alle Aufgaben. */
 export function runnerLine(state, nowMs) {
   const runner = state ? state.runner : undefined;
   const next = state ? formatWhen(state.nextRun, nowMs) : '';
-  const tail = next ? ` · nächster Lauf ${next}` : '';
+  const R = tasksTexts.runner;
+  const tail = next ? R.nextRun({ when: next }) : '';
   switch (runner) {
-    case 'self': return `Ausführer: dieses Cockpit${tail}`;
-    case 'other': return `Ausführer: ein anderes Cockpit${tail}`;
-    case 'none': return 'Kein Cockpit führt Aufgaben aus';
-    case 'off': return 'Automatische Aufgaben sind in diesem Cockpit ausgeschaltet';
+    case 'self': return `${R.self}${tail}`;
+    case 'other': return `${R.other}${tail}`;
+    case 'none': return R.none;
+    case 'off': return R.off;
     default:
-      return runner === undefined || runner === null || runner === '' ? 'Ausführer: unbekannt' : `Ausführer: unbekannt (${clean(runner)})`;
+      return runner === undefined || runner === null || runner === '' ? R.unknown : R.unknownRaw({ raw: clean(runner) });
   }
 }
 
 /** Warum „Jetzt starten“ und „Stoppen“ ohne Ausführer nichts tun; mit Ausführer null. */
 export function runnerNote(runner) {
-  if (runner === 'none') {
-    return 'Gerade führt kein Cockpit Aufgaben aus; ein Cockpit mit eingeschalteten Aufgaben übernimmt das innerhalb von 30 s. '
-      + 'Bis dahin bleiben „Jetzt starten“ und „Stoppen“ ohne Wirkung.';
-  }
-  if (runner === 'off') {
-    return '„tasks.enabled“ ist in diesem Cockpit aus (config.json), und kein anderes führt Aufgaben aus. '
-      + '„Jetzt starten“ und „Stoppen“ wirken erst, wenn ein Cockpit mit eingeschalteten Aufgaben läuft.';
-  }
+  if (runner === 'none') return tasksTexts.runner.noteNone;
+  if (runner === 'off') return tasksTexts.runner.noteOff;
   return null;
 }
 
 /** „läuft seit 2:14“ ab dem Start (eine Uhr knapp vor dem Start zählt als 0:00); ohne Start „läuft“. */
 function runningSince(started, nowMs) {
   const start = toMs(started);
-  if (start === null || !isNumber(nowMs)) return 'läuft';
-  return `läuft seit ${formatDuration(Math.max(0, nowMs - start))}`;
+  if (start === null || !isNumber(nowMs)) return tasksTexts.run.running;
+  return tasksTexts.run.runningSince({ duration: formatDuration(Math.max(0, nowMs - start)) });
 }
 
 /** Eine Zeile der Liste für einen Lauf. */
@@ -193,7 +199,7 @@ export function runLine(run, nowMs) {
   const running = r.state === 'running';
   const waiting = r.state === 'waiting';
   const scheduled = formatWhen(r.scheduled, nowMs);
-  const catchUp = r.catchUp === true && scheduled !== '' ? `Nachlauf für ${scheduled}` : '';
+  const catchUp = r.catchUp === true && scheduled !== '' ? tasksTexts.run.catchUp({ when: scheduled }) : '';
   const summary = text(r.summary);
   const lastTool = text(r.lastTool);
 
@@ -201,7 +207,7 @@ export function runLine(run, nowMs) {
   if (running) parts.push(runningSince(r.started, nowMs));
   else parts.push(view.label);
   if (catchUp) parts.push(catchUp);
-  if (waiting && r.manual === true) parts.push('von Hand');
+  if (waiting && r.manual === true) parts.push(tasksTexts.run.manual);
   if (running && lastTool) parts.push(lastTool);
   if (!running && !waiting && summary) parts.push(summary);
 
@@ -212,10 +218,10 @@ export function runLine(run, nowMs) {
   const duration = formatDuration(r.durationMs);
   const title = [
     view.label,
-    catchUp || (r.manual === true ? 'von Hand gestartet' : scheduled ? `Termin ${scheduled}` : ''),
-    r.started ? `Start ${formatWhen(r.started, nowMs)}` : '',
-    duration ? `Dauer ${duration}` : '',
-    cost ? `Kosten ${cost} (Schätzung von Claude)` : '',
+    catchUp || (r.manual === true ? tasksTexts.run.manualStarted : scheduled ? tasksTexts.run.scheduled({ when: scheduled }) : ''),
+    r.started ? tasksTexts.run.start({ when: formatWhen(r.started, nowMs) }) : '',
+    duration ? tasksTexts.run.duration({ duration }) : '',
+    cost ? tasksTexts.run.cost({ cost }) : '',
   ].filter(Boolean).join('\n');
 
   const note = text(r.detail).trim();
@@ -237,14 +243,14 @@ export function taskLine(task, nowMs) {
   return {
     name: text(t.name),
     describe: text(t.describe),
-    next: paused ? 'pausiert' : next[0] ?? '',
+    next: paused ? tasksTexts.run.paused : next[0] ?? '',
     paused,
-    title: !paused && next.length > 0 ? `Nächste Termine: ${next.join(', ')}` : '',
+    title: !paused && next.length > 0 ? tasksTexts.run.nextTimes({ list: next.join(', ') }) : '',
   };
 }
 
 /** Vermerk „von Claude geändert – bitte prüfen“. */
-export const REVIEW_NOTE = 'von Claude geändert – bitte prüfen';
+export const REVIEW_NOTE = tasksTexts.marks.review;
 
 const hasClaudeNote = task => !!task && typeof task.claudeChangedAt === 'string' && task.claudeChangedAt !== '';
 
@@ -252,7 +258,7 @@ const hasClaudeNote = task => !!task && typeof task.claudeChangedAt === 'string'
 export function claudeNote(task, nowMs) {
   if (!hasClaudeNote(task)) return null;
   const when = formatWhen(task.claudeChangedAt, nowMs);
-  return when ? `von Claude · ${when}` : 'von Claude';
+  return when ? tasksTexts.marks.byClaudeWhen({ when }) : tasksTexts.marks.byClaude;
 }
 
 /** REVIEW_NOTE bei needsReview === true, sonst null. */
@@ -265,7 +271,8 @@ export function taskFlag(task, nowMs) {
   const note = claudeNote(task, nowMs);
   if (reviewNote(task) !== null) {
     const when = hasClaudeNote(task) ? formatWhen(task.claudeChangedAt, nowMs) : '';
-    return { text: when ? `bitte prüfen · ${when}` : 'bitte prüfen', tone: 'warn', title: when ? `${REVIEW_NOTE} · ${when}` : REVIEW_NOTE, icon: 'warn' };
+    return { text: when ? tasksTexts.marks.flagReviewWhen({ when }) : tasksTexts.marks.flagReview, tone: 'warn',
+      title: when ? tasksTexts.marks.reviewWhen({ note: REVIEW_NOTE, when }) : REVIEW_NOTE, icon: 'warn' };
   }
   return note === null ? null : { text: note, tone: 'info', title: note, icon: 'agents' }; // Zeit sichtbar auch in der Liste
 }
@@ -274,15 +281,7 @@ export function taskFlag(task, nowMs) {
 export const HINT_COPIED_MS = 2000;
 
 /** Texte der Ablehnungen und des Kastens „Auftrag anpassen statt erlauben“ im Fenster. */
-export const HINT_TEXTS = Object.freeze({
-  one: 'Vorschlag: ',
-  many: 'Vorschläge: ',
-  rest: 'Vorschläge für die übrigen Teile: ',
-  title: 'Auftrag anpassen statt erlauben',
-  copy: 'Hinweis kopieren',
-  copied: 'Kopiert',
-  show: 'Hinweis ansehen',
-});
+export const HINT_TEXTS = Object.freeze({ ...tasksTexts.hint });
 
 const isNoteText = v => typeof v === 'string' && v.trim() !== '';
 
@@ -312,24 +311,24 @@ export function denialNotes(denial, texts) {
 
 /** Titel der Knöpfe „Jetzt starten“, „Bearbeiten“, „Pausieren“/„Aktivieren“, „Löschen …“, „Stoppen“ im Fenster (Gründe der Sperren). */
 export const TASK_ACTION_TEXTS = Object.freeze({
-  noTask: 'Erst links eine Aufgabe wählen.',
-  noForm: 'Das Formular für Aufgaben ist noch nicht da.',
+  noTask: tasksTexts.actions.noTask,
+  noForm: tasksTexts.actions.noForm,
   // Sperrsatz und Titel des Einstiegs stehen im Textmodul des Prüf-Dialogs.
   reviewLock: taskReviewTexts.entry.lock,
   review: taskReviewTexts.entry.title,
-  runNow: 'Einen Lauf jetzt einreihen (Strg+Enter)',
-  edit: 'Aufgabe bearbeiten',
-  pause: 'Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst',
-  resume: 'Aktivieren: es zählt der nächste Termin',
-  remove: 'Aufgabe samt ihren Läufen löschen (Entf), mit Rückfrage',
-  stop: 'Den laufenden Lauf dieser Aufgabe beenden',
-  notRunning: 'Kein Lauf dieser Aufgabe läuft.',
-  allow: 'Vorgeschlagene Regeln prüfen, als erlaubte Werkzeuge übernehmen und einen Lauf einreihen',
-  noDenials: 'Dieser Lauf hat keine abgelehnten Werkzeuge.',
-  continue: 'Neues Cockpit im Ordner der Aufgabe, das dieses Gespräch fortsetzt',
-  continueNoSession: 'Ohne Sitzungskennung (Lauf ohne Ergebnis) lässt sich der Lauf nicht fortsetzen.',
-  continueRunning: 'Erst nach dem Ende des Laufs möglich.',
-  continueLoading: 'Der Lauf wird noch geladen.',
+  runNow: tasksTexts.actions.runNow({ key: tasksTexts.keys.runNow }),
+  edit: tasksTexts.actions.edit,
+  pause: tasksTexts.actions.pause,
+  resume: tasksTexts.actions.resume,
+  remove: tasksTexts.actions.remove({ key: tasksTexts.keys.remove }),
+  stop: tasksTexts.actions.stop,
+  notRunning: tasksTexts.actions.notRunning,
+  allow: tasksTexts.actions.allow,
+  noDenials: tasksTexts.actions.noDenials,
+  continue: tasksTexts.actions.continue,
+  continueNoSession: tasksTexts.actions.continueNoSession,
+  continueRunning: tasksTexts.actions.continueRunning,
+  continueLoading: tasksTexts.actions.continueLoading,
 });
 
 export function taskActions(task, { selectionKind = null, runner, hasForm = false, texts, detail = null } = {}) {
@@ -432,8 +431,8 @@ export function taskRows(state, { collapsed, showAll } = {}) {
 /** Text der Zeile „weitere Läufe“. */
 export function moreLabel(row) {
   const count = row && isNumber(row.count) ? row.count : 0;
-  if (count <= 0) return 'Weniger Läufe zeigen';
-  return count === 1 ? '1 weiteren Lauf zeigen' : `${count} weitere Läufe zeigen`;
+  if (count <= 0) return tasksTexts.more.less;
+  return count === 1 ? tasksTexts.more.one : tasksTexts.more.many({ n: count });
 }
 
 /** Pfeile, Pos1 und Ende in der Liste (Baum): wählen, aufklappen, zuklappen; nichts zu tun → null. */
@@ -487,8 +486,8 @@ export function deleteQuestion(task) {
   const runs = task && Array.isArray(task.runs) ? task.runs : [];
   const running = runs.some(run => run && run.state === 'running');
   return {
-    title: `Aufgabe „${name}“ löschen?`,
-    text: `Die Aufgabe und ihre gespeicherten Läufe werden gelöscht.${running ? ' Der laufende Lauf wird vorher gestoppt.' : ''}`,
+    title: tasksTexts.delete.title({ name }),
+    text: `${tasksTexts.delete.text}${running ? tasksTexts.delete.running : ''}`,
   };
 }
 
@@ -509,7 +508,7 @@ export function permissionLabel(mode) {
 export function mcpStatusView(status) {
   const known = typeof status === 'string' ? MCP.get(status) : undefined;
   if (known) return { ...known };
-  const raw = status === null || status === undefined || status === '' ? 'unbekannt' : clean(status);
+  const raw = status === null || status === undefined || status === '' ? tasksTexts.mcp.unknown : clean(status);
   return { icon: 'unknown', text: raw, tone: 'idle' };
 }
 
@@ -522,7 +521,7 @@ export function mcpSummary(servers) {
     const label = mcpStatusView(server.status).text;
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
-  return [`${list.length} MCP-Server`, ...[...counts].map(([label, n]) => `${n} ${label}`)].join(' · ');
+  return [tasksTexts.mcp.servers({ n: list.length }), ...[...counts].map(([label, n]) => `${n} ${label}`)].join(' · ');
 }
 
 /** Kopf des Details eines Laufs: Zustand, Kopfzeile (Dauer, Kosten, Modell) und Angaben (Termin, Start, Ende, Freigabe). */
@@ -532,24 +531,25 @@ export function detailHead(detail, nowMs) {
   const running = d.state === 'running';
   const facts = [];
   const duration = running ? runningSince(d.started, nowMs) : formatDuration(d.durationMs);
-  if (duration) facts.push({ text: duration, title: 'Dauer' });
+  if (duration) facts.push({ text: duration, title: tasksTexts.facts.duration });
   const cost = formatCost(d.costUsd);
-  if (cost) facts.push({ text: cost, title: 'Kosten: Schätzung von Claude', note: 'Schätzung von Claude' }); // sichtbar, nicht nur im Tooltip
+  if (cost) facts.push({ text: cost, title: tasksTexts.facts.cost, note: tasksTexts.facts.costNote }); // sichtbar, nicht nur im Tooltip
   const model = text(d.model);
-  if (model) facts.push({ text: model, title: 'Modell' });
+  if (model) facts.push({ text: model, title: tasksTexts.facts.model });
 
   const meta = [];
+  const F = tasksTexts.fields;
   const scheduled = formatWhen(d.scheduled, nowMs);
-  if (d.catchUp === true && scheduled) meta.push(['Nachlauf für', scheduled]);
-  else if (d.manual === true) meta.push(['Gestartet', 'von Hand']);
-  else if (scheduled) meta.push(['Termin', scheduled]);
+  if (d.catchUp === true && scheduled) meta.push([F.catchUp, scheduled]);
+  else if (d.manual === true) meta.push([F.started, F.manual]);
+  else if (scheduled) meta.push([F.scheduled, scheduled]);
   const started = formatWhen(d.started, nowMs);
-  if (started) meta.push(['Start', started]);
+  if (started) meta.push([F.start, started]);
   const ended = formatWhen(d.ended, nowMs);
-  if (ended) meta.push(['Ende', ended]);
+  if (ended) meta.push([F.end, ended]);
   const permission = permissionLabel(d.permissionMode);
-  if (permission) meta.push(['Freigabe', permission]);
-  if (running && text(d.lastTool)) meta.push(['Letztes Werkzeug', d.lastTool]);
+  if (permission) meta.push([F.permission, permission]);
+  if (running && text(d.lastTool)) meta.push([F.lastTool, d.lastTool]);
 
   const note = text(d.detail).trim();
   return { icon: view.icon, label: view.label, tone: view.tone, facts, meta, note: note || null };

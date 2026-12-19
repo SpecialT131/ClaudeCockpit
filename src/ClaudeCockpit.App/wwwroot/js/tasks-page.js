@@ -1,6 +1,6 @@
 // tasks-page.js – Seitenlogik des Fensters „Aufgaben“ und
 //                 Baustein des Bereichs „Aufgaben“ der Zentrale
-// Stand: 2026-12-16
+// Stand: 2026-12-19
 
 import { el, onPress, setText, setAttr, dropAttr, setHidden, setData, placeInOrder, scrollWithin } from './dom.js';
 import { createBannerBar } from './banner-bar.js';
@@ -14,6 +14,8 @@ import {
 import { taskReviewTexts } from './texts/task-review.js';
 import { proposalPending, proposalRows } from './task-review-model.js';
 import { taskRulesTexts } from './texts/task-rules.js';
+import { tasksPageTexts } from './texts/tasks-page.js';
+import { tasksTexts } from './texts/tasks.js';
 
 /** Wartezeit nach der Wahl eines Laufs per Pfeil, bevor task-detail geht (ms). */
 export const DETAIL_DELAY_MS = 150;
@@ -48,10 +50,10 @@ export const TASKS_PAGE_IDS = Object.freeze({
 /** Texte der Seite des Fensters (Option texts; die Titel der Knöpfe aus taskActions, dazu die Hinweise der Seite). */
 export const TASKS_PAGE_TEXTS = Object.freeze({
   ...TASK_ACTION_TEXTS,
-  create: 'Neue Aufgabe anlegen',
-  runRequested: name => `Lauf von „${name}“ angefordert.`,
-  taskGone: 'Die Aufgabe gibt es nicht mehr.',
-  fileLink: 'Datei-Links aus dem Ergebnis öffnet dieses Fenster nicht; „Ordner“ zeigt den Ordner der Aufgabe.',
+  create: tasksPageTexts.list.create,
+  runRequested: name => tasksPageTexts.list.runRequested({ name }),
+  taskGone: tasksPageTexts.list.taskGone,
+  fileLink: tasksPageTexts.list.fileLink,
   // Hinweis, wenn die gewählte Aufgabe anderswo entfernt wird; das Fenster zeigt keinen (null).
   selectionGone: null,
 });
@@ -115,8 +117,8 @@ function setEnabled(button, enabled, title) {
 const isOff = button => button.getAttribute('aria-disabled') === 'true';
 
 /** Knopf im Detail: gesperrt mit Grund (aria-disabled, Titel) oder frei mit Titel; Druck nur, wenn frei. */
-function detailButton(label, { reason = null, title = null, action }) {
-  const button = el('button', { className: 'button', text: label, attrs: { type: 'button' } });
+function detailButton(label, { act, reason = null, title = null, action }) {
+  const button = el('button', { className: 'button', text: label, attrs: { type: 'button' }, dataset: { act } }); // data-act: Kennung für den Fokus nach dem Neuaufbau
   setEnabled(button, reason === null, reason ?? title);
   onPress(button, () => { if (!isOff(button)) action(); });
   return button;
@@ -198,7 +200,7 @@ function liveHead(model, ctx) {
 }
 
 function folderButton(ctx) {
-  return detailButton('Ordner', { title: 'Ordner der Aufgabe im Explorer zeigen', action: () => ctx.act.openFolder() });
+  return detailButton(tasksPageTexts.actions.folder, { act: 'folder', title: tasksPageTexts.actions.folderTitle, action: () => ctx.act.openFolder() });
 }
 
 /** Satz „Claude schlägt n Werkzeuge vor.“ in der Vermerkzeile oder null ohne Vorschlag. */
@@ -210,37 +212,38 @@ function pendingSpan(task) {
 /** Textknopf „Auftrag prüfen …“: öffnet den Prüf-Dialog der Aufgabe; Sperre und Titel aus taskActions(...).review. */
 function reviewButton(task, actions, ctx) {
   const entry = actions && actions.review && typeof actions.review === 'object' ? actions.review : { reason: null, title: taskReviewTexts.entry.title };
-  return detailButton(taskReviewTexts.entry.label, { reason: entry.reason ?? null, title: taskReviewTexts.entry.title, action: () => ctx.act.review(task.id) });
+  return detailButton(taskReviewTexts.entry.label, { act: 'review', reason: entry.reason ?? null, title: taskReviewTexts.entry.title, action: () => ctx.act.review(task.id) });
 }
 
 function taskView(task, ctx, actions) {
+  const D = tasksPageTexts.detail;
   const nowMs = ctx.now();
   const line = taskLine(task, nowMs);
   const next = Array.isArray(task.nextRuns) ? task.nextRuns.map(at => formatWhen(at, nowMs)).filter(Boolean) : [];
   const status = line.paused
-    ? el('p', { className: 'tk-dstate', dataset: { tone: 'stopped' } }, symbol('pause'), el('span', { text: 'pausiert – keine Läufe und kein Nachholen, bis du die Aufgabe aktivierst' }))
-    : el('p', { className: 'tk-dstate' }, next.length > 0 ? `Nächste Termine: ${next.join(', ')}` : 'Kein Termin – Läufe nur über „Jetzt starten“.');
+    ? el('p', { className: 'tk-dstate', dataset: { tone: 'stopped' } }, symbol('pause'), el('span', { text: tasksPageTexts.detail.paused }))
+    : el('p', { className: 'tk-dstate' }, next.length > 0 ? tasksTexts.run.nextTimes({ list: next.join(', ') }) : tasksPageTexts.detail.noSchedule);
   const approval = approvalLabel(task.approval);
   const tools = Array.isArray(task.allowedTools) ? task.allowedTools.filter(t => typeof t === 'string') : [];
   const pairs = [
-    ['Takt', line.describe],
-    ['Ordner', typeof task.folder === 'string' ? task.folder : ''],
-    ['Freigabe', typeof task.inheritedMode === 'string' && task.inheritedMode ? `${approval} – ${task.inheritedMode}` : approval],
-    ['Erlaubte Werkzeuge', tools.length > 0 ? tools.join(', ') : 'keine eigenen'],
-    ['Modell', typeof task.model === 'string' && task.model ? task.model : 'Claudes Standard'],
-    ['Effort', typeof task.effort === 'string' && task.effort ? task.effort : 'Standard'],
-    ['Höchstkosten', formatBudget(task.maxBudgetUsd) || 'keine Grenze'],
-    ['Höchstdauer', Number.isInteger(task.maxMinutes) ? `${task.maxMinutes} min` : ''],
-    ['Hinweis bei „fertig“', task.toastOnDone === true ? 'ja' : 'nein'],
+    [D.schedule, line.describe],
+    [D.folder, typeof task.folder === 'string' ? task.folder : ''],
+    [tasksTexts.fields.permission, typeof task.inheritedMode === 'string' && task.inheritedMode ? D.permission({ approval, inherited: task.inheritedMode }) : approval],
+    [D.allowedTools, tools.length > 0 ? tools.join(', ') : D.noOwnTools],
+    [tasksTexts.facts.model, typeof task.model === 'string' && task.model ? task.model : D.modelDefault],
+    [D.effort, typeof task.effort === 'string' && task.effort ? task.effort : D.effortDefault],
+    [D.budget, formatBudget(task.maxBudgetUsd) || D.noLimit],
+    [D.timeLimit, Number.isInteger(task.maxMinutes) ? D.minutes({ n: task.maxMinutes }) : ''],
+    [D.toastOnDone, task.toastOnDone === true ? D.yes : D.no],
   ];
-  const missed = typeof task.missedNote === 'string' && task.missedNote ? el('p', { className: 'tk-dnote', text: `Verpasst: ${task.missedNote}` }) : null;
+  const missed = typeof task.missedNote === 'string' && task.missedNote ? el('p', { className: 'tk-dnote', text: D.missed({ note: task.missedNote }) }) : null;
   const byClaude = claudeNote(task, nowMs);
   const flag = byClaude === null ? null : el('p', { className: 'tk-dflag', text: byClaude, dataset: { tone: 'info' } });
   const review = reviewNote(task) === null ? null
     : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), pendingSpan(task), reviewButton(task, actions, ctx));
   return [
     el('div', { className: 'tk-dhead' }, el('h2', { className: 'tk-dtitle', text: line.name }), flag, review, status, missed, metaList(pairs)),
-    section('Auftrag', el('pre', { className: 'tk-prompt', text: typeof task.prompt === 'string' ? task.prompt : '' })),
+    section(tasksPageTexts.detail.prompt, el('pre', { className: 'tk-prompt', text: typeof task.prompt === 'string' ? task.prompt : '' })),
     el('div', { className: 'tk-dactions' }, folderButton(ctx)),
   ];
 }
@@ -250,26 +253,26 @@ function waitingView(task, run, ctx, actions) {
   const view = runLine(run, nowMs);
   const scheduled = formatWhen(run ? run.scheduled : null, nowMs);
   const pairs = [];
-  if (run && run.catchUp === true && scheduled) pairs.push(['Nachlauf für', scheduled]);
-  else if (run && run.manual === true) pairs.push(['Gestartet', 'von Hand']);
-  else if (scheduled) pairs.push(['Termin', scheduled]);
+  if (run && run.catchUp === true && scheduled) pairs.push([tasksTexts.fields.catchUp, scheduled]);
+  else if (run && run.manual === true) pairs.push([tasksTexts.fields.started, tasksTexts.fields.manual]);
+  else if (scheduled) pairs.push([tasksTexts.fields.scheduled, scheduled]);
   // Fix 1: derselbe Einstieg wie im Detail der Aufgabe.
   const review = reviewNote(task) === null ? null
     : el('p', { className: 'tk-dreview', dataset: { tone: 'warn' } }, symbol('warn', 'warn'), el('span', { text: REVIEW_NOTE }), pendingSpan(task), reviewButton(task, actions, ctx));
   return [
     el('div', { className: 'tk-dhead' },
-      el('h2', { className: 'tk-dtitle', text: `${task.name} · ${scheduled || 'von Hand'}` }),
+      el('h2', { className: 'tk-dtitle', text: `${task.name} · ${scheduled || tasksTexts.fields.manual}` }),
       review,
       el('p', { className: 'tk-dstate', dataset: { tone: view.tone } }, symbol(view.icon), el('span', { text: view.label })),
       metaList(pairs)),
-    el('p', { className: 'tk-muted', text: 'Der Lauf wartet in der Warteschlange; es läuft immer nur ein Lauf auf einmal.' }),
+    el('p', { className: 'tk-muted', text: tasksPageTexts.detail.queue }),
   ];
 }
 
 function fillResult(resultEl, d, ctx) {
   const text = typeof d.resultText === 'string' ? d.resultText : '';
   if (text.trim() === '') {
-    resultEl.replaceChildren(el('p', { className: 'tk-muted', text: d.state === 'running' ? 'Noch kein Ergebnis – der Lauf läuft.' : 'Kein Ergebnistext.' }));
+    resultEl.replaceChildren(el('p', { className: 'tk-muted', text: d.state === 'running' ? tasksPageTexts.empty.noResultRunning : tasksPageTexts.empty.noResultText }));
     return;
   }
   const entry = ctx.markdown.prepare('result', `${d.taskId}/${d.runId}`, text, []);
@@ -330,7 +333,7 @@ function noteLines(denial) {
 /** Kasten „Auftrag anpassen statt erlauben“ mit „Hinweis kopieren“. */
 function hintBox(hint, ctx) {
   const T = HINT_TEXTS;
-  const button = el('button', { className: 'button', text: T.copy, attrs: { type: 'button' } });
+  const button = el('button', { className: 'button', text: T.copy, attrs: { type: 'button' }, dataset: { act: 'copy-hint' } });
   let timer = null;
   onPress(button, () => {
     ctx.act.copyHint(hint);
@@ -364,12 +367,13 @@ function denialsView(model, d, ctx) {
     ? el('div', { className: 'tk-inline tk-review-entry' },
       el('p', { className: 'tk-muted tk-review-lock', text: ctx.texts.reviewLock, attrs: { tabindex: '-1' } }),
       reviewButton(model.task, model.actions, ctx))
-    : el('p', { className: 'tk-inline' }, detailButton('Erlauben und erneut starten …', {
+    : el('p', { className: 'tk-inline' }, detailButton(tasksPageTexts.actions.allow, {
+      act: 'allow',
       reason: allow.reason,
       title: allow.title,
       action: () => ctx.act.allow(), // Stand beim Klick
     }));
-  return section(`Abgelehnte Werkzeuge (${items.length})`, el('ul', { className: 'tk-denials' }, ...items), hint, action);
+  return section(tasksPageTexts.run.denied({ n: items.length }), el('ul', { className: 'tk-denials' }, ...items), hint, action);
 }
 
 function mcpView(servers) {
@@ -379,7 +383,7 @@ function mcpView(servers) {
       symbol(view.icon), el('span', { className: 'tk-mcp__name', text: String(server.name ?? '') }),
       el('span', { className: 'tk-mcp__status', text: view.text }));
   });
-  return section('MCP-Server', el('details', { className: 'tk-mcp' },
+  return section(tasksPageTexts.run.mcp, el('details', { className: 'tk-mcp' },
     el('summary', { className: 'tk-mcp__summary', text: mcpSummary(servers) }),
     el('ul', { className: 'tk-mcp__list' }, ...items)));
 }
@@ -389,17 +393,18 @@ function runView(model, ctx) {
   const parts = [liveHead(model, ctx)];
   const denials = Array.isArray(d.denials) ? d.denials.filter(x => x && typeof x === 'object') : [];
   if (denials.length > 0) parts.push(denialsView(model, { ...d, denials }, ctx));
-  if (typeof d.errorText === 'string' && d.errorText.trim() !== '') parts.push(section('Fehlermeldung', el('pre', { className: 'tk-raw', text: d.errorText })));
-  if (typeof d.claudeError === 'string' && d.claudeError.trim() !== '') parts.push(section('Meldung von Claude', el('pre', { className: 'tk-raw', text: d.claudeError })));
+  if (typeof d.errorText === 'string' && d.errorText.trim() !== '') parts.push(section(tasksPageTexts.run.errorMessage, el('pre', { className: 'tk-raw', text: d.errorText })));
+  if (typeof d.claudeError === 'string' && d.claudeError.trim() !== '') parts.push(section(tasksPageTexts.run.claudeMessage, el('pre', { className: 'tk-raw', text: d.claudeError })));
   const resultEl = el('div', { className: 'tk-result' });
   ctx.setResultEl(resultEl);
   fillResult(resultEl, d, ctx);
-  parts.push(section('Ergebnis', resultEl));
+  parts.push(section(tasksPageTexts.run.result, resultEl));
   const servers = Array.isArray(d.mcpServers) ? d.mcpServers.filter(s => s && typeof s === 'object') : [];
   if (servers.length > 0) parts.push(mcpView(servers));
   const resume = model.actions.continue; // Regeln von „Im Gespräch fortsetzen“ nur in taskActions
   parts.push(el('div', { className: 'tk-dactions' },
-    detailButton('Im Gespräch fortsetzen', {
+    detailButton(tasksPageTexts.actions.continue, {
+      act: 'continue',
       reason: resume.reason,
       title: resume.title,
       action: () => ctx.act.continueRun(),
@@ -409,7 +414,7 @@ function runView(model, ctx) {
 }
 
 function loadingView(model, ctx) {
-  const loading = el('p', { className: 'tk-muted', text: 'Lade den Lauf …' });
+  const loading = el('p', { className: 'tk-muted', text: tasksPageTexts.empty.loadingRun });
   if (!model.run) {
     // Lauf nicht in der Liste (z. B. älter als die gezeigten): nur der Name bis zum Detail
     return [el('div', { className: 'tk-dhead' }, el('h2', { className: 'tk-dtitle', text: model.task ? model.task.name : '' })), loading];
@@ -419,7 +424,7 @@ function loadingView(model, ctx) {
 
 function goneView(task) {
   return [el('div', { className: 'tk-dhead' }, el('h2', { className: 'tk-dtitle', text: task ? task.name : '' })),
-    el('p', { className: 'tk-muted', text: 'Den Lauf gibt es nicht mehr.' })];
+    el('p', { className: 'tk-muted', text: tasksPageTexts.empty.gone })];
 }
 
 /** Pause-Knopf: zuletzt gezeichnete Beschriftung je Knopf (Wort und Symbol nur beim Wechsel neu; der Platz des Symbols bleibt). */
@@ -432,7 +437,7 @@ function setPauseLabel(button, active, toReview) {
   pauseLabels.set(button, key);
   const slot = buttonSlot(button);
   drawSymbol(slot, active ? 'pause' : 'check');
-  button.replaceChildren(slot, active ? 'Pausieren' : toReview ? taskReviewTexts.entry.label : 'Aktivieren');
+  button.replaceChildren(slot, active ? tasksPageTexts.actions.pause : toReview ? taskReviewTexts.entry.label : tasksPageTexts.actions.resume);
 }
 
 /** Die Zeichenfunktionen des Fensters „Aufgaben“ (Standard der Option view). */
@@ -454,7 +459,7 @@ export const WINDOW_VIEW = Object.freeze({
     if (warnings) {
       const list = state && Array.isArray(state.warnings) ? state.warnings.filter(w => typeof w === 'string' && w !== '') : [];
       setHidden(warnings, list.length === 0);
-      setSymbolLine(warnings, 'warn', list.length === 0 ? '' : `Aufgaben-Datei: ${list.join(' · ')}`);
+      setSymbolLine(warnings, 'warn', list.length === 0 ? '' : tasksPageTexts.list.warnings({ list: list.join(' · ') }));
     }
   },
   row: Object.freeze({
@@ -522,7 +527,7 @@ export const WINDOW_VIEW = Object.freeze({
         setTitle(parts.line, line.title);
         const dot = ctx.hiddenUnseen(row);
         setHidden(parts.dot, !dot);
-        setText(parts.dotText, dot ? 'neue Ergebnisse' : '');
+        setText(parts.dotText, dot ? tasksPageTexts.list.dotResults : '');
       } else if (row.kind === 'more') {
         setText(parts.label, moreLabel(row));
       } else {
@@ -536,12 +541,12 @@ export const WINDOW_VIEW = Object.freeze({
         setText(parts.note, view.note ?? '');
         const unseen = runUnseen(row.run, row.task);
         setHidden(parts.dot, !unseen);
-        setText(parts.dotText, unseen ? 'neu' : '');
+        setText(parts.dotText, unseen ? tasksPageTexts.list.dotNew : '');
       }
     },
   }),
   detail(model, ctx) {
-    if (!model.state) return [el('p', { className: 'tk-muted', text: 'Lade die Aufgaben …' })];
+    if (!model.state) return [el('p', { className: 'tk-muted', text: tasksPageTexts.empty.loadingTasks })];
     switch (model.kind) {
       case 'task': return taskView(model.task, ctx, model.actions);
       case 'waiting': return waitingView(model.task, model.run, ctx, model.actions);
@@ -550,7 +555,7 @@ export const WINDOW_VIEW = Object.freeze({
       case 'gone': return goneView(model.task);
       default: {
         const tasks = Array.isArray(model.state.tasks) ? model.state.tasks : [];
-        return [el('p', { className: 'tk-muted', text: tasks.length > 0 ? 'Links eine Aufgabe oder einen Lauf wählen.' : '' })];
+        return [el('p', { className: 'tk-muted', text: tasks.length > 0 ? tasksPageTexts.empty.pick : '' })];
       }
     }
   },
@@ -591,7 +596,7 @@ export function createTasksPage({
   holdWhile = () => false, autoSelectFirst = true, onOutside = null, onConfirmClosed = () => {},
 }) {
   const send = (type, fields) => bridge.send(type, fields);
-  const log = text => { if (typeof bridge.log === 'function') bridge.log('warn', text); };
+  const log = text => { if (typeof bridge.log === 'function') bridge.log('warn', text); }; // de: Protokoll
   const say = { ...TASKS_PAGE_TEXTS, ...(texts && typeof texts === 'object' ? texts : {}) };
   const requested = name => (typeof say.runRequested === 'function' ? say.runRequested(name) : String(say.runRequested));
 
@@ -1187,13 +1192,15 @@ export function createTasksPage({
     const standIn = typeof view.focusStandIn === 'string' && view.focusStandIn !== '' ? view.focusStandIn : null;
     const had = doc.activeElement;
     const inside = had && had !== detailEl && detailEl.contains(had);
-    const label = inside && had.tagName === 'BUTTON' ? had.textContent : null;
+    // Der Knopf wird nur an seiner Kennung data-act erkannt, nie an der Beschriftung;
+    // ein Knopf ohne data-act behält den Fokus nicht (alle Knöpfe des Details tragen eine Kennung).
+    const mark = inside && had.tagName === 'BUTTON' ? { act: had.dataset?.act ?? null } : null;
     const onStandIn = inside && standIn !== null && had.matches(standIn);
     detailSig = sig;
     detailEl.replaceChildren(...nodes);
     memo.flush();
-    if (label === null && !onStandIn) return;
-    const again = label === null ? null : [...detailEl.querySelectorAll('button')].find(b => b.textContent === label);
+    if (mark === null && !onStandIn) return;
+    const again = mark === null || mark.act === null ? null : [...detailEl.querySelectorAll('button')].find(b => b.dataset?.act === mark.act);
     // Nie auf body: Weicht „Erlauben …“ dem Satz mit dem Grund, bekommt ihn der Satz, sonst das Detail.
     (again ?? (standIn !== null ? detailEl.querySelector(standIn) : null) ?? detailEl).focus({ preventScroll: true });
   }

@@ -1,6 +1,6 @@
 // TasksPageHost.cs – Bedienung einer Seite „Aufgaben“ ohne Fenster: Stand lesen und senden, Takt, Drossel, Ziel eines
 //                    Toasts, Vorschlag, Router der task-*-Nachrichten, Antworten samt Hinweisen, „Im Gespräch fortsetzen“
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 using System.Windows.Threading;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
@@ -15,12 +15,12 @@ namespace ClaudeCockpit.App.Hosting;
 /// <summary>Was ein <see cref="TasksPageHost"/> von seinem Aufrufer braucht. <c>Service</c> null = keine Orte der Aufgaben;
 /// <c>LogPrefix</c> = Vorsatz der Protokollzeilen („Fenster Aufgaben: “ bzw. „Zentrale: Aufgaben: “); <c>IsClosed</c>,
 /// <c>IsPageReady</c>, <c>Sink</c> = Zustand der Seite von jetzt (UI-Thread); <c>SlowRefresh</c> = 60-s-Takt in Events bei
-/// fremdem Ausführer (nur Zentrale); <c>Wording</c> = Text jedes Hinweises an die Seite; <c>Options</c> = Optionen des
+/// fremdem Ausführer (nur Zentrale); <c>Surface</c> = Fläche der Seite (Fenster oder Zentrale), nach der ein <see cref="TaskNotice"/> seinen Satz bildet; <c>Options</c> = Optionen des
 /// laufenden Cockpits für „Im Gespräch fortsetzen“ (null: nicht möglich); <c>StateRead</c> = Rückruf nach jedem
 /// abgeschlossenen Lesen des Standes (UI-Thread), auch ohne Senden (Zentrale: Liste der Aufgabenläufe neu prüfen).</summary>
 internal sealed record TasksPageHostContext(TasksWindowService? Service, FileActions Files, FileLog Log, string LogPrefix,
     Dispatcher Dispatcher, Func<bool> IsClosed, Func<bool> IsPageReady, Func<IBridgeSink?> Sink, bool SlowRefresh,
-    Func<string, string> Wording, LaunchOptions? Options, Action? StateRead = null);
+    NoteSurface Surface, LaunchOptions? Options, Action? StateRead = null);
 
 /// <summary>Bedienung einer Seite „Aufgaben“ (Fenster oder Bereich der Zentrale) ohne Fenster; nur UI-Thread.</summary>
 internal sealed class TasksPageHost
@@ -50,7 +50,6 @@ internal sealed class TasksPageHost
         ArgumentNullException.ThrowIfNull(context.IsClosed);
         ArgumentNullException.ThrowIfNull(context.IsPageReady);
         ArgumentNullException.ThrowIfNull(context.Sink);
-        ArgumentNullException.ThrowIfNull(context.Wording);
         _context = context;
         _failure = logFailure ?? OwnFailure;
         _pump = new TasksStatePump(context.SlowRefresh);
@@ -60,7 +59,7 @@ internal sealed class TasksPageHost
             if (_context.IsPageReady()) RequestState();
         });
         _changedTimer = new DispatcherTimer(DispatcherPriority.Background, context.Dispatcher);
-        _changedTimer.Tick += (_, _) => Guarded("Stand nach Changed", () =>
+        _changedTimer.Tick += (_, _) => Guarded("Stand nach Changed", () => // de: Protokoll
         {
             _changedTimer.Stop();
             _lastChanged = Now();
@@ -114,7 +113,7 @@ internal sealed class TasksPageHost
 
     /// <summary>Changed des eigenen Ausführers (UI-Thread, über den Dispatcher): Stand höchstens alle 500 ms neu; was
     /// dazwischen kommt, holt ein Zeitgeber nach (ChangedDelay der Pumpe). Wirft nie.</summary>
-    internal void OfferRunnerChanged() => Guarded("Changed des Ausführers", () =>
+    internal void OfferRunnerChanged() => Guarded("Changed des Ausführers", () => // de: Protokoll
     {
         if (Closed || !_context.IsPageReady()) return;
         var now = Now();
@@ -164,7 +163,7 @@ internal sealed class TasksPageHost
 
     /// <summary>Ziel eines Toasts: den Lauf an der Seite wählen – bei bereiter Seite mit Stand gleich, sonst nach dem
     /// nächsten Stand. Wirft nie.</summary>
-    internal void Select(string taskId, string runId) => Guarded("Lauf wählen", () =>
+    internal void Select(string taskId, string runId) => Guarded("Lauf wählen", () => // de: Protokoll
     {
         if (Closed) return;
         _select = (taskId, runId);
@@ -207,7 +206,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Lesen der Aufgaben", ex);
+            _failure("Lesen der Aufgaben", ex); // de: Protokoll
         }
         var outcome = result is null
             ? _pump.Failed()
@@ -227,7 +226,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Rückruf nach dem Lesen des Stands", ex);
+            _failure("Rückruf nach dem Lesen des Stands", ex); // de: Protokoll
         }
         if (outcome.ReadAgain) _ = ReadStateAsync(service);   // die Pumpe gilt schon als lesend
     }
@@ -340,7 +339,7 @@ internal sealed class TasksPageHost
                 _ = ChangeAsync(service.SetActiveAsync(active.TaskId, active.Active, active.ChangedAt), "Pausieren/Fortsetzen", reply);
                 return true;
             case TaskDeleteMessage delete:
-                _ = ChangeAsync(service.DeleteAsync(delete.TaskId), "Löschen", reply);
+                _ = ChangeAsync(service.DeleteAsync(delete.TaskId), "Löschen", reply); // de: Protokoll
                 return true;
             case TaskSeenMessage seen:
                 _ = SeenAsync(service, seen);
@@ -360,7 +359,13 @@ internal sealed class TasksPageHost
 
     private void Banner(IBridgeSink reply, string level, string text)
     {
-        if (!Closed) reply.Send(HostMessages.Banner(level, _context.Wording(text)));
+        if (!Closed) reply.Send(HostMessages.Banner(level, text));
+    }
+
+    /// <summary>Hinweis des Dienstes: der Satz entsteht hier, in der Fläche und der Sprache dieser Seite.</summary>
+    private void Banner(IBridgeSink reply, string level, TaskNotice notice)
+    {
+        if (!Closed) reply.Send(HostMessages.Banner(level, notice.For(_context.Surface)));
     }
 
     /// <summary>Anfrage an den Ausführer: schreiben, Stand neu (Warteschlange), dann im Dienst auf das Abholen warten; zurückgenommen → Hinweis. Das
@@ -392,7 +397,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure($"Anfrage „{request.Kind}“", ex);
+            _failure($"Anfrage „{request.Kind}“", ex); // de: Protokoll
         }
     }
 
@@ -435,7 +440,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Erlauben und erneut starten", ex);
+            _failure("Erlauben und erneut starten", ex); // de: Protokoll
         }
     }
 
@@ -450,7 +455,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Vorschau des Takts", ex);
+            _failure("Vorschau des Takts", ex); // de: Protokoll
         }
     }
 
@@ -480,7 +485,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Speichern einer Aufgabe", ex);
+            _failure("Speichern einer Aufgabe", ex); // de: Protokoll
             if (!Closed)
                 reply.Send(HostMessages.TaskSaveErrors(new Dictionary<string, string> { [AutoTaskEdits.NoField] = HostTexts.TasksChangeFailed }));
         }
@@ -497,14 +502,14 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Prüfung einer Aufgabe", ex);
+            _failure("Prüfung einer Aufgabe", ex); // de: Protokoll
             if (!Closed) reply.Send(HostMessages.TaskReviewResult(review.TaskId, review.Action, AutoTaskReviewCodes.Failed));
         }
         RequestState();
     }
 
     /// <summary>Pausieren/Fortsetzen oder Löschen: Hinweis bei einem Problem, dann Stand neu.</summary>
-    private async Task ChangeAsync(Task<string?> change, string what, IBridgeSink reply)
+    private async Task ChangeAsync(Task<TaskNotice?> change, string what, IBridgeSink reply)
     {
         try
         {
@@ -564,7 +569,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Ordner der Aufgabe zeigen", ex);
+            _failure("Ordner der Aufgabe zeigen", ex); // de: Protokoll
         }
     }
 
@@ -597,7 +602,7 @@ internal sealed class TasksPageHost
         catch (Exception ex)
         {
             if (releaseWithoutTarget) _continueGuard.Forget(what);
-            _failure("Im Gespräch fortsetzen", ex);
+            _failure("Im Gespräch fortsetzen", ex); // de: Protokoll
             Banner(reply, "error", HostTexts.TaskContinueFailed);
             return null;
         }
@@ -620,7 +625,7 @@ internal sealed class TasksPageHost
             var log = Log;
             var started = await Task.Run(() =>
             {
-                HeldKeys.WaitForEnterRelease("Im Gespräch fortsetzen", log);
+                HeldKeys.WaitForEnterRelease("Im Gespräch fortsetzen", log); // de: Protokoll
                 var ok = new HandoffLauncher(log).Start(args, out var process);
                 process?.Dispose();
                 return ok;
@@ -632,7 +637,7 @@ internal sealed class TasksPageHost
         }
         catch (Exception ex)
         {
-            _failure("Im Gespräch fortsetzen", ex);
+            _failure("Im Gespräch fortsetzen", ex); // de: Protokoll
             Banner(reply, "error", HostTexts.TaskContinueFailed);
         }
     }

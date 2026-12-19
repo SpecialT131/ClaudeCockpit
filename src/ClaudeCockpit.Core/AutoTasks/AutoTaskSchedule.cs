@@ -1,7 +1,8 @@
 // AutoTaskSchedule.cs – Takt einer automatischen Aufgabe: Arten, Prüfung, nächste und letzte Termine, Beschreibung
-// Stand: 2026-11-17
+// Stand: 2026-12-18
 using System.Globalization;
 using ClaudeCockpit.Core.Config;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -30,10 +31,9 @@ public sealed record AutoTaskSchedule(
     // Fester Bezugstag: Anker ohne Startdatum und Beginn der Prüfwoche. Der 01.01.2024 ist ein Montag.
     private static readonly DateOnly ReferenceMonday = new(2024, 1, 1);
 
-    // Wochentage in deutscher Folge (Montag zuerst) mit ihren Kürzeln.
+    // Wochentage in der Folge der Beschreibung (Montag zuerst); die Kürzel kommen aus TaskTexts.WeekdaysShort.
     private static readonly DayOfWeek[] WeekOrder =
         [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
-    private static readonly string[] DayNames = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
     /// <summary>Uhrzeiten (Daily, EveryDays, Weekdays, EveryWeeks, Monthly). Gespeichert als <see cref="ValueList{T}"/>.</summary>
     public IReadOnlyList<TimeOnly>? Times { get; init => field = Copy(value); } = Copy(Times);
@@ -265,7 +265,7 @@ public sealed record AutoTaskSchedule(
     // ---------------------------------------------------------------------------------------------------------------
     // Prüfung
 
-    /// <summary><c>null</c> = gültig, sonst ein deutscher Satz (Bereiche, Pflichtfelder, volle Minuten, Mindestabstand).</summary>
+    /// <summary><c>null</c> = gültig, sonst ein Satz in der Sprache des Prozesses (TaskCheckTexts; Bereiche, Pflichtfelder, volle Minuten, Mindestabstand).</summary>
     public string? Validate() => FormProblem() ?? CheckGap();
 
     /// <summary>Der Takt ist bis auf den Mindestabstand gültig, hat aber zwei Termine mit weniger als
@@ -275,61 +275,60 @@ public sealed record AutoTaskSchedule(
     // Alles außer dem Mindestabstand: Bereiche, Pflichtfelder, volle Minuten, Cron-Ausdruck.
     private string? FormProblem()
     {
+        var texts = TaskCheckTexts.Current;
         return Kind switch
         {
-            ScheduleKind.EveryHours => Interval is < 1 or > 24 ? "Bei „alle n Stunden“ muss n zwischen 1 und 24 liegen."
-                : StartTime is not { } startTime ? "Die Startzeit fehlt."
-                : !WholeMinute(startTime) ? WholeMinuteText
+            ScheduleKind.EveryHours => Interval is < 1 or > 24 ? texts.EveryHoursRange
+                : StartTime is not { } startTime ? texts.StartTimeMissing
+                : !WholeMinute(startTime) ? texts.WholeMinute
                 : null,
             ScheduleKind.Daily => CheckTimes(),
-            ScheduleKind.EveryDays => Interval is < 2 or > 365 ? "Bei „alle n Tage“ muss n zwischen 2 und 365 liegen."
-                : StartDate is null ? "Das Startdatum fehlt."
+            ScheduleKind.EveryDays => Interval is < 2 or > 365 ? texts.EveryDaysRange
+                : StartDate is null ? texts.StartDateMissing
                 : CheckTimes(),
             ScheduleKind.Weekdays => CheckDays() ?? CheckTimes(),
-            ScheduleKind.EveryWeeks => Interval is < 1 or > 52 ? "Bei „alle n Wochen“ muss n zwischen 1 und 52 liegen."
-                : StartDate is null ? "Das Startdatum fehlt."
+            ScheduleKind.EveryWeeks => Interval is < 1 or > 52 ? texts.EveryWeeksRange
+                : StartDate is null ? texts.StartDateMissing
                 : CheckDays() ?? CheckTimes(),
-            ScheduleKind.Monthly => DayOfMonth is not { } day ? "Der Tag im Monat fehlt."
-                : day is < 0 or > 31 ? "Der Tag im Monat muss zwischen 1 und 31 liegen oder „letzter Tag“ sein."
+            ScheduleKind.Monthly => DayOfMonth is not { } day ? texts.DayOfMonthMissing
+                : day is < 0 or > 31 ? texts.DayOfMonthRange
                 : CheckTimes(),
-            ScheduleKind.Once => OnceAt is not { } once ? "Datum und Uhrzeit fehlen."
-                : once.Ticks % TimeSpan.TicksPerMinute != 0 ? WholeMinuteText
+            ScheduleKind.Once => OnceAt is not { } once ? texts.OnceMissing
+                : once.Ticks % TimeSpan.TicksPerMinute != 0 ? texts.WholeMinute
                 : null,
             ScheduleKind.Cron => CheckCron(),
             ScheduleKind.Manual => null,
-            _ => "Unbekannte Takt-Art.",
+            _ => texts.UnknownKind,
         };
     }
-
-    private const string WholeMinuteText = "Uhrzeiten gelten nur auf die volle Minute (ohne Sekunden).";
 
     private static bool WholeMinute(TimeOnly time) => time.Ticks % TimeSpan.TicksPerMinute == 0;
 
     private string? CheckTimes()
     {
         if (Times is not { Count: > 0 })
-            return "Es fehlt eine Uhrzeit.";
-        return Times.All(WholeMinute) ? null : WholeMinuteText;
+            return TaskCheckTexts.Current.TimeMissing;
+        return Times.All(WholeMinute) ? null : TaskCheckTexts.Current.WholeMinute;
     }
 
     private string? CheckDays()
     {
         if (Days is not { Count: > 0 })
-            return "Es ist kein Wochentag gewählt.";
-        return Days.All(d => (int)d is >= 0 and < 7) ? null : "Unbekannter Wochentag.";
+            return TaskCheckTexts.Current.NoWeekday;
+        return Days.All(d => (int)d is >= 0 and < 7) ? null : TaskCheckTexts.Current.UnknownWeekday;
     }
 
     private string? CheckCron()
     {
         if (string.IsNullOrWhiteSpace(Cron))
-            return "Der Cron-Ausdruck fehlt.";
+            return TaskCheckTexts.Current.CronMissing;
         if (!CronExpression.TryParse(Cron, out var cron, out var error))
             return error;
         // Ein Termin innerhalb von 366 Tagen ab dem festen Montag (2024 ist ein Schaltjahr: „0 0 29 2 *“ gilt).
         var from = ReferenceMonday.ToDateTime(TimeOnly.MinValue).AddMinutes(-1);
         return cron.NextLocal(from) is { } first && first < from.AddMinutes(1).AddDays(366)
             ? null
-            : "Der Cron-Ausdruck trifft innerhalb eines Jahres nie zu.";
+            : TaskCheckTexts.Current.CronNever;
     }
 
     private string? CheckGap()
@@ -388,7 +387,7 @@ public sealed record AutoTaskSchedule(
         foreach (var t in ascending)
         {
             if (previous is { } p && t - p < TimeSpan.FromMinutes(MinGapMinutes))
-                return $"Zwischen zwei Terminen muss mindestens 1 Stunde liegen ({Clock(p)} und {Clock(t)}).";
+                return TaskCheckTexts.Current.GapTooSmall(p, t);
             previous = t;
         }
         return null;
@@ -397,51 +396,40 @@ public sealed record AutoTaskSchedule(
     // ---------------------------------------------------------------------------------------------------------------
     // Beschreibung
 
-    /// <summary>Kurzer deutscher Satz zum Takt („alle 4 Stunden ab 08:00“, „Mo–Fr um 08:00“, „nur von Hand“ …).</summary>
+    /// <summary>Kurzer Satz zum Takt in der Sprache des Prozesses („alle 4 Stunden ab 08:00“, „Mo–Fr um 08:00“, „nur von Hand“ …;
+    /// Wörter und Bausteine aus <see cref="TaskTexts"/>, Ablauf und Reihenfolge der Uhrzeiten hier).</summary>
     public string Describe()
     {
-        var times = DescribeTimes();
-        var start = StartDate is { } d ? " ab " + Date(d) : "";
+        var t = TaskTexts.Current;
+        var times = t.TimesSuffix((Times ?? []).Distinct().Order().ToList());
+        var start = StartDate is { } d ? t.StartSuffix(d) : "";
         return Kind switch
         {
-            ScheduleKind.EveryHours => (Interval == 1 ? "jede Stunde" : $"alle {Interval} Stunden")
-                + (StartTime is { } st ? " ab " + Clock(st) : "")
+            ScheduleKind.EveryHours => (Interval == 1 ? t.EveryHour : t.EveryHours(Interval))
+                + (StartTime is { } st ? t.HourStartSuffix(st) : "")
                 // Geht 24 nicht durch n auf, hängt die Lage vom Startdatum ab.
-                + (Interval >= 1 && 24 % Interval != 0 && StartDate is { } sd ? " am " + Date(sd) : ""),
-            ScheduleKind.Daily => "täglich" + times,
-            ScheduleKind.EveryDays => $"alle {Interval} Tage" + times + start,
-            ScheduleKind.Weekdays => DescribeDays() + times,
-            ScheduleKind.EveryWeeks => (Interval == 1 ? "jede Woche " : $"alle {Interval} Wochen ") + DescribeDays() + times + start,
+                + (Interval >= 1 && 24 % Interval != 0 && StartDate is { } sd ? t.HourDaySuffix(sd) : ""),
+            ScheduleKind.Daily => t.Daily + times,
+            ScheduleKind.EveryDays => t.EveryDays(Interval) + times + start,
+            ScheduleKind.Weekdays => DescribeDays(t) + times,
+            ScheduleKind.EveryWeeks => (Interval == 1 ? t.EveryWeek : t.EveryWeeks(Interval)) + DescribeDays(t) + times + start,
             ScheduleKind.Monthly => DayOfMonth switch
             {
-                0 => "monatlich am letzten Tag",
-                { } day => $"monatlich am {day}.",
-                null => "monatlich",
+                0 => t.MonthlyLastDay,
+                { } day => t.MonthlyOn(day),
+                null => t.Monthly,
             } + times,
-            ScheduleKind.Once => OnceAt is { } once
-                ? $"einmalig am {Date(DateOnly.FromDateTime(once))} um {Clock(TimeOnly.FromDateTime(once))}"
-                : "einmalig",
-            ScheduleKind.Cron => "Cron " + Cron?.Trim(),
-            ScheduleKind.Manual => "nur von Hand",
-            _ => "unbekannter Takt",
-        };
-    }
-
-    // „ um 09:00“, „ um 09:00 und 15:00“, „ um 08:00, 12:00 und 18:00“ (aufsteigend, ohne doppelte); leer ohne Uhrzeit.
-    private string DescribeTimes()
-    {
-        var list = (Times ?? []).Distinct().Order().Select(Clock).ToList();
-        return list.Count switch
-        {
-            0 => "",
-            1 => " um " + list[0],
-            _ => " um " + string.Join(", ", list.Take(list.Count - 1)) + " und " + list[^1],
+            ScheduleKind.Once => OnceAt is { } once ? t.OnceAt(once) : t.Once,
+            ScheduleKind.Cron => t.Cron(Cron?.Trim()),
+            ScheduleKind.Manual => t.Manual,
+            _ => t.UnknownSchedule,
         };
     }
 
     // „Mo–Fr“, „Mo, Mi, Fr“: Montag zuerst, drei und mehr aufeinanderfolgende Tage als Bereich.
-    private string DescribeDays()
+    private string DescribeDays(TaskTexts t)
     {
+        var names = t.WeekdaysShort;
         var chosen = WeekOrder.Select(d => Days?.Contains(d) == true).ToArray();
         var parts = new List<string>();
         for (var i = 0; i < chosen.Length;)
@@ -455,23 +443,16 @@ public sealed record AutoTaskSchedule(
             while (j + 1 < chosen.Length && chosen[j + 1])
                 j++;
             if (j - i >= 2)
-                parts.Add(DayNames[i] + "–" + DayNames[j]);
+                parts.Add(t.DayRange(names[i], names[j]));
             else
             {
                 for (var k = i; k <= j; k++)
-                    parts.Add(DayNames[k]);
+                    parts.Add(names[k]);
             }
             i = j + 1;
         }
         return string.Join(", ", parts);
     }
-
-    private static string Clock(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
-
-    private static string Clock(DateTime time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
-
-    private static string Date(DateOnly date) => date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-
     // ---------------------------------------------------------------------------------------------------------------
     // Aus einem Cron-Ausdruck
 

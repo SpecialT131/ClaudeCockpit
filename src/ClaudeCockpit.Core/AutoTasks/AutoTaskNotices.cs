@@ -1,11 +1,12 @@
 // AutoTaskNotices.cs – Hinweise der Läufe automatischer Aufgaben: wann ein Toast kommt, Tag des letzten
 //                      Kontingent-Toasts (task-runs\notices.json), Zahl der ungesehenen Läufe (Punkt am Knopf), Texte
-// Stand: 2026-11-18
+// Stand: 2026-12-18
 using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Text;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -13,11 +14,10 @@ namespace ClaudeCockpit.Core.AutoTasks;
 public static class AutoTaskNotices
 {
     /// <summary>Text des Kontingent-Toasts.</summary>
-    public const string QuotaBody = "Läufe laufen weiter";
+    public static string QuotaBody => TaskTexts.Current.QuotaToastBody;
 
     private const int FormatVersion = 1;
     private const string DayFormat = "yyyy-MM-dd";
-    private const string TitlePrefix = "Aufgabe";
 
     /// <summary>Soll das Ende von <paramref name="run"/> einen Toast zeigen? <paramref name="task"/> null = Aufgabe nicht
     /// (mehr) bekannt; <paramref name="lastQuotaToast"/> = Tag des letzten Kontingent-Toasts (<see cref="ReadLastQuotaToast"/>).</summary>
@@ -120,13 +120,15 @@ public static class AutoTaskNotices
     public static (string Title, string Body) Texts(AutoTaskRunRecord run, AutoTask? task)
     {
         ArgumentNullException.ThrowIfNull(run);
-        var word = AutoTaskRunPolicy.StateWord(run.State);
-        var body = run.State == AutoTaskRunState.QuotaExhausted ? QuotaBody : string.Empty;
+        var texts = TaskTexts.Current;
+        var titlePrefix = texts.ToastTaskWord;
+        var word = texts.ToastState(run.State);
+        var body = run.State == AutoTaskRunState.QuotaExhausted ? texts.QuotaToastBody : string.Empty;
         var suffix = ": " + word;
         // Platz für den Namen: „Aufgabe “ + Name + „: ‹Zustand›“ ≤ MaxToastTitle
-        var nameMax = HostTexts.MaxToastTitle - TitlePrefix.Length - 1 - suffix.Length;
+        var nameMax = HostTexts.MaxToastTitle - titlePrefix.Length - 1 - suffix.Length;
         var name = TextUtil.CleanLine(task?.Name, nameMax);
-        var title = name.Length == 0 ? TitlePrefix + suffix : $"{TitlePrefix} {name}{suffix}";
+        var title = name.Length == 0 ? titlePrefix + suffix : $"{titlePrefix} {name}{suffix}";
         return (TextUtil.CleanLine(title, HostTexts.MaxToastTitle), body);
     }
 

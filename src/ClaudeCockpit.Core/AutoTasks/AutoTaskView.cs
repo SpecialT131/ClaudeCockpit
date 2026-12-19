@@ -1,9 +1,10 @@
 // AutoTaskView.cs – Zustand und Detail für das Fenster „Aufgaben“ (tasks-state, task-run-detail, task-preview-result,
 //                   task-prefill) als reine Abbildung
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 using System.Globalization;
 using System.Text.Json.Serialization;
 using ClaudeCockpit.Core.Launch;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -88,10 +89,6 @@ public static class AutoTaskView
 
     private const int MaxModeChars = 64;
 
-    /// <summary>Fix Aufgaben-Ablehnungen: hinter „Nachfragen“ (wirksames default oder manual [Alias] oder nichts eingetragen) – ein Lauf
-    /// mit -p fragt nie, er lehnt ab.</summary>
-    private const string InRunSuffix = "; im Lauf wie „Nur erlaubte Werkzeuge“";
-
     /// <summary>Zustand für <c>tasks-state</c> (Regeln im Kopf der Datei).</summary>
     public static AutoTaskStateView State(IReadOnlyList<AutoTaskInput> tasks, IReadOnlyList<PlannedRun> queued, AutoTaskRunnerState runner,
         IReadOnlyList<string> warnings, DateTimeOffset now, TimeZoneInfo zone)
@@ -165,7 +162,7 @@ public static class AutoTaskView
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (readError is not null) return new AutoTaskPreviewView([], null, readError);
-        if (schedule is null) return new AutoTaskPreviewView([], null, "Der Takt fehlt.");
+        if (schedule is null) return new AutoTaskPreviewView([], null, TaskCheckTexts.Current.ScheduleMissing);
         if (schedule.Validate() is { } error) return new AutoTaskPreviewView([], null, error);
         return new AutoTaskPreviewView(schedule.NextN(now, zone, NextRunCount).Select(t => Iso(t, zone)).ToArray(), schedule.Describe(), null);
     }
@@ -180,29 +177,24 @@ public static class AutoTaskView
             task.MaxMinutes, task.ToastOnDone, task.Active);
     }
 
-    /// <summary>Text neben „Wie deine Sitzungen“ (Regeln im Kopf der Datei).</summary>
+    /// <summary>Text neben „Wie deine Sitzungen“ (Regeln im Kopf der Datei; Wörter aus <see cref="TaskTexts"/>).</summary>
     public static string InheritedModeText(PermissionDefault? permission)
     {
-        if (permission is null) return "bei dir: unbekannt";
-        if (permission.Mode is not { } mode) return "bei dir: Nachfragen (nichts eingetragen)" + InRunSuffix;
-        var word = ModeWord(mode);
-        var inRun = mode is "default" or "manual" ? InRunSuffix : "";
+        var t = TaskTexts.Current;
+        if (permission is null) return t.InheritedUnknown;
+        if (permission.Mode is not { } mode) return t.InheritedNotSet + t.InRunSuffix;
+        var word = t.ModeWord(mode);
+        var inRun = mode is "default" or "manual" ? t.InRunSuffix : "";
         if (permission.Configured is { } configured)
         {
             var why = permission.Source is PermissionDefaults.SourceLocal or PermissionDefaults.SourceProject
-                ? "wirkt im Projekt nicht"
-                : "von der Verwaltung gesperrt";
-            return $"bei dir: {word ?? Clean(mode)} (eingetragen ist {Clean(configured)}, {why}){inRun}";
+                ? t.NotEffectiveInProject
+                : t.LockedByManagement;
+            return t.InheritedIneffective(word ?? Clean(mode), Clean(configured), why) + inRun;
         }
-        var source = permission.Source switch
-        {
-            PermissionDefaults.SourceManaged => "von der Verwaltung vorgegeben",
-            PermissionDefaults.SourceLocal => "im Projekt lokal eingetragen",
-            PermissionDefaults.SourceProject => "im Projekt eingetragen",
-            _ => null,
-        };
-        if (word is not null) return source is null ? $"bei dir: {word} ({mode}){inRun}" : $"bei dir: {word} ({mode}, {source}){inRun}";
-        return source is null ? $"bei dir: {Clean(mode)}" : $"bei dir: {Clean(mode)} ({source})";
+        var source = t.SourceLabel(permission.Source);
+        if (word is not null) return t.InheritedWithMode(word, mode, source) + inRun;
+        return t.InheritedOther(Clean(mode), source);
     }
 
     /// <summary>Wert von <c>runner</c>: <c>self</c>, <c>other</c>, <c>none</c>, <c>off</c>.</summary>
@@ -254,17 +246,6 @@ public static class AutoTaskView
         AutoTaskStore.KindName(s.Kind), s.Interval, s.Times?.Select(AutoTaskStore.ClockText).ToArray(),
         s.StartDate is { } date ? AutoTaskStore.DateText(date) : null, s.StartTime is { } time ? AutoTaskStore.ClockText(time) : null,
         s.Days?.Select(day => (int)day).ToArray(), s.DayOfMonth, s.OnceAt is { } once ? AutoTaskStore.OnceAtText(once) : null, s.Cron);
-
-    private static string? ModeWord(string mode) => mode switch
-    {
-        "default" or "manual" => "Nachfragen", // manual: Alias für default (https://code.claude.com/docs/en/permission-modes, „Available modes“; …/cli-reference, --permission-mode)
-        "acceptEdits" => "Dateien ändern erlaubt",
-        "plan" => "nur planen",
-        "auto" => "Auto mit Claudes Prüfer",
-        "dontAsk" => "nur erlaubte Werkzeuge",
-        "bypassPermissions" => "volle Rechte ohne Rückfrage",
-        _ => null,
-    };
 
     /// <summary>Wert aus einer Einstellungsdatei zum Anzeigen: Steuerzeichen als Leerzeichen, höchstens 64 Zeichen.</summary>
     private static string Clean(string text)

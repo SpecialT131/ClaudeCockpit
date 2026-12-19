@@ -1,5 +1,5 @@
 // AutoTaskRunNote.cs – Hinweise eines Laufs als Code (run.json „notes“) und ihre Texte
-// Stand: 2026-12-05
+// Stand: 2026-12-19
 using System.Globalization;
 using System.Text.Json;
 using ClaudeCockpit.Core.Texts;
@@ -37,6 +37,39 @@ public sealed record AutoTaskRunNote(string Code, IReadOnlyDictionary<string, st
     /// <summary>Start abgelehnt (<paramref name="error"/> = Text von <c>AutoTaskLaunch.Create</c>).</summary>
     public static AutoTaskRunNote LaunchRejected(string error) => With(AutoTaskRunNoteCodes.LaunchRejected, ("error", error));
 
+    /// <summary>Start abgelehnt mit Grund (<paramref name="reason"/> aus <see cref="AutoTaskLaunchReasons"/>) und seinen Werten: <c>error</c>
+    /// ist der Satz in der Sprache des Schreibers (für ältere Leser), dazu <c>reason</c> und die Werte; jeder Wert auf
+    /// <see cref="AutoTaskRunNotes.MaxValueChars"/> gekürzt. Eigener Name, damit ein Aufruf nur mit einem Grund-Code nie an <see cref="LaunchRejected(string)"/>
+    /// (fertiger Satz) bindet und den Code als Satz schreibt.</summary>
+    public static AutoTaskRunNote LaunchRejectedWithReason(string reason, params (string Key, string Value)[] values)
+    {
+        var map = new Dictionary<string, string>();
+        foreach (var (key, value) in values) map[key] = value;
+        var sentence = TaskRunTexts.Current.LaunchRejected(reason, map) ?? reason;
+        var all = new Dictionary<string, string> { ["error"] = Clip(sentence), ["reason"] = reason };
+        foreach (var (key, value) in map) all[key] = Clip(value);
+        return new(AutoTaskRunNoteCodes.LaunchRejected, all);
+    }
+
+    /// <summary>Regeln abgelehnt, weil die Aufgabe ungültig ist: <c>error</c> wie bisher „Aufgabe ungültig: ‹Feld›: ‹Prüfung›“ (Sprache
+    /// des Schreibers), dazu <c>field</c> und <c>check</c>.</summary>
+    public static AutoTaskRunNote RulesRejectedTask(string field, string check) =>
+        new(AutoTaskRunNoteCodes.RulesRejected, new Dictionary<string, string>
+        {
+            ["error"] = Clip(TaskRunTexts.Current.TaskInvalid(field, check)),
+            ["field"] = Clip(field),
+            ["check"] = Clip(check),
+        });
+
+    /// <summary>Kürzt auf <see cref="AutoTaskRunNotes.MaxValueChars"/> Zeichen mit „…“ am Ende (nie in einem Ersatzpaar).</summary>
+    private static string Clip(string value)
+    {
+        if (value.Length <= AutoTaskRunNotes.MaxValueChars) return value;
+        var keep = AutoTaskRunNotes.MaxValueChars - 1;
+        if (char.IsHighSurrogate(value[keep - 1])) keep--;
+        return value[..keep] + "…";
+    }
+
     /// <summary>Nach dem Ergebnis gestoppt.</summary>
     public static AutoTaskRunNote ForcedStopped() => new(AutoTaskRunNoteCodes.ForcedStopped, null);
 
@@ -45,6 +78,19 @@ public sealed record AutoTaskRunNote(string Code, IReadOnlyDictionary<string, st
 
     private static AutoTaskRunNote With(string code, (string Key, string Value) value) =>
         new(code, new Dictionary<string, string> { [value.Key] = value.Value });
+}
+
+/// <summary>Die Gründe eines abgelehnten Starts (Wert <c>reason</c> von <c>launchRejected</c> in <c>run.json</c>; nie umbenannt).</summary>
+public static class AutoTaskLaunchReasons
+{
+    public const string TaskInvalid = "taskInvalid";
+    public const string ForbiddenValue = "forbiddenValue";
+    public const string ClaudeNotFound = "claudeNotFound";
+    public const string TestNotExe = "testNotExe";
+    public const string CmdOnly = "cmdOnly";
+    public const string FolderNotAllowed = "folderNotAllowed";
+    public const string FolderMissing = "folderMissing";
+    public const string CommandTooLong = "commandTooLong";
 }
 
 /// <summary>Die Codes der Hinweise (stehen in <c>run.json</c>; nie umbenannt).</summary>
@@ -98,10 +144,20 @@ public static class AutoTaskRunNotes
                 text = texts.Missed(n);
                 return true;
             case AutoTaskRunNoteCodes.RulesRejected:
+                if (Value(note, "field") is { } field && Value(note, "check") is { } check)
+                {
+                    text = texts.RulesRejected(texts.TaskInvalid(field, check));
+                    return true;
+                }
                 if (Value(note, "error") is not { } error) return false;
                 text = texts.RulesRejected(error);
                 return true;
             case AutoTaskRunNoteCodes.LaunchRejected:
+                if (Value(note, "reason") is { } reason && texts.LaunchRejected(reason, note.Values) is { } reasoned)
+                {
+                    text = reasoned;
+                    return true;
+                }
                 if (Value(note, "error") is not { } launch) return false;
                 text = launch;
                 return true;
@@ -119,17 +175,18 @@ public static class AutoTaskRunNotes
         }
     }
 
-    /// <summary>Was der Leser zeigt: die Texte aller Hinweise (mit „ · “ verbunden), sonst <paramref name="detail"/> wie gespeichert.</summary>
+    /// <summary>Was der Leser zeigt: die Texte aller Hinweise (mit „ · “ verbunden), sonst <paramref name="detail"/> wie gespeichert, nur
+    /// mit den fünf gepinnten Sätzen in der Sprache des Lesers.</summary>
     public static string? Display(IReadOnlyList<AutoTaskRunNote>? notes, string? detail, NoteSurface surface)
     {
-        if (notes is null || notes.Count == 0) return detail;
+        if (notes is null || notes.Count == 0) return TaskRunLegacy.Reword(detail, surface);
         string? joined = null;
         foreach (var note in notes)
         {
-            if (!TryText(note, surface, out var text)) return detail;
+            if (!TryText(note, surface, out var text)) return TaskRunLegacy.Reword(detail, surface);
             joined = AutoTaskRunPolicy.JoinDetail(joined, text);
         }
-        return joined ?? detail;
+        return joined ?? TaskRunLegacy.Reword(detail, surface);
     }
 
     /// <summary>Die Hinweise mit <paramref name="added"/> am Ende (null → unverändert; ohne beides null).</summary>

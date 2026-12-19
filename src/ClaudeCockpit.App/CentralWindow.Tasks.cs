@@ -1,9 +1,10 @@
 // CentralWindow.Tasks.cs – Bereich „Aufgaben“ der Zentrale im Host: TasksPageHost mit dem Dienst der Zentrale, Stufen des
 //                          Lesens, Wege der task-*-Nachrichten, „Im Gespräch fortsetzen“ im Rahmen, Ziel eines Toasts
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 using System.Windows;
 using System.Windows.Threading;
 using ClaudeCockpit.App.Hosting;
+using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Central;
 using ClaudeCockpit.Core.Session;
@@ -34,7 +35,7 @@ public partial class CentralWindow
     /// <summary>Baustein des Bereichs (Kopf, „Anlegen“); gleich nach dem Dienst im Konstruktor.</summary>
     private TasksPageHost CreateTasksHost(StartupState startup) =>
         new(new TasksPageHostContext(_tasksService, _files, Log, TasksPrefix, Dispatcher, () => IsClosed || _closing, () => Ready,
-                                     () => Sink, SlowRefresh: true, CentralTasks.Wording, startup.Options, StateRead: () => OfferTaskRunsRead(false)),
+                                     () => Sink, SlowRefresh: true, NoteSurface.Central, startup.Options, StateRead: () => OfferTaskRunsRead(false)),
             (what, ex) => LogFailure("Aufgaben: " + what, ex));   // gleicher Vorsatz wie die übrigen Zeilen   // de: Protokoll
 
     /// <summary>Rückruf seen des Dienstes (Thread-Pool): der letzte Schnappschuss.</summary>

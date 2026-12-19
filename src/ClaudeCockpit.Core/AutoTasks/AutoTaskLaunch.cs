@@ -1,5 +1,5 @@
 // AutoTaskLaunch.cs – Befehlszeile, Arbeitsordner und Umgebung eines Laufs einer automatischen Aufgabe (claude -p ohne Terminal)
-// Stand: 2026-11-17
+// Stand: 2026-12-19
 using System.Globalization;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Launch;
@@ -46,9 +46,8 @@ public static class AutoTaskLaunch
         return args.AsReadOnly();
     }
 
-    /// <summary>Startplan eines Laufs oder <c>null</c> mit <paramref name="error"/> (Regeln und Texte im Kopf der Datei).
-    /// <paramref name="directoryExists"/> bekommt den normalisierten Ordner; <paramref name="newGuid"/> wird ohne
-    /// WT_SESSION nicht gebraucht und nur an <see cref="ChildEnvironment.Build"/> weitergegeben.</summary>
+    /// <summary>Wie <see cref="CreateWithReason"/>, mit dem Satz des Grundes (<c>error</c>, Sprache des Prozesses) statt des Hinweises; ältere
+    /// Aufrufer behalten ihren Weg. Bei mehr als 4096 Zeichen ist der Satz gekürzt.</summary>
     public static AutoTaskLaunchPlan? Create(
         AutoTask task,
         ClaudeLaunch? claude,
@@ -57,6 +56,23 @@ public static class AutoTaskLaunch
         Func<Guid> newGuid,
         Func<string, bool> directoryExists,
         out string? error)
+    {
+        var plan = CreateWithReason(task, claude, testClaude, parentEnv, newGuid, directoryExists, out var rejection);
+        error = rejection?.Values?["error"];
+        return plan;
+    }
+
+    /// <summary>Startplan eines Laufs oder <c>null</c> mit dem Hinweis <paramref name="rejection"/>.
+    /// <paramref name="directoryExists"/> bekommt den normalisierten Ordner; <paramref name="newGuid"/> wird ohne
+    /// WT_SESSION nicht gebraucht und nur an <see cref="ChildEnvironment.Build"/> weitergegeben.</summary>
+    public static AutoTaskLaunchPlan? CreateWithReason(
+        AutoTask task,
+        ClaudeLaunch? claude,
+        string? testClaude,
+        IReadOnlyDictionary<string, string?> parentEnv,
+        Func<Guid> newGuid,
+        Func<string, bool> directoryExists,
+        out AutoTaskRunNote? rejection)
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(parentEnv);
@@ -68,49 +84,49 @@ public static class AutoTaskLaunch
         {
             var field = FieldOrder.FirstOrDefault(invalid.ContainsKey)
                 ?? invalid.Keys.Order(StringComparer.Ordinal).First();
-            error = $"Aufgabe ungültig: {field}: {invalid[field]}";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.TaskInvalid, ("field", field), ("check", invalid[field]));
             return null;
         }
 
         var arguments = Arguments(task);
         if (arguments.Where((_, index) => index != 1).Any(a => AutoTask.ForbiddenWordIn(a) is not null))
         {
-            error = "Aufgabe ungültig: verbotener Wert in der Befehlszeile";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.ForbiddenValue, []);
             return null;
         }
 
         string executable;
         if (testClaude is not null)
         {
-            if (string.IsNullOrWhiteSpace(testClaude)) { error = "claude.exe nicht gefunden"; return null; }
-            if (!IsExe(testClaude)) { error = "Prüf-Programm muss eine .exe sein"; return null; }
+            if (string.IsNullOrWhiteSpace(testClaude)) { rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.ClaudeNotFound, []); return null; }
+            if (!IsExe(testClaude)) { rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.TestNotExe, []); return null; }
             executable = testClaude;
         }
         else if (claude is null)
         {
-            error = "claude.exe nicht gefunden";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.ClaudeNotFound, []);
             return null;
         }
         else if (claude.ViaCmd)
         {
-            error = "claude.exe ist nur über cmd.exe erreichbar – automatische Aufgaben brauchen claude.exe";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.CmdOnly, []);
             return null;
         }
         else
         {
-            if (!IsExe(claude.Executable)) { error = "claude.exe nicht gefunden"; return null; }
+            if (!IsExe(claude.Executable)) { rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.ClaudeNotFound, []); return null; }
             executable = claude.Executable;
         }
 
         if (UrlPolicy.CheckLocalPath(task.Folder) is not { } folder)
         {
             // Sicherung: Nach Validate nicht erreichbar, Validate lehnt denselben Fall als „folder“ ab.
-            error = $"Ordner nicht erlaubt: {task.Folder}";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderNotAllowed, ("folder", task.Folder));
             return null;
         }
         if (!directoryExists(folder))
         {
-            error = $"Ordner fehlt: {task.Folder}";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderMissing, ("folder", task.Folder));
             return null;
         }
 
@@ -122,11 +138,11 @@ public static class AutoTaskLaunch
         var commandLine = WindowsCommandLine.Build(executable, arguments);
         if (commandLine.Length > MaxCommandLine)
         {
-            error = $"Befehlszeile zu lang ({commandLine.Length} Zeichen, höchstens 32 000)";
+            rejection = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.CommandTooLong, ("length", commandLine.Length.ToString(CultureInfo.InvariantCulture)));
             return null;
         }
 
-        error = null;
+        rejection = null;
         return new AutoTaskLaunchPlan(executable, arguments, commandLine, folder, environment.AsReadOnly());
     }
 

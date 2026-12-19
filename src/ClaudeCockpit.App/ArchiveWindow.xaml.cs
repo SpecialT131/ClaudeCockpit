@@ -1,5 +1,5 @@
 // ArchiveWindow.xaml.cs – Archivfenster: WebView2 mit archive.html, eigener Router, Anfragen im Hintergrund
-// Stand: 2026-12-07
+// Stand: 2026-12-18
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -432,7 +432,7 @@ public partial class ArchiveWindow : SideWindow
         }
         catch (Exception ex)
         {
-            LogFailure("Ergebnis des Packens", ex);
+            LogFailure("Ergebnis des Packens", ex);   // de: Protokoll
         }
     }
 

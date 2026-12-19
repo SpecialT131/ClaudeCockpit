@@ -1,5 +1,5 @@
 # GermanTextWords.txt – deutsche Wörter, an denen der Wächter GermanTextGuardTests deutschen Text erkennt
-# Stand: 2026-12-09. Eine Zeile je Wort, # = Kommentar. Gelesen vom Wächter und von den Rauchtests.
+# Stand: 2026-12-18 (Englisch E4a, Task 7: Ergebnis; vorher Task 1: Termine, Fahrplan, Verpasst, Eingereiht, Freigabemodus, Regeln, Formular); vorher 2026-12-09. Eine Zeile je Wort, # = Kommentar. Gelesen vom Wächter und von den Rauchtests.
 # [ignorecase]: Funktionswörter und Wörter, die klein wie groß vorkommen (gelten ohne Rücksicht auf Groß-/Kleinschreibung).
 # [exact]: Hauptwörter und Befehle, nur in genau dieser Schreibung (groß). Englische Wörter („Standard“, „Agent“, „Editor“, „Taste“) nie aufnehmen.
 
@@ -160,3 +160,11 @@ Auftrag
 Protokollnachricht
 Hintergrundaufgabe
 Lauf
+Termine
+Fahrplan
+Verpasst
+Eingereiht
+Freigabemodus
+Regeln
+Formular
+Ergebnis

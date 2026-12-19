@@ -1,5 +1,5 @@
 // AutoTaskRunPolicy.cs – Entscheidungen des Ausführers: Waisen, Höchstdauer, Start, Folgen eines Starts, erlaubte Regeln
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 using System.Globalization;
 using ClaudeCockpit.Core.Texts;
 using ClaudeCockpit.Core.Bridge;
@@ -154,7 +154,7 @@ public static class AutoTaskRunPolicy
         else
         {
             var field = FieldOrder.FirstOrDefault(errors.ContainsKey) ?? errors.Keys.Order(StringComparer.Ordinal).First();
-            rejection = AutoTaskRunNote.RulesRejected($"Aufgabe ungültig: {field}: {errors[field]}");
+            rejection = AutoTaskRunNote.RulesRejectedTask(field, errors[field]);
         }
         return task;
     }
@@ -166,24 +166,15 @@ public static class AutoTaskRunPolicy
         runStarted is { } started && changed.UtcTicks / TimeSpan.TicksPerSecond < started.UtcTicks / TimeSpan.TicksPerSecond;
 
     /// <summary>Vorprüfung von „▶ Jetzt starten“ im Fenster gegen die frisch gelesene Liste:
-    /// <c>HostTexts.TaskNeedsReview</c> bei „bitte prüfen“, sonst null – auch
-    /// für eine unbekannte Aufgabe (der Ausführer übergeht sie wie bisher).</summary>
-    public static string? RunNowCheck(IReadOnlyList<AutoTask> tasks, string taskId)
+    /// <see cref="AutoTaskRunNote.NeedsReview"/> bei „bitte prüfen“, sonst null –
+    /// auch für eine unbekannte Aufgabe (der Ausführer übergeht sie wie bisher). Der Satz entsteht beim Anzeigen
+    /// (<see cref="TaskNotice"/>, je Fläche).</summary>
+    public static AutoTaskRunNote? RunNowCheck(IReadOnlyList<AutoTask> tasks, string taskId)
     {
         ArgumentNullException.ThrowIfNull(tasks);
         ArgumentNullException.ThrowIfNull(taskId);
         var task = tasks.FirstOrDefault(t => t is not null && string.Equals(t.Id, taskId, StringComparison.Ordinal));
-        return task is { NeedsReview: true } ? HostTexts.TaskNeedsReview : null;
-    }
-
-    /// <summary>Detail des sichtbaren Laufs „Fehler“, wenn der Ausführer „Erlauben …“ ablehnt: bei „bitte prüfen“
-    /// (<c>HostTexts.TaskNeedsReview</c>) und einer Änderung durch Claude ab dem Start des Laufs
-    /// (<c>HostTexts.TaskAllowStale</c>) der Satz allein – die Regeln sind dann nicht ungültig –, sonst
-    /// <see cref="RulesRejectedDetail"/>.</summary>
-    public static string AllowRejectedDetail(string error)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        return error is HostTexts.TaskNeedsReview or HostTexts.TaskAllowStale ? error : RulesRejectedDetail(error);
+        return task is { NeedsReview: true } ? AutoTaskRunNote.NeedsReview() : null;
     }
 
     /// <summary>Text „‹n› ältere Termine verpasst“ in der Sprache des Prozesses; n ≤ 0 → null. Hülle über
@@ -388,16 +379,16 @@ public static class AutoTaskRunPolicy
     /// <summary>Wort für den Zustand fürs Protokoll; ein unbekannter Wert als Zahl.</summary>
     public static string StateWord(AutoTaskRunState state) => state switch
     {
-        AutoTaskRunState.Waiting => "wartet",
-        AutoTaskRunState.Running => "läuft",
-        AutoTaskRunState.Done => "fertig",
-        AutoTaskRunState.ToolDenied => "Werkzeug abgelehnt",
-        AutoTaskRunState.QuotaExhausted => "Kontingent erschöpft",
-        AutoTaskRunState.Error => "Fehler",
-        AutoTaskRunState.BudgetLimit => "Kostengrenze",
-        AutoTaskRunState.TimeLimit => "Zeitlimit",
-        AutoTaskRunState.Stopped => "gestoppt",
-        AutoTaskRunState.Aborted => "abgebrochen",
+        AutoTaskRunState.Waiting => "wartet",   // de: Protokoll
+        AutoTaskRunState.Running => "läuft",   // de: Protokoll
+        AutoTaskRunState.Done => "fertig",   // de: Protokoll
+        AutoTaskRunState.ToolDenied => "Werkzeug abgelehnt",   // de: Protokoll
+        AutoTaskRunState.QuotaExhausted => "Kontingent erschöpft",   // de: Protokoll
+        AutoTaskRunState.Error => "Fehler",   // de: Protokoll
+        AutoTaskRunState.BudgetLimit => "Kostengrenze",   // de: Protokoll
+        AutoTaskRunState.TimeLimit => "Zeitlimit",   // de: Protokoll
+        AutoTaskRunState.Stopped => "gestoppt",   // de: Protokoll
+        AutoTaskRunState.Aborted => "abgebrochen",   // de: Protokoll
         _ => ((int)state).ToString(CultureInfo.InvariantCulture),
     };
 

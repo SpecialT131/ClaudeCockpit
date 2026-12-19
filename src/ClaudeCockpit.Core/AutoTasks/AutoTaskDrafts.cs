@@ -1,7 +1,8 @@
 // AutoTaskDrafts.cs – Vorschlag einer Aufgabe aus einer Planung von Claude („Als Aufgabe behalten“)
-// Stand: 2026-11-18
+// Stand: 2026-12-18
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Text;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -11,11 +12,10 @@ public static class AutoTaskDrafts
     public const int NameChars = 40;
 
     /// <summary>Name, wenn vom Prompt nach dem Bereinigen nichts bleibt.</summary>
-    public const string FallbackName = "Claudes Planung";
+    public static string FallbackName => TaskTexts.Current.FallbackName;
 
     /// <summary>Warnung im Formular, wenn Claudes Planung öfter als stündlich läuft.</summary>
-    public const string TooFrequent =
-        "Claudes Planung läuft öfter als einmal je Stunde; eine Aufgabe läuft höchstens stündlich – vorgeschlagen ist deshalb „jede Stunde“.";
+    public static string TooFrequent => TaskTexts.Current.TooFrequent;
 
     /// <summary>Anfang des Prompts für Name und Hinweisleiste (Kopf, „Name“); leer, wenn nichts bleibt.</summary>
     public static string PromptStart(string? prompt)

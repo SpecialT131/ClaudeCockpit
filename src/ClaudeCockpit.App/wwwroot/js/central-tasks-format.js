@@ -3,16 +3,19 @@
 //        Auswahl links, Filter und ihre Zahlen, Reihenfolge nach Dringlichkeit, Aufklappen beim ersten Zeigen, Zahl und Punkt am
 //        Reiter, Ausführerzeile, Leisten, leere Zustände und was eine Zeile der Liste zeigt samt ihrem Namen für Bildschirmleser.
 //        central-tasks.js und central-tasks-view.js bauen daraus den Bereich; JsTests prüfen die Regeln (CentralTasksFormatTests).
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 
 import { LOG_CLAMP_LINES, folderKey, folderName, logLines, normalizeFrame, sessionTitle } from './central-format.js';
 import { formatTime } from './format.js';
+import { centralTexts } from './texts/central.js';
+import { centralTasksTexts } from './texts/central-tasks.js';
 import { taskReviewTexts } from './texts/task-review.js';
 import { proposalPending } from './task-review-model.js';
 import { taskRulesTexts } from './texts/task-rules.js';
+import { tasksTexts } from './texts/tasks.js';
 import {
   approvalLabel, claudeNote, denialNotes, formatBudget, formatCost, formatDuration, formatWhen, mcpStatusView, mcpSummary, permissionLabel, runUnseen,
-  stateLabel,
+  stateLabel, whenParts,
 } from './tasks-format.js';
 
 /** Symbole des Bereichs. */
@@ -24,18 +27,21 @@ export const TASK_ICONS = Object.freeze({
 
 const look = (word, icon, tone) => Object.freeze({ word, icon, tone });
 
-/** Zustand eines Laufs → Wort, Symbol und Ton der Zentrale (4.12; „eingereiht“ statt „wartet“, 1, Punkt 5). */
+const CT = centralTasksTexts;
+const TT = tasksTexts;
+
+/** Zustand eines Laufs → Wort, Symbol und Ton der Zentrale (4.12; „eingereiht“ statt „wartet“, 1, Punkt 5); Wörter aus den Modulen. */
 export const TASK_RUN_LOOK = Object.freeze({
-  waiting: look('eingereiht', '\uE823', 'queued'),
-  running: look('läuft', '\uE895', 'running'),
-  done: look('fertig', '\uE930', 'done'),
-  toolDenied: look('Werkzeug abgelehnt', '\uE72E', 'warn'),
-  quotaExhausted: look('Kontingent erschöpft', '\uEC4A', 'warn'),
-  error: look('Fehler', '\uEA39', 'error'),
-  budgetLimit: look('Kostengrenze', '\uE8C7', 'warn'),
-  timeLimit: look('Zeitlimit', '\uE916', 'warn'),
-  stopped: look('gestoppt', '\uE71A', 'ended'),
-  aborted: look('abgebrochen', '\uE9CE', 'error'),
+  waiting: look(CT.run.waiting, '\uE823', 'queued'),
+  running: look(TT.states.running, '\uE895', 'running'),
+  done: look(TT.states.done, '\uE930', 'done'),
+  toolDenied: look(TT.states.toolDenied, '\uE72E', 'warn'),
+  quotaExhausted: look(TT.states.quotaExhausted, '\uEC4A', 'warn'),
+  error: look(TT.states.error, '\uEA39', 'error'),
+  budgetLimit: look(TT.states.budgetLimit, '\uE8C7', 'warn'),
+  timeLimit: look(TT.states.timeLimit, '\uE916', 'warn'),
+  stopped: look(TT.states.stopped, '\uE71A', 'ended'),
+  aborted: look(TT.states.aborted, '\uE9CE', 'error'),
 });
 
 /** Segmente des Filters (4.5). */
@@ -43,34 +49,33 @@ export const TASK_FILTERS = Object.freeze(['all', 'active', 'paused', 'review'])
 
 /** Feste Texte des Bereichs. */
 export const TASKS_TEXTS = Object.freeze({
-  title: 'Aufgaben',
-  allProjects: 'Alle Projekte',
-  sessionFolder: title => `Ordner der Sitzung „${title}“`,
-  side: n => `Nebeneinander, ${n} Ordner`,
-  unknownFolder: 'Ordner unbekannt',
-  newTask: 'Neue Aufgabe',
-  newIn: name => `Neue Aufgabe im Ordner ${name}`,
-  newAnywhere: 'Neue Aufgabe – den Ordner wählst du im Formular',
-  newLoading: 'Die Aufgaben werden noch gelesen.',
-  newUnknown: 'Ordner unbekannt.',
-  filterNames: Object.freeze({ all: 'Alle', active: 'Aktiv', paused: 'Pausiert', review: 'Bitte prüfen' }),
-  loading: 'Aufgaben werden gelesen …',
-  nothingTitle: 'Keine Aufgabe gewählt',
-  nothingText: 'Wähle in der Liste eine Aufgabe oder einen Lauf.', // stimmt nebeneinander und untereinander
-  promptHit: 'im Auftrag',
-  allProjectsShow: 'Alle Projekte zeigen',
-  review: 'bitte prüfen',
-  byClaude: 'von Claude',
-  paused: 'pausiert',
-  manual: 'von Hand',
+  title: centralTexts.tasks.title,
+  allProjects: CT.filters.allProjects,
+  sessionFolder: title => CT.filters.sessionFolder({ title }),
+  side: n => CT.filters.side({ n }),
+  unknownFolder: CT.filters.unknownFolder,
+  newTask: centralTexts.tasks.newTask,
+  newIn: name => CT.filters.newIn({ name }),
+  newAnywhere: CT.filters.newAnywhere,
+  newLoading: CT.filters.newLoading,
+  newUnknown: CT.filters.newUnknown,
+  filterNames: Object.freeze({ all: centralTexts.tasks.filterAll, active: centralTexts.tasks.filterActive, paused: centralTexts.tasks.filterPaused,
+    review: centralTexts.tasks.filterReview }),
+  loading: centralTexts.tasks.loading,
+  nothingTitle: CT.filters.nothingTitle,
+  nothingText: CT.filters.nothingText, // stimmt nebeneinander und untereinander
+  promptHit: CT.filters.promptHit,
+  allProjectsShow: CT.filters.allProjectsShow,
+  review: TT.marks.flagReview,
+  byClaude: TT.marks.byClaude,
+  paused: TT.run.paused,
+  manual: TT.run.manual,
 });
 
-const RUNNER_TIP = '„Jetzt starten“ und „Stoppen“ gehen als Anfrage an dieses Cockpit; die Hinweise zu den Läufen zeigt es.';
+const RUNNER_TIP = CT.bar.runnerTip;
 /** Leisten ohne Ausführer (4.3); dieselben Sätze trägt der Tooltip von „Jetzt starten“ und „Stoppen“ im Detail (4.6). */
-const BAR_NONE = Object.freeze({ title: 'Gerade führt nichts die Aufgaben aus.',
-  text: 'Ein Cockpit oder die Zentrale mit eingeschalteten Aufgaben übernimmt das innerhalb von 30 s. Bis dahin bleiben „Jetzt starten“ und „Stoppen“ ohne Wirkung.' });
-const BAR_OFF = Object.freeze({ title: 'Aufgaben sind in der Zentrale ausgeschaltet.',
-  text: '„tasks.enabled“ ist aus (config.json), und kein Cockpit führt Aufgaben aus. Läufe starten erst, wenn eines mit eingeschalteten Aufgaben läuft.' });
+const BAR_NONE = Object.freeze({ title: CT.bar.noneTitle, text: CT.bar.noneText });
+const BAR_OFF = Object.freeze({ title: CT.bar.offTitle, text: CT.bar.offText });
 const UNKNOWN_TONE = 'unknown';
 const RELATIVE = Object.freeze({ relative: true });
 
@@ -240,20 +245,21 @@ export function tabBadge(state, scope) {
   const dot = tasks.some(task => task.needsReview === true || runsOf(task).some(run => unseenProblem(run, task)));
   const parts = [TASKS_TEXTS.title];
   if (count !== null) parts.push(String(count));
-  if (dot) parts.push('es gibt Neues');
+  if (dot) parts.push(CT.tab.news);
   return { count, dot, label: parts.join(', ') };
 }
 
 /** Zeit im Satz: heute „heute 17:00“, sonst wie formatWhen relativ („morgen 07:30“, „gestern 02:00“, „Mo 23.11. 07:00“). */
 export function dayTime(iso, nowMs) {
-  const text = formatWhen(iso, nowMs, RELATIVE);
-  return /^\d{2}:\d{2}$/.test(text) ? `heute ${text}` : text;
+  const parts = whenParts(iso, nowMs, RELATIVE);
+  if (parts === null) return '';
+  return parts.kind === 'today' ? CT.time.today({ clock: parts.clock }) : formatWhen(iso, nowMs, RELATIVE); // Art statt Form des Textes
 }
 
 /** Ausführerzeile (4.3): wer ausführt und der früheste Termin der gezeigten aktiven Aufgaben; ohne Ausführer null (Leiste). */
 export function runnerView(state, tasks, nowMs) {
   if (!state || typeof state !== 'object') return null;
-  const who = state.runner === 'self' ? 'Die Zentrale führt die Aufgaben aus.' : state.runner === 'other' ? 'Ein Cockpit führt die Aufgaben aus.' : null;
+  const who = state.runner === 'self' ? CT.bar.runnerSelf : state.runner === 'other' ? CT.bar.runnerOther : null;
   if (who === null) return null;
   const list = tasksOf(tasks);
   const active = list.filter(isActive);
@@ -263,8 +269,8 @@ export function runnerView(state, tasks, nowMs) {
     if (at !== null && (earliest === null || toMs(at) < toMs(earliest))) earliest = at;
   }
   let tail = '';
-  if (earliest !== null) tail = ` Nächster Lauf ${dayTime(earliest, nowMs)}.`;
-  else if (list.length > 0 && active.length === 0) tail = ' Keine Aufgabe ist eingeplant.';
+  if (earliest !== null) tail = CT.bar.nextRun({ when: dayTime(earliest, nowMs) });
+  else if (list.length > 0 && active.length === 0) tail = CT.bar.nothingPlanned;
   return { text: `${who}${tail}`, title: state.runner === 'other' ? RUNNER_TIP : null };
 }
 
@@ -276,12 +282,12 @@ export function barsView(state) {
     bars.push({ id: 'none', level: 'warn', icon: TASK_ICONS.warn, title: BAR_NONE.title, text: BAR_NONE.text, lines: [], more: null, action: null });
   } else if (state.runner === 'off') {
     bars.push({ id: 'off', level: 'info', icon: TASK_ICONS.info, title: BAR_OFF.title, text: BAR_OFF.text, lines: [], more: null,
-      action: { id: 'open-config', label: 'Einstellungen öffnen', icon: TASK_ICONS.settings } });
+      action: { id: 'open-config', label: CT.bar.openConfig, icon: TASK_ICONS.settings } });
   }
   const warnings = Array.isArray(state.warnings) ? state.warnings.filter(isText) : [];
   if (warnings.length > 0) {
-    bars.push({ id: 'warnings', level: 'warn', icon: TASK_ICONS.warn, title: 'Nicht alles in der Aufgaben-Datei ist lesbar.', text: '',
-      lines: warnings.slice(0, 3), more: warnings.length > 3 ? `und ${warnings.length - 3} weitere` : null, action: null });
+    bars.push({ id: 'warnings', level: 'warn', icon: TASK_ICONS.warn, title: CT.bar.warningsTitle, text: '',
+      lines: warnings.slice(0, 3), more: warnings.length > 3 ? CT.bar.warningsMore({ n: warnings.length - 3 }) : null, action: null });
   }
   return bars;
 }
@@ -289,45 +295,45 @@ export function barsView(state) {
 // ---------- Leere Zustände (4.11) ----------
 
 /** Bezug der Zeile „Unterordner“ nach der Zahl der Ordner. */
-const FOLDERS_WORD = Object.freeze({ 2: 'dieser beiden Ordner', 3: 'dieser drei Ordner' });
+const FOLDERS_WORD = Object.freeze({ 2: CT.folders.whereTwo, 3: CT.folders.whereThree });
 
 export function subfolderText(n, { folders = 1 } = {}) {
   const count = Number.isInteger(folders) && folders > 1 ? folders : 1;
-  const where = count === 1 ? 'dieses Ordners' : FOLDERS_WORD[count] ?? `dieser ${count} Ordner`;
-  return n === 1 ? `1 Aufgabe liegt in einem Unterordner ${where}.` : `${n} Aufgaben liegen in Unterordnern ${where}.`;
+  const where = count === 1 ? CT.folders.whereOne : FOLDERS_WORD[count] ?? CT.folders.whereMany({ count });
+  return n === 1 ? CT.folders.one({ where }) : CT.folders.many({ n, where });
 }
 
-const FILTER_EMPTY = Object.freeze({ active: 'Keine aktiven Aufgaben.', paused: 'Keine pausierten Aufgaben.', review: 'Keine Aufgabe ist zu prüfen.' });
+const FILTER_EMPTY = Object.freeze({ active: CT.empty.filterActive, paused: CT.empty.filterPaused, review: CT.empty.filterReview });
 
 /** Leerer Zustand des Bereichs bzw. der Liste (4.11) oder null. */
 export function emptyView({ scope = null, total = 0, scoped = 0, shown = 0, filter = 'all', query = '' } = {}) {
   const kind = scope && typeof scope === 'object' ? scope.kind : 'all';
   if (kind === 'unknown' || kind === 'none') {
-    return { place: 'wide', kind: 'unknown', icon: TASK_ICONS.folder, title: 'Ordner unbekannt',
-      text: 'Für diese Sitzung ist kein Ordner bekannt – ihr lassen sich keine Aufgaben zuordnen.',
+    return { place: 'wide', kind: 'unknown', icon: TASK_ICONS.folder, title: TASKS_TEXTS.unknownFolder,
+      text: CT.empty.unknownText,
       action: { id: 'all-projects', label: TASKS_TEXTS.allProjectsShow, primary: false }, note: null, status: false };
   }
   if (total === 0) {
-    return { place: 'wide', kind: 'none', icon: TASK_ICONS.area, title: 'Noch keine Aufgaben',
-      text: 'Eine Aufgabe lässt Claude zu festen Zeiten ohne Terminal arbeiten – etwa jeden Morgen einen Bericht schreiben. Sie läuft, solange die Zentrale oder ein Cockpit offen ist.',
+    return { place: 'wide', kind: 'none', icon: TASK_ICONS.area, title: CT.empty.noneTitle,
+      text: CT.empty.noneText,
       action: { id: 'new', label: TASKS_TEXTS.newTask, primary: true },
-      note: 'Claude kann Aufgaben auch selbst anlegen, wenn „Aufgaben für Claude freigeben (MCP)“ im Menü Einstellungen an ist.', status: false };
+      note: CT.empty.noneNote, status: false };
   }
   if (scoped === 0) {
     const side = kind === 'side';
     return { place: 'list', kind: 'scope', icon: null,
-      title: side ? 'Keine Aufgaben in den Ordnern des Nebeneinanders.' : 'Keine Aufgaben in diesem Ordner.',
-      text: !side && isText(scope.name) ? `„Neue Aufgabe“ legt eine an, die in ${scope.name} arbeitet.` : null,
+      title: side ? CT.empty.scopeSide : CT.empty.scopeFolder,
+      text: !side && isText(scope.name) ? CT.empty.scopeText({ name: scope.name }) : null,
       action: { id: 'new', label: TASKS_TEXTS.newTask, primary: false }, note: null, status: false };
   }
   if (shown > 0) return null;
   const needle = typeof query === 'string' ? query.trim() : '';
   if (needle !== '') {
-    return { place: 'list', kind: 'search', icon: null, title: `Keine Aufgabe passt zu „${needle}“.`, text: null,
-      action: { id: 'clear-search', label: 'Suche leeren', primary: false }, note: null, status: true };
+    return { place: 'list', kind: 'search', icon: null, title: CT.empty.searchTitle({ query: needle }), text: null,
+      action: { id: 'clear-search', label: CT.empty.searchClear, primary: false }, note: null, status: true };
   }
   return { place: 'list', kind: 'filter', icon: null, title: FILTER_EMPTY[filter] ?? FILTER_EMPTY.active, text: null,
-    action: { id: 'filter-all', label: 'Filter: Alle', primary: false }, note: null, status: true };
+    action: { id: 'filter-all', label: CT.empty.filterAll, primary: false }, note: null, status: true };
 }
 
 // ---------- Zeilen der Liste (4.5, 4.12, 8) ----------
@@ -340,7 +346,7 @@ const clock = iso => {
 
 const runningFor = (run, nowMs) => {
   const start = toMs(run.started);
-  return start === null || typeof nowMs !== 'number' ? 'läuft' : `läuft seit ${formatDuration(Math.max(0, nowMs - start))}`;
+  return start === null || typeof nowMs !== 'number' ? TT.run.running : TT.run.runningSince({ duration: formatDuration(Math.max(0, nowMs - start)) });
 };
 
 /** Was eine Laufzeile zeigt (4.5): Symbol, Ton, Zeit, Wort, Kurzfassung bzw. letztes Werkzeug, Dauer, Hinweis, Punkt, Name. */
@@ -360,7 +366,7 @@ export function runRowView(run, task, nowMs) {
     tool = isText(r.lastTool) ? r.lastTool : null;
   } else if (waiting) {
     const parts = [];
-    if (r.catchUp === true && scheduled !== '') parts.push(`Nachlauf für ${scheduled}`);
+    if (r.catchUp === true && scheduled !== '') parts.push(TT.run.catchUp({ when: scheduled }));
     if (r.manual === true) parts.push(TASKS_TEXTS.manual);
     summary = parts.length > 0 ? parts.join(' · ') : null;
   } else {
@@ -372,14 +378,14 @@ export function runRowView(run, task, nowMs) {
   const unseen = runUnseen(r, task);
   const label = waiting
     ? [word, ...(summary ? summary.split(' · ') : [])].join(', ')
-    : [`${word}${when && !running ? ` ${when}` : ''}`, summary, tool, duration ? `Dauer ${duration}` : null, note, unseen ? 'ungesehen' : null]
+    : [`${word}${when && !running ? ` ${when}` : ''}`, summary, tool, duration ? TT.run.duration({ duration }) : null, note, unseen ? CT.run.unseen : null]
       .filter(Boolean).join(', ');
   const cost = formatCost(r.costUsd);
   const title = [state.word,
-    r.catchUp === true && scheduled ? `Nachlauf für ${scheduled}` : r.manual === true ? 'Von Hand gestartet' : scheduled ? `Termin ${scheduled}` : '',
-    isText(r.started) ? `Start ${formatWhen(r.started, nowMs, RELATIVE)}` : '',
-    duration ? `Dauer ${duration}` : '',
-    cost ? `Kosten ${cost} (Schätzung von Claude)` : ''].filter(Boolean).join('\n');
+    r.catchUp === true && scheduled ? TT.run.catchUp({ when: scheduled }) : r.manual === true ? CT.run.manualStarted : scheduled ? TT.run.scheduled({ when: scheduled }) : '',
+    isText(r.started) ? TT.run.start({ when: formatWhen(r.started, nowMs, RELATIVE) }) : '',
+    duration ? TT.run.duration({ duration }) : '',
+    cost ? TT.run.cost({ cost }) : ''].filter(Boolean).join('\n');
   return { icon: state.icon, tone: state.tone, running, waiting, when, word, summary, tool, duration, note, unseen, label, title };
 }
 
@@ -409,15 +415,15 @@ export function taskRowView(task, { nowMs, project = null, collapsed = false, un
   }
   const name = isText(t.name) ? t.name : '';
   const describe = isText(t.describe) ? t.describe : '';
-  const label = [name, describe || null, !active ? TASKS_TEXTS.paused : firstNext !== null ? `nächster Lauf ${next.text}` : TASKS_TEXTS.manual,
+  const label = [name, describe || null, !active ? TASKS_TEXTS.paused : firstNext !== null ? CT.run.nextRunLabel({ when: next.text }) : TASKS_TEXTS.manual,
     review ? TASKS_TEXTS.review : null, claude ? `${TASKS_TEXTS.byClaude}${claudeWhen ? ` ${claudeWhen}` : ''}` : null,
-    isText(project) ? `Projekt ${project}` : null, last ? `letzter Lauf ${last.word}${last.when ? ` ${last.when}` : ''}` : null,
-    unseen ? 'ungesehen' : null].filter(Boolean).join(', ');
+    isText(project) ? CT.run.projectLabel({ name: project }) : null,
+    last ? CT.run.lastRunLabel({ text: `${last.word}${last.when ? ` ${last.when}` : ''}` }) : null, unseen ? CT.run.unseen : null].filter(Boolean).join(', ');
   // passt der Suchtext nur im Auftrag, sagt eine Marke warum die Aufgabe da ist.
   const search = typeof needle === 'string' ? needle : '';
   const promptHit = search !== '' && !lower(name).includes(search) && lower(t.prompt).includes(search);
   return { name, describe, icon, tone, next, review, claude, project: isText(project) ? project : null, last, promptHit,
-    label: promptHit ? `${label}, Treffer im Auftrag` : label, title: name };
+    label: promptHit ? `${label}, ${CT.filters.promptHitLabel}` : label, title: name };
 }
 
 /** Name einer Aufgabenzeile für Bildschirmleser (8). */
@@ -428,25 +434,25 @@ export function taskRowName(task, ctx = {}) {
 // ---------- Detail, Kontextmenü, Ordner-Chips des Formulars ----------
 
 export const CENTRAL_PAGE_TEXTS = Object.freeze({
-  noTask: 'Erst in der Liste eine Aufgabe wählen.',
+  noTask: CT.actions.noTask,
   // Sperrsatz aus dem Textmodul des Prüf-Dialogs; reviewResume und
   // reviewShow (alte Sätze zu „Geprüft, aktivieren“) entfallen.
   reviewLock: taskReviewTexts.entry.lock,
-  runNow: 'Einen Lauf jetzt einreihen (Strg+Eingabe)',
-  edit: 'Aufgabe bearbeiten',
-  pause: 'Pausieren: keine Läufe und kein Nachholen, bis du sie aktivierst',
-  resume: 'Aktivieren: es zählt der nächste Termin',
-  remove: 'Aufgabe samt ihren Läufen löschen (Entf), mit Rückfrage',
-  stop: 'Den laufenden Lauf dieser Aufgabe beenden',
-  notRunning: 'Kein Lauf dieser Aufgabe läuft.',
-  allow: 'Vorgeschlagene Regeln prüfen, als erlaubte Werkzeuge übernehmen und einen Lauf einreihen',
-  noDenials: 'Für diesen Lauf sind keine abgelehnten Werkzeuge gespeichert – es gibt keine Regel zum Übernehmen.',
-  continue: 'Setzt dieses Gespräch in einem Cockpit im Rahmen fort',
-  continueNoSession: 'Ohne Sitzungskennung (Lauf ohne Ergebnis) lässt sich der Lauf nicht fortsetzen.',
-  continueRunning: 'Erst nach dem Ende des Laufs möglich.',
-  continueLoading: 'Erst möglich, wenn der Lauf geladen ist.',
-  fileLink: 'Datei-Links aus dem Ergebnis öffnet die Zentrale nicht; „Im Explorer zeigen“ zeigt den Ordner der Aufgabe.',
-  selectionGone: 'Die Aufgabe gibt es nicht mehr.',
+  runNow: TT.actions.runNow({ key: CT.actions.runNowKey }),
+  edit: TT.actions.edit,
+  pause: TT.actions.pause,
+  resume: TT.actions.resume,
+  remove: TT.actions.remove({ key: TT.keys.remove }),
+  stop: TT.actions.stop,
+  notRunning: TT.actions.notRunning,
+  allow: TT.actions.allow,
+  noDenials: CT.actions.noDenials,
+  continue: CT.actions.continue,
+  continueNoSession: TT.actions.continueNoSession,
+  continueRunning: TT.actions.continueRunning,
+  continueLoading: CT.actions.continueLoading,
+  fileLink: CT.actions.fileLink,
+  selectionGone: CT.actions.selectionGone,
 });
 
 /** Sätze der Leisten ohne Ausführer (4.3) – auch der Tooltip von „Jetzt starten“ und „Stoppen“ (4.6, wie runnerNote im Fenster). */
@@ -456,9 +462,9 @@ const RUNNER_SENTENCES = Object.freeze({
 });
 
 const DASH = '–';
-const QUEUE_TIP = 'Reiht einen weiteren Lauf ein – er startet nach dem laufenden';
-const REVEAL_TIP = 'Ordner der Aufgabe im Explorer zeigen';
-const BACK = Object.freeze({ title: 'Zur Aufgabe' });
+const QUEUE_TIP = CT.detail.queueTip;
+const REVEAL_TIP = CT.detail.revealTip;
+const BACK = Object.freeze({ title: CT.detail.back });
 const ICON = Object.freeze({ runNow: '\uE768', check: '\uE73E', stop: '\uE71A', edit: '\uE70F', reveal: '\uE838', resume: '\uE8BD', unlock: '\uE785',
   queued: '\uE823', lock: '\uE72E', quota: '\uEC4A', card: '\uE8C7', watch: '\uE916', error: '\uEA39' });
 
@@ -497,13 +503,13 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
   const describe = isText(t.describe) ? t.describe : '';
   const tone = review ? 'review' : paused ? 'paused' : 'active';
   const icon = review ? TASK_ICONS.review : paused ? TASK_ICONS.paused : TASK_ICONS.active;
-  const stateText = review ? 'Bitte prüfen' : paused ? 'Pausiert' : next.length > 0 ? `Aktiv, nächster Lauf ${dayTime(next[0], nowMs)}` : 'Aktiv, nur von Hand';
+  const stateText = review ? CT.detail.stateReview : paused ? CT.detail.statePaused : next.length > 0 ? CT.detail.stateActive({ when: dayTime(next[0], nowMs) }) : CT.detail.stateManual;
   const chips = [{ state: true, icon, text: stateText, tone }];
   if (describe) chips.push({ icon: TASK_ICONS.active, text: describe });
   if (isText(project)) chips.push({ icon: TASK_ICONS.folder, text: project, title: isText(t.folder) ? `${project} – ${t.folder}` : project });
   if (isText(t.claudeChangedAt)) {
     const when = dayTime(t.claudeChangedAt, nowMs);
-    chips.push({ icon: TASK_ICONS.claude, text: when ? `von Claude · ${when}` : TASKS_TEXTS.byClaude });
+    chips.push({ icon: TASK_ICONS.claude, text: when ? TT.marks.byClaudeWhen({ when }) : TASKS_TEXTS.byClaude });
   }
   let callout = null;
   if (review) {
@@ -511,29 +517,29 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
     callout = { level: 'warn', icon: TASK_ICONS.review, title: taskReviewTexts.callout.title,
       text: withPending(paused ? taskReviewTexts.callout.paused : taskReviewTexts.callout.active, t) };
   } else if (paused) {
-    callout = { level: 'info', icon: TASK_ICONS.paused, title: 'Pausiert',
-      text: 'Keine Läufe und kein Nachholen, bis du die Aufgabe aktivierst. „Jetzt starten“ geht trotzdem.' };
+    callout = { level: 'info', icon: TASK_ICONS.paused, title: CT.detail.statePaused,
+      text: CT.detail.pausedText };
   } else if (isText(t.missedNote)) {
-    callout = { level: 'info', icon: ICON.queued, title: 'Termine verpasst', text: t.missedNote };
+    callout = { level: 'info', icon: ICON.queued, title: CT.detail.missedTitle, text: t.missedNote };
   }
   const runNowE = entryOf(actions, 'runNow');
   const editE = entryOf(actions, 'edit');
   const pauseE = entryOf(actions, 'pause');
   const stopE = entryOf(actions, 'stop');
-  const runNow = { act: 'run-now', label: 'Jetzt starten', icon: ICON.runNow, primary: false, menu: false, reason: runNowE.reason,
+  const runNow = { act: 'run-now', label: CT.detail.runNow, icon: ICON.runNow, primary: false, menu: false, reason: runNowE.reason,
     title: runNowE.reason ?? RUNNER_SENTENCES[runner] ?? (running ? QUEUE_TIP : runNowE.title ?? CENTRAL_PAGE_TEXTS.runNow) };
-  const edit = { act: 'edit', label: 'Bearbeiten', icon: ICON.edit, primary: false, menu: false, reason: editE.reason,
+  const edit = { act: 'edit', label: CT.detail.edit, icon: ICON.edit, primary: false, menu: false, reason: editE.reason,
     title: editE.reason ?? editE.title ?? CENTRAL_PAGE_TEXTS.edit };
-  const pause = { act: 'pause', label: 'Pausieren', icon: TASK_ICONS.paused, primary: false, menu: false, reason: pauseE.reason, title: pauseE.title };
-  const activate = { act: 'activate', label: 'Aktivieren', icon: ICON.check, primary: true, menu: false, reason: pauseE.reason, title: pauseE.title };
+  const pause = { act: 'pause', label: CT.detail.pause, icon: TASK_ICONS.paused, primary: false, menu: false, reason: pauseE.reason, title: pauseE.title };
+  const activate = { act: 'activate', label: CT.detail.activate, icon: ICON.check, primary: true, menu: false, reason: pauseE.reason, title: pauseE.title };
   // bei Vermerk der Einstieg in den Prüf-Dialog (primär); er gibt nie frei, sendet nichts und öffnet nur den Dialog.
   const reviewE = entryOf(actions, 'review');
   const reviewBtn = { act: 'review', label: taskReviewTexts.entry.label, icon: ICON.check, primary: true, menu: false, reason: reviewE.reason,
     title: reviewE.reason ?? reviewE.title ?? taskReviewTexts.entry.title };
-  const stop = { act: 'stop', label: 'Stoppen', icon: ICON.stop, primary: false, menu: false, reason: stopE.reason,
+  const stop = { act: 'stop', label: CT.detail.stop, icon: ICON.stop, primary: false, menu: false, reason: stopE.reason,
     title: stopE.reason ?? RUNNER_SENTENCES[runner] ?? stopE.title };
-  const reveal = { act: 'reveal', label: 'Im Explorer zeigen', icon: ICON.reveal, primary: false, menu: false, reason: null, title: REVEAL_TIP };
-  const more = { act: 'more', label: 'Weitere Aktionen', icon: TASK_ICONS.more, primary: false, menu: true, reason: null, title: 'Weitere Aktionen' };
+  const reveal = { act: 'reveal', label: CT.detail.reveal, icon: ICON.reveal, primary: false, menu: false, reason: null, title: REVEAL_TIP };
+  const more = { act: 'more', label: CT.detail.more, icon: TASK_ICONS.more, primary: false, menu: true, reason: null, title: CT.detail.more };
   let buttons;
   // läuft ein Lauf, steht „Stoppen“ vorn – auch bei pausierter oder zu prüfender Aufgabe („Jetzt starten“ geht trotzdem).
   const stopFirst = list => (running ? [stop, ...list] : list);
@@ -547,18 +553,19 @@ export function taskDetailView(task, { nowMs = null, project = null, actions = n
   const approval = approvalLabel(t.approval);
   const tools = Array.isArray(t.allowedTools) ? t.allowedTools.filter(isText) : [];
   const facts = [
-    { label: 'Takt', ...textOrDash(describe) },
-    { label: 'Nächste Termine', ...textOrDash(paused ? '' : next.slice(0, 3).map(iso => dayTime(iso, nowMs)).join(' · ')) },
-    { key: 'folder', label: 'Ordner', ...textOrDash(t.folder, { mono: true }) },
-    { label: 'Freigabe', ...textOrDash(approval && t.approval === 'inherit' && isText(t.inheritedMode) ? `${approval} – ${t.inheritedMode}` : approval) },
-    tools.length > 0 ? { label: 'Erlaubte Werkzeuge', rules: tools, mono: true } : { label: 'Erlaubte Werkzeuge', value: 'keine eigenen', muted: true },
-    isText(t.model) ? { label: 'Modell', value: t.model } : { label: 'Modell', value: 'Claudes Standard', muted: true },
-    isText(t.effort) ? { label: 'Effort', value: t.effort } : { label: 'Effort', value: 'Standard', muted: true },
-    formatBudget(t.maxBudgetUsd) ? { label: 'Höchstkosten', value: formatBudget(t.maxBudgetUsd) } : { label: 'Höchstkosten', value: 'keine Grenze', muted: true },
-    { label: 'Höchstdauer', ...textOrDash(Number.isInteger(t.maxMinutes) && t.maxMinutes > 0 ? `${t.maxMinutes} min` : '') },
-    { label: 'Hinweis bei „fertig“', value: t.toastOnDone === true ? 'ja' : 'nein' },
+    { label: CT.detail.factSchedule, ...textOrDash(describe) },
+    { label: CT.detail.factNext, ...textOrDash(paused ? '' : next.slice(0, 3).map(iso => dayTime(iso, nowMs)).join(' · ')) },
+    { key: 'folder', label: CT.detail.factFolder, ...textOrDash(t.folder, { mono: true }) },
+    { label: TT.fields.permission, ...textOrDash(approval && t.approval === 'inherit' && isText(t.inheritedMode) ? `${approval} – ${t.inheritedMode}` : approval) },
+    tools.length > 0 ? { label: CT.detail.factTools, rules: tools, mono: true } : { label: CT.detail.factTools, value: CT.detail.factToolsNone, muted: true },
+    isText(t.model) ? { label: TT.facts.model, value: t.model } : { label: TT.facts.model, value: CT.detail.factModelDefault, muted: true },
+    isText(t.effort) ? { label: CT.detail.factEffort, value: t.effort } : { label: CT.detail.factEffort, value: CT.detail.factEffortDefault, muted: true },
+    formatBudget(t.maxBudgetUsd) ? { label: CT.detail.factBudget, value: formatBudget(t.maxBudgetUsd) }
+      : { label: CT.detail.factBudget, value: CT.detail.factBudgetNone, muted: true },
+    { label: CT.detail.factMaxMinutes, ...textOrDash(Number.isInteger(t.maxMinutes) && t.maxMinutes > 0 ? CT.detail.minutes({ n: t.maxMinutes }) : '') },
+    { label: CT.detail.factToast, value: t.toastOnDone === true ? CT.detail.yes : CT.detail.no },
   ];
-  return { name, icon, tone, label: `Aufgabe: ${name}`, chips, callout, buttons,
+  return { name, icon, tone, label: CT.detail.taskLabel({ name }), chips, callout, buttons,
     // mit Vermerk „von Claude“ nie gekürzt, wie bei „bitte prüfen“ und wie im Fenster – „gezeigt“
     // heißt der ganze Auftrag, damit changedAt aus Detail und Menü gedeckt ist.
     prompt: { text: prompt, review, clamp: !review && !isText(t.claudeChangedAt) && logLines(prompt) > LOG_CLAMP_LINES }, facts };
@@ -569,35 +576,35 @@ function runCallout(state, { task, denials, review, note, noRule = false, hint =
   switch (state) {
     case 'toolDenied': {
       const n = denials.length;
-      const what = n === 1 ? 'ein Werkzeug' : n > 1 ? `${n} Werkzeuge` : 'Werkzeuge';
+      const what = n === 1 ? CT.detail.deniedWhatOne : n > 1 ? CT.detail.deniedWhatMany({ n }) : CT.detail.deniedWhatNone;
       const next = review ? CENTRAL_PAGE_TEXTS.reviewLock : n === 0 ? CENTRAL_PAGE_TEXTS.noDenials
         : noRule ? (hint ? taskRulesTexts.denial.calloutNoRule : taskRulesTexts.denial.calloutNoRulePlain)
-        : '„Erlauben und erneut starten …“ übernimmt die Regeln, die du dort prüfst.';
-      return { level: 'warn', icon: ICON.lock, title: 'Werkzeug abgelehnt', text: `Claude durfte in diesem Lauf ${what} nicht benutzen. ${next}` };
+        : CT.detail.deniedAllow;
+      return { level: 'warn', icon: ICON.lock, title: CT.detail.deniedTitle, text: CT.detail.deniedText({ what, next }) };
     }
     case 'quotaExhausted':
-      return { level: 'warn', icon: ICON.quota, title: 'Kontingent erschöpft', text: 'Claudes Kontingent war aufgebraucht. Die nächsten Läufe starten wie geplant.' };
+      return { level: 'warn', icon: ICON.quota, title: CT.detail.quotaTitle, text: CT.detail.quotaText };
     case 'budgetLimit': {
       const budget = formatBudget(task.maxBudgetUsd);
-      return { level: 'warn', icon: ICON.card, title: 'Kostengrenze erreicht', text: `Claude hat den Lauf bei der Höchstgrenze${budget ? ` von ${budget}` : ''} beendet. „Bearbeiten“ an der Aufgabe ändert sie.` };
+      return { level: 'warn', icon: ICON.card, title: CT.detail.budgetTitle, text: CT.detail.budgetText({ budget }) };
     }
     case 'timeLimit': {
-      const minutes = Number.isInteger(task.maxMinutes) && task.maxMinutes > 0 ? `${task.maxMinutes} min` : 'der Höchstdauer';
-      return { level: 'warn', icon: ICON.watch, title: 'Zeitlimit erreicht', text: `Der Lauf wurde nach ${minutes} beendet. „Bearbeiten“ an der Aufgabe ändert die Höchstdauer.` };
+      const minutes = Number.isInteger(task.maxMinutes) && task.maxMinutes > 0 ? CT.detail.minutes({ n: task.maxMinutes }) : CT.detail.timeMaxDefault;
+      return { level: 'warn', icon: ICON.watch, title: CT.detail.timeTitle, text: CT.detail.timeText({ limit: minutes }) };
     }
     case 'error': {
       if (notStarted) {
         // Lauf ohne Prozess: der Host nennt den Grund in detail; ohne Grund ein fester Satz.
-        const why = note ? (/[.!?]$/.test(note) ? note : `${note}.`) : 'Claude ließ sich für diesen Lauf nicht starten.';
-        return { level: 'error', icon: ICON.error, title: 'Nicht gestartet', text: `${why} Die nächsten Läufe starten wie geplant.` };
+        const why = note ? (/[.!?]$/.test(note) ? note : `${note}.`) : CT.detail.notStartedFallback;
+        return { level: 'error', icon: ICON.error, title: CT.detail.notStartedTitle, text: CT.detail.notStartedText({ why }) };
       }
-      return { level: 'error', icon: ICON.error, title: 'Fehler', text: hasMessage
-        ? 'Der Lauf endete mit einem Fehler – die Meldung steht unten.' : 'Der Lauf endete mit einem Fehler; Claude hat keine Meldung hinterlassen.' };
+      return { level: 'error', icon: ICON.error, title: CT.detail.errorTitle, text: hasMessage
+        ? CT.detail.errorWithMessage : CT.detail.errorNoMessage };
     }
     case 'aborted':
-      return { level: 'error', icon: TASK_ICONS.unknown, title: 'Abgebrochen', text: 'Der Lauf endete ohne Ergebnis, etwa weil das Cockpit oder Windows beendet wurde.' };
+      return { level: 'error', icon: TASK_ICONS.unknown, title: CT.detail.abortedTitle, text: CT.detail.abortedText };
     case 'stopped':
-      return { level: 'info', icon: ICON.stop, title: 'Gestoppt', text: `Du hast den Lauf gestoppt.${note ? ` (${note})` : ''}` };
+      return { level: 'info', icon: ICON.stop, title: CT.detail.stoppedTitle, text: CT.detail.stoppedText({ note }) };
     default:
       return null;
   }
@@ -621,9 +628,9 @@ export function runDetailView({ task = null, run = null, detail = null, actions 
   // auch laufend der Start wie bei beendeten Läufen (kein Sprung des Titels beim Ende); die Dauer trägt der Chip.
   const when = dayTime(started ?? d.scheduled, nowMs);
   const ended = isText(d.ended) ? clock(d.ended) : '';
-  const stateText = running ? cap(runningFor(d, nowMs)) : d.state === 'waiting' ? 'Eingereiht' : `${cap(look.word)}${ended ? ` um ${ended}` : ''}`;
+  const stateText = running ? cap(runningFor(d, nowMs)) : d.state === 'waiting' ? CT.run.waitingTitle : ended ? CT.run.endedAt({ state: cap(look.word), clock: ended }) : cap(look.word);
   const scheduled = isText(d.scheduled) ? dayTime(d.scheduled, nowMs) : '';
-  const cause = d.catchUp === true && scheduled ? `Nachlauf für ${scheduled}` : d.manual === true ? 'Von Hand gestartet' : scheduled ? `Termin ${scheduled}` : null;
+  const cause = d.catchUp === true && scheduled ? TT.run.catchUp({ when: scheduled }) : d.manual === true ? CT.run.manualStarted : scheduled ? TT.run.scheduled({ when: scheduled }) : null;
   const chips = [{ state: true, icon: look.icon, text: stateText, tone: look.tone, spin: running }];
   if (cause) chips.push({ icon: TASK_ICONS.active, text: cause });
   const rawDenials = (Array.isArray(d.denials) ? d.denials : []).filter(x => x && typeof x === 'object');
@@ -648,13 +655,13 @@ export function runDetailView({ task = null, run = null, detail = null, actions 
   const contE = entryOf(actions, 'continue');
   const allowE = entryOf(actions, 'allow');
   const stopE = entryOf(actions, 'stop');
-  const goOn = { act: 'continue', label: 'Im Gespräch fortsetzen', icon: ICON.resume, primary: false, menu: false, reason: contE.reason,
+  const goOn = { act: 'continue', label: CT.detail.goOn, icon: ICON.resume, primary: false, menu: false, reason: contE.reason,
     title: contE.reason ?? contE.title ?? CENTRAL_PAGE_TEXTS.continue };
-  const allow = { act: 'allow', label: 'Erlauben und erneut starten …', icon: ICON.unlock, primary: true, menu: false, reason: allowE.reason,
+  const allow = { act: 'allow', label: CT.detail.allow, icon: ICON.unlock, primary: true, menu: false, reason: allowE.reason,
     title: allowE.reason ?? allowE.title ?? CENTRAL_PAGE_TEXTS.allow };
-  const stop = { act: 'stop', label: 'Stoppen', icon: ICON.stop, primary: false, menu: false, reason: stopE.reason,
+  const stop = { act: 'stop', label: CT.detail.stop, icon: ICON.stop, primary: false, menu: false, reason: stopE.reason,
     title: stopE.reason ?? RUNNER_SENTENCES[runner] ?? stopE.title };
-  const reveal = { act: 'reveal', label: 'Im Explorer zeigen', icon: ICON.reveal, primary: false, menu: false, reason: null, title: REVEAL_TIP };
+  const reveal = { act: 'reveal', label: CT.detail.reveal, icon: ICON.reveal, primary: false, menu: false, reason: null, title: REVEAL_TIP };
   const denied = denials.length > 0 || d.state === 'toolDenied';
   let buttons;
   if (running) buttons = [stop, goOn];
@@ -663,17 +670,17 @@ export function runDetailView({ task = null, run = null, detail = null, actions 
   const start = toMs(d.started);
   const duration = running ? (start !== null && typeof nowMs === 'number' ? formatDuration(Math.max(0, nowMs - start)) : '') : formatDuration(d.durationMs);
   const figures = [
-    { label: 'Dauer', value: duration || DASH, sub: running ? 'läuft' : '' },
-    { label: 'Kosten', value: formatCost(d.costUsd) || DASH, sub: formatCost(d.costUsd) ? 'Schätzung von Claude' : '' },
-    { label: 'Modell', value: isText(d.model) ? d.model : DASH, sub: permissionLabel(d.permissionMode) || '', text: true }, // Text, keine Zahl
+    { label: TT.facts.duration, value: duration || DASH, sub: running ? TT.run.running : '' },
+    { label: CT.detail.figureCost, value: formatCost(d.costUsd) || DASH, sub: formatCost(d.costUsd) ? TT.facts.costNote : '' },
+    { label: TT.facts.model, value: isText(d.model) ? d.model : DASH, sub: permissionLabel(d.permissionMode) || '', text: true }, // Text, keine Zahl
   ];
   const lastTool = listRun && listRun.state === 'running' && isText(listRun.lastTool) ? listRun.lastTool : d.lastTool;
   const facts = [
-    { label: 'Start', ...textOrDash(started ? dayTime(started, nowMs) : '') },
-    { label: 'Ende', ...textOrDash(running || !isText(d.ended) ? '' : dayTime(d.ended, nowMs)) },
-    { label: 'Freigabe', ...textOrDash(permissionLabel(d.permissionMode)) },
+    { label: TT.fields.start, ...textOrDash(started ? dayTime(started, nowMs) : '') },
+    { label: TT.fields.end, ...textOrDash(running || !isText(d.ended) ? '' : dayTime(d.ended, nowMs)) },
+    { label: TT.fields.permission, ...textOrDash(permissionLabel(d.permissionMode)) },
   ];
-  if (running) facts.push({ key: 'lastTool', label: 'Letztes Werkzeug', ...textOrDash(lastTool), mono: true });
+  if (running) facts.push({ key: 'lastTool', label: TT.fields.lastTool, ...textOrDash(lastTool), mono: true });
   const text = isText(d.resultText) && d.resultText.trim() !== '' ? d.resultText : '';
   const result = running ? { state: 'running', text: '' } : text ? { state: 'text', text } : { state: 'empty', text: '' };
   const servers = (Array.isArray(d.mcpServers) ? d.mcpServers : []).filter(s => s && typeof s === 'object');
@@ -685,8 +692,8 @@ export function runDetailView({ task = null, run = null, detail = null, actions 
     }),
   };
   const textOf = value => (isText(value) && value.trim() !== '' ? value : null);
-  return { back: { label: name, title: BACK.title }, icon: look.icon, tone: look.tone, spin: running, title: when ? `Lauf ${when}` : 'Lauf',
-    label: `Lauf: ${name}${when ? `, ${when}` : ''}`, chips, callout, buttons, figures, facts, denials, folderHint, errorText: textOf(d.errorText),
+  return { back: { label: name, title: BACK.title }, icon: look.icon, tone: look.tone, spin: running, title: when ? CT.detail.runTitleWhen({ when }) : CT.detail.runTitle,
+    label: CT.detail.runLabel({ name, when }), chips, callout, buttons, figures, facts, denials, folderHint, errorText: textOf(d.errorText),
     claudeError: textOf(d.claudeError), result, mcp, lock: review && denied };
 }
 
@@ -697,12 +704,12 @@ export function waitingDetailView(task, run, nowMs) {
   const name = isText(t.name) ? t.name : '';
   const scheduled = isText(r.scheduled) ? dayTime(r.scheduled, nowMs) : '';
   const catchUp = r.catchUp === true && scheduled !== '';
-  const title = catchUp ? `Eingereiht · Nachlauf für ${scheduled}` : r.manual === true ? `Eingereiht · ${TASKS_TEXTS.manual}` : scheduled ? `Eingereiht · ${scheduled}` : 'Eingereiht';
-  const facts = catchUp ? [{ label: 'Nachlauf für', value: scheduled }] : r.manual === true ? [{ label: 'Gestartet', value: TASKS_TEXTS.manual }]
-    : scheduled ? [{ label: 'Termin', value: scheduled }] : [];
-  const view = { back: { label: name, title: BACK.title }, icon: ICON.queued, tone: 'queued', title, label: `Eingereihter Lauf: ${name}`,
-    chips: [{ state: true, icon: ICON.queued, text: 'Eingereiht', tone: 'queued' }],
-    text: 'Der Lauf steht in der Schlange; es läuft immer nur ein Lauf auf einmal.', facts };
+  const title = catchUp ? CT.run.queuedFor({ when: scheduled }) : r.manual === true ? CT.run.queuedManual : scheduled ? CT.run.queuedAt({ when: scheduled }) : CT.run.waitingTitle;
+  const facts = catchUp ? [{ label: TT.fields.catchUp, value: scheduled }] : r.manual === true ? [{ label: TT.fields.started, value: TASKS_TEXTS.manual }]
+    : scheduled ? [{ label: TT.fields.scheduled, value: scheduled }] : [];
+  const view = { back: { label: name, title: BACK.title }, icon: ICON.queued, tone: 'queued', title, label: CT.run.queuedLabel({ name }),
+    chips: [{ state: true, icon: ICON.queued, text: CT.run.waitingTitle, tone: 'queued' }],
+    text: CT.run.queuedText, facts };
   // bei Vermerk ein Kasten mit dem Textknopf zum Prüf-Dialog; ohne Vermerk bleibt die Form wie in 1.4.0 (kein Schlüssel).
   if (t.needsReview === true) {
     view.callout = { level: 'warn', icon: TASK_ICONS.review, title: taskReviewTexts.callout.title,
@@ -724,16 +731,16 @@ export function taskMenuItems(task, actions) {
   const review = t.needsReview === true;
   // bei Vermerk „Auftrag prüfen …“ (kein „Aktivieren“); aktiv + Vermerk bleibt „Pausieren“ dahinter.
   const toggle = review ? [item('review', taskReviewTexts.entry.label, entryOf(actions, 'review')),
-    ...(t.active === false ? [] : [item('pause', 'Pausieren', entryOf(actions, 'pause'))])]
-    : [t.active === false ? item('activate', 'Aktivieren', entryOf(actions, 'pause')) : item('pause', 'Pausieren', entryOf(actions, 'pause'))];
+    ...(t.active === false ? [] : [item('pause', CT.detail.pause, entryOf(actions, 'pause'))])]
+    : [t.active === false ? item('activate', CT.detail.activate, entryOf(actions, 'pause')) : item('pause', CT.detail.pause, entryOf(actions, 'pause'))];
   return [
-    item('run-now', 'Jetzt starten', entryOf(actions, 'runNow'), { hint: 'Strg+Eingabe', shortcut: 'Control+Enter' }),
-    item('edit', 'Bearbeiten', entryOf(actions, 'edit')),
+    item('run-now', CT.detail.runNow, entryOf(actions, 'runNow'), { hint: CT.actions.runNowKey, shortcut: 'Control+Enter' }),
+    item('edit', CT.detail.edit, entryOf(actions, 'edit')),
     ...toggle,
     { kind: 'separator' },
-    item('reveal', 'Im Explorer zeigen', null),
+    item('reveal', CT.detail.reveal, null),
     { kind: 'separator' },
-    item('remove', 'Löschen …', entryOf(actions, 'remove'), { hint: 'Entf', shortcut: 'Delete' }),
+    item('remove', CT.detail.remove, entryOf(actions, 'remove'), { hint: TT.keys.remove, shortcut: 'Delete' }),
   ];
 }
 
@@ -750,13 +757,13 @@ export function runMenuItems(run, task, { actions = null, selected = false } = {
   const t = task && typeof task === 'object' ? task : {};
   const known = selected === true && actions && actions.continue && typeof actions.continue === 'object' ? actions.continue : null;
   const goOn = known ?? (r.state === 'running' ? { enabled: false, reason: CENTRAL_PAGE_TEXTS.continueRunning } : { enabled: true, reason: null });
-  const items = [{ id: 'continue', label: 'Im Gespräch fortsetzen', disabled: goOn.enabled === false, ...(goOn.enabled === false && isText(goOn.reason) ? { title: goOn.reason } : {}) }];
+  const items = [{ id: 'continue', label: CT.detail.goOn, disabled: goOn.enabled === false, ...(goOn.enabled === false && isText(goOn.reason) ? { title: goOn.reason } : {}) }];
   const allowE = selected === true ? entryOf(actions, 'allow') : null;
   if (t.needsReview !== true && (r.state === 'toolDenied' || (allowE && allowE.enabled === true))) {
     const locked = !!allowE && allowE.enabled === false;
-    items.push({ id: 'allow', label: 'Erlauben und erneut starten …', disabled: locked, ...(locked && isText(allowE.reason) ? { title: allowE.reason } : {}) });
+    items.push({ id: 'allow', label: CT.detail.allow, disabled: locked, ...(locked && isText(allowE.reason) ? { title: allowE.reason } : {}) });
   }
-  if (r.state === 'running') items.push({ id: 'stop', label: 'Stoppen', disabled: false });
+  if (r.state === 'running') items.push({ id: 'stop', label: CT.detail.stop, disabled: false });
   items.push({ kind: 'separator' }, toTask);
   return items;
 }
@@ -796,7 +803,7 @@ export function formFolderChips(state, { projects = [], columns = [] } = {}) {
 // ---------- Kurzform auf den Projektseiten ----------
 
 /** Satz der Kurzform, wenn der Umfang Aufgaben hat, aber keine Zeile (Mockup; Wortlaut der Ausführerzeile 4.3). */
-const DIGEST_NONE = 'Keine Aufgabe ist eingeplant.';
+const DIGEST_NONE = CT.digest.none;
 
 /**
  * Kurzform „Aufgaben“ (Vertrag im Kopf): höchstens drei Zeilen in fester Folge – zu prüfen, mit neuem Problem, nächster Lauf –, null
@@ -808,7 +815,7 @@ export function tasksDigest(state, scope, nowMs) {
   if (tasks.length === 0) return null;
   const rows = [];
   const review = tasks.filter(task => task.needsReview === true).length;
-  if (review > 0) rows.push({ id: 'review', icon: TASK_ICONS.review, tone: 'warn', text: `${review} zu prüfen` });
+  if (review > 0) rows.push({ id: 'review', icon: TASK_ICONS.review, tone: 'warn', text: CT.digest.review({ n: review }) });
   // „mit neuem Problem“: Aufgaben mit einem ungesehenen Lauf mit Problem – dieselbe Regel wie der Punkt am Reiter
   // (unseenProblem); Symbol und Ton des jüngsten dieser Läufe.
   let problems = 0;
@@ -828,7 +835,7 @@ export function tasksDigest(state, scope, nowMs) {
   }
   if (problems > 0) {
     const shown = runLook(newest.state);
-    rows.push({ id: 'problem', icon: shown.icon, tone: shown.tone, text: `${problems} mit neuem Problem` });
+    rows.push({ id: 'problem', icon: shown.icon, tone: shown.tone, text: CT.digest.problem({ n: problems }) });
   }
   // Nächster Lauf: frühester erster Termin der aktiven Aufgaben (nextRunOf); Gleichstand nach Name ohne Groß-/Kleinschreibung, dann id.
   const next = tasks.filter(isActive)
@@ -837,8 +844,8 @@ export function tasksDigest(state, scope, nowMs) {
     .map(entry => ({ ...entry, ms: toMs(entry.iso), name: lower(entry.task.name) }))
     .sort((a, b) => a.ms - b.ms || compareText(a.name, b.name) || compareText(a.task.id, b.task.id))[0] ?? null;
   if (next) {
-    const name = isText(next.task.name) ? `: ${next.task.name}` : '';
-    rows.push({ id: 'next', icon: TASK_ICONS.active, tone: 'accent', text: `Nächster Lauf ${dayTime(next.iso, nowMs)}${name}` });
+    const name = isText(next.task.name) ? next.task.name : '';
+    rows.push({ id: 'next', icon: TASK_ICONS.active, tone: 'accent', text: CT.digest.next({ when: dayTime(next.iso, nowMs), name }) });
   }
   // auch der Satz ohne Zeile trägt den Kalender, leise (dritte Textfarbe), damit die Karte dieselbe Zeilenform behält.
   if (rows.length === 0) rows.push({ id: 'none', icon: TASK_ICONS.active, tone: 'muted', text: DIGEST_NONE });

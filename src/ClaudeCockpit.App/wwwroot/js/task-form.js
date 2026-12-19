@@ -1,5 +1,5 @@
 // task-form.js – Formular des Fensters „Aufgaben“ und „Erlauben und erneut starten“
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 
 import { el, onPress, setText, setAttr, dropAttr, setHidden, setData, scrollWithin } from './dom.js';
 import { windowKeyAction } from './cockpit-keys.js';
@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { createReviewPanel } from './task-review.js';
 import { taskReviewTexts } from './texts/task-review.js';
 import { taskRulesTexts } from './texts/task-rules.js';
+import { taskFormTexts as T } from './texts/task-form.js';
 import {
   APPROVAL_CHOICES, SCHEDULE_KINDS, WEEKDAY_CHOICES, broadFromDenials, daysShortcut, draftFromTask, draftKey, emptyDraft, hintTexts,
   hintsFromDenials, inheritedFor, intervalOf, kindFields, needsConfirm, previewView, rulesFromDenials, ruleCheckList, scheduleCheck, scheduleFromFields, switchKind,
@@ -22,30 +23,29 @@ export const FORM_SAVE_TIMEOUT_MS = 10000;
 const FIELD_ORDER = ['name', 'prompt', 'folder', 'schedule', 'model', 'effort', 'approval', 'allowedTools', 'maxBudgetUsd', 'maxMinutes',
   'toastOnDone', 'active'];
 const INTERACTIVE = new Set(['BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'LABEL', 'A', 'SUMMARY']);
-const PREFILL_NOTE = 'Claude führt die Planung in dieser Sitzung weiter aus, bis du sie dort beendest (z. B. ‚beende den Loop‘) – sonst läuft beides.';
-const PREFILL_WAITING = 'Ein Vorschlag von Claude wartet („Als Aufgabe behalten“) – er öffnet sich, sobald du dieses Formular speicherst oder abbrichst.';
-const NO_ANSWER = 'Keine Antwort vom Cockpit – bitte erneut speichern.';
+const PREFILL_NOTE = T.messages.prefillNote;
+const PREFILL_WAITING = T.messages.prefillWaiting;
+const NO_ANSWER = T.messages.noAnswer;
 const REVIEW_LOCK = taskReviewTexts.entry.lock; // der Grund verweist auf „Auftrag prüfen …“
 /** Höchstzahl der Regeln in einer Anfrage task-rule-check (der Host verwirft sonst die ganze Nachricht; WebMessages.ReadTaskRules). */
 const RULE_CHECK_MAX = 100;
-const INHERITED_NO_FOLDER = 'bei dir: unbekannt, bis ein Ordner eingetragen ist';
-const INHERITED_LATER = 'was bei dir gilt, zeigt die Aufgabe nach dem Speichern';
+const INHERITED_NO_FOLDER = T.hints.inheritedNoFolder;
+const INHERITED_LATER = T.hints.inheritedLater;
 
-const PROMPT_HINT = 'Text an Claude wie eine Eingabe im Terminal (auch /skill-name); mindestens zwei Wörter, höchstens 8000 Zeichen.';
+const PROMPT_HINT = T.hints.prompt;
 
 /** Vier Gruppen der Felder: so steht das Formular im Fenster und in der Zentrale. */
 export const FORM_GROUPS = Object.freeze([
-  Object.freeze({ title: 'Aufgabe', fields: Object.freeze(['name', 'prompt', 'folder']) }),
-  Object.freeze({ title: 'Takt', fields: Object.freeze(['schedule']) }),
-  Object.freeze({ title: 'Claude', fields: Object.freeze(['model', 'effort', 'approval', 'allowedTools']) }),
-  Object.freeze({ title: 'Grenzen und Meldungen', fields: Object.freeze(['maxBudgetUsd', 'maxMinutes', 'toastOnDone', 'active']) }),
+  Object.freeze({ title: T.groups.task, fields: Object.freeze(['name', 'prompt', 'folder']) }),
+  Object.freeze({ title: T.groups.schedule, fields: Object.freeze(['schedule']) }),
+  Object.freeze({ title: T.groups.claude, fields: Object.freeze(['model', 'effort', 'approval', 'allowedTools']) }),
+  Object.freeze({ title: T.groups.limits, fields: Object.freeze(['maxBudgetUsd', 'maxMinutes', 'toastOnDone', 'active']) }),
 ]);
 
 const str = v => (typeof v === 'string' ? v : '');
 
 /** Satz über den Regeln von „Erlauben …“ im Fenster (texts.allowIntro ersetzt ihn). */
-const ALLOW_INTRO = 'Claude hat diese Werkzeuge abgelehnt. Prüfe die vorgeschlagenen Regeln und passe sie an – '
-  + 'erst „Übernehmen und erneut starten“ trägt die gewählten bei „Erlaubte Werkzeuge“ der Aufgabe ein und reiht einen neuen Lauf ein.';
+const ALLOW_INTRO = T.allow.intro;
 const textOr = (value, fallback) => (typeof value === 'string' && value !== '' ? value : fallback);
 
 /** Aussehen und Wortlaut: Standard = das Fenster „Aufgaben“. */
@@ -59,13 +59,13 @@ function lookOf(look) {
     chip: textOr(l.chipClass, 'button'), // Chips der Vorschläge
     textButton: textOr(l.textButtonClass, 'button'), // „werktags“, „Weitere Regel“ (Zentrale wb-linkbtn)
     confirmClass: textOr(l.confirmClass, ''),
-    keysSave: textOr(keys.save, 'Strg+Enter speichert · Esc bricht ab'),
-    keysAllow: textOr(keys.allow, 'Strg+Enter übernimmt · Esc bricht ab'),
-    lineHint: textOr(l.lineHint, 'Enter beginnt eine neue Zeile.'),
+    keysSave: textOr(keys.save, T.keys.save),
+    keysAllow: textOr(keys.allow, T.keys.allow),
+    lineHint: textOr(l.lineHint, T.hints.lineEnter),
     reviewLock: textOr(l.reviewLock, REVIEW_LOCK),
-    editTitle: name => `Aufgabe „${name}“ bearbeiten`,
-    addRule: textOr(words.addRule, 'Weitere Regel'),
-    folderLabel: textOr(words.folderLabel, 'Ordner anderer Aufgaben:'), // Vorsatz der Ordner-Chips
+    editTitle: name => T.titles.edit({ name }),
+    addRule: textOr(words.addRule, T.buttons.addRule),
+    folderLabel: textOr(words.folderLabel, T.messages.foldersLabel), // Vorsatz der Ordner-Chips
     ruleFrom: typeof words.ruleFrom === 'function' ? words.ruleFrom : null,
     selectIcon: l.selectIcon === true, // Fenster „Aufgaben“: ein Pfeil hinter den zwei Auswahlfeldern
     allowIntro: textOr(words.allowIntro, ALLOW_INTRO), // Satz über den Regeln von „Erlauben …“
@@ -262,16 +262,16 @@ export function createTaskForm(api) {
   const startTimeInput = input('tk-f-startTime', { type: 'time' });
   const timesInput = input('tk-f-times', { mono: true });
   const dayOfMonthSelect = el('select', { className: cx('tk-fselect'), attrs: { id: 'tk-f-dayOfMonth' } },
-    ...Array.from({ length: 31 }, (_, i) => el('option', { text: `${i + 1}.`, attrs: { value: String(i + 1) } })),
-    el('option', { text: 'letzter Tag', attrs: { value: 'last' } }));
+    ...Array.from({ length: 31 }, (_, i) => el('option', { text: T.ordinalDay({ n: i + 1 }), attrs: { value: String(i + 1) } })),
+    el('option', { text: T.fields.lastDay, attrs: { value: 'last' } }));
   const startDateLabel = label('', 'tk-f-startDate-label', 'tk-f-startDate');
   const startDateInput = input('tk-f-startDate', { type: 'date' });
   const onceDateInput = input('tk-f-onceDate', { type: 'date' });
   const onceTimeInput = input('tk-f-onceTime', { type: 'time' });
   const cronInput = input('tk-f-cron', { mono: true });
   const dayBoxes = new Map();
-  const workdaysButton = el('button', { className: `${look.textButton} ${cx('tk-fsmall')}`, text: 'werktags', attrs: { type: 'button', id: 'tk-f-workdays',
-    title: 'Montag bis Freitag wählen' } });
+  const workdaysButton = el('button', { className: `${look.textButton} ${cx('tk-fsmall')}`, text: T.fields.workdays, attrs: { type: 'button', id: 'tk-f-workdays',
+    title: T.fields.workdaysTitle } });
 
   const sub = (uses, ...children) => el('div', { className: cx('tk-ffield tk-ffield--sub'), dataset: { uses } }, ...children);
   const subHint = (id, text, control) => {
@@ -281,19 +281,19 @@ export function createTaskForm(api) {
   };
   const subs = [
     { name: 'interval', wrap: sub('interval', intervalLabel, intervalInput) },
-    { name: 'startTime', wrap: sub('startTime', label('ab Uhrzeit', null, 'tk-f-startTime'), startTimeInput) },
-    { name: 'times', wrap: sub('times', label('Uhrzeit(en)', null, 'tk-f-times'), timesInput,
-      subHint('tk-f-times-hint', 'eine oder mehrere, z. B. 09:00 oder 09:00, 15:00', timesInput)) },
-    { name: 'dayOfMonth', wrap: sub('dayOfMonth', label('Tag im Monat', null, 'tk-f-dayOfMonth'), selectBox(dayOfMonthSelect),
-      subHint('tk-f-dayOfMonth-hint', 'Fehlt der Tag in einem Monat, gilt der letzte.', dayOfMonthSelect)) },
+    { name: 'startTime', wrap: sub('startTime', label(T.fields.startTime, null, 'tk-f-startTime'), startTimeInput) },
+    { name: 'times', wrap: sub('times', label(T.fields.times, null, 'tk-f-times'), timesInput,
+      subHint('tk-f-times-hint', T.hints.times, timesInput)) },
+    { name: 'dayOfMonth', wrap: sub('dayOfMonth', label(T.fields.dayOfMonth, null, 'tk-f-dayOfMonth'), selectBox(dayOfMonthSelect),
+      subHint('tk-f-dayOfMonth-hint', T.hints.dayOfMonth, dayOfMonthSelect)) },
     { name: 'startDate', wrap: sub('startDate', startDateLabel, startDateInput) },
-    { name: 'onceDate', wrap: sub('onceDate', label('Datum', null, 'tk-f-onceDate'), onceDateInput) },
-    { name: 'onceTime', wrap: sub('onceTime', label('Uhrzeit', null, 'tk-f-onceTime'), onceTimeInput) },
-    { name: 'cron', wrap: sub('cron', label('Cron-Ausdruck', null, 'tk-f-cron'), cronInput,
-      subHint('tk-f-cron-hint', '5 Felder: Minute Stunde Tag Monat Wochentag (0 und 7 = Sonntag), z. B. 0 15 * * 1-5; zwischen zwei Terminen mindestens 1 Stunde.', cronInput)) },
+    { name: 'onceDate', wrap: sub('onceDate', label(T.fields.onceDate, null, 'tk-f-onceDate'), onceDateInput) },
+    { name: 'onceTime', wrap: sub('onceTime', label(T.fields.onceTime, null, 'tk-f-onceTime'), onceTimeInput) },
+    { name: 'cron', wrap: sub('cron', label(T.fields.cron, null, 'tk-f-cron'), cronInput,
+      subHint('tk-f-cron-hint', T.hints.cron, cronInput)) },
   ];
   const daysSet = el('fieldset', { className: cx('tk-fdays'), attrs: { id: 'tk-f-days' }, dataset: { uses: 'days' } },
-    el('legend', { className: cx('tk-ffield__label'), text: 'Wochentage' }),
+    el('legend', { className: cx('tk-ffield__label'), text: T.fields.days }),
     ...WEEKDAY_CHOICES.map(day => {
       const box = el('input', { attrs: { type: 'checkbox', id: `tk-f-day-${day.value}`, 'aria-label': day.label } });
       dayBoxes.set(day.value, box);
@@ -310,9 +310,9 @@ export function createTaskForm(api) {
     previewDescribe, previewNext, previewNote, scheduleError);
   baseDescribedBy.set(kindSelect, ['tk-f-preview']);
   const scheduleSet = el('fieldset', { className: cx('tk-ffield tk-ffield--wide tk-fsched'), attrs: { id: 'tk-f-schedule' }, dataset: { field: 'schedule' } },
-    el('legend', { className: cx('tk-ffield__label'), text: 'Takt' }),
+    el('legend', { className: cx('tk-ffield__label'), text: T.fields.schedule }),
     el('div', { className: cx('tk-fsched__row') },
-      el('div', { className: cx('tk-ffield tk-ffield--sub') }, label('Art', null, 'tk-f-kind'), selectBox(kindSelect)),
+      el('div', { className: cx('tk-ffield tk-ffield--sub') }, label(T.fields.kind, null, 'tk-f-kind'), selectBox(kindSelect)),
       ...subs.filter(s => s.name !== 'days').map(s => s.wrap)),
     daysSet,
     previewEl);
@@ -323,7 +323,7 @@ export function createTaskForm(api) {
   const inheritedEl = el('span', { className: cx('tk-fchoice__mode'), attrs: { id: 'tk-f-inherited' } });
   const approvalError = errorSlot('tk-f-approval-error');
   const approvalSet = el('fieldset', { className: cx('tk-ffield tk-ffield--wide tk-fchoices'), attrs: { id: 'tk-f-approval' }, dataset: { field: 'approval' } },
-    el('legend', { className: cx('tk-ffield__label'), text: 'Freigabemodus' }),
+    el('legend', { className: cx('tk-ffield__label'), text: T.fields.approval }),
     ...APPROVAL_CHOICES.map(choice => {
       const id = `tk-f-approval-${choice.value}`;
       const radio = el('input', { attrs: { type: 'radio', name: 'tk-f-approval', id, value: choice.value } });
@@ -337,28 +337,25 @@ export function createTaskForm(api) {
     approvalError);
   register('approval', [...approvalRadios.values()], approvalError, approvalSet);
 
-  const toast = checkField('toastOnDone', 'Toast auch bei „fertig“', 'Sonst meldet sich ein Lauf nur, wenn etwas nicht geklappt hat.');
-  const active = checkField('active', 'Aktiv', 'Aus = pausiert: keine Läufe und kein Nachholen.');
+  const toast = checkField('toastOnDone', T.fields.toastOnDone, T.hints.toastOnDone);
+  const active = checkField('active', T.fields.active, T.hints.active);
 
-  const saveButton = button('Speichern', 'tk-f-save', true);
-  const cancelButton = button('Abbrechen', 'tk-f-cancel');
+  const saveButton = button(T.buttons.save, 'tk-f-save', true);
+  const cancelButton = button(T.buttons.cancel, 'tk-f-cancel');
   // Die Felder in der Folge FIELD_ORDER, in den vier Gruppen von FORM_GROUPS.
   const wraps = {
-    name: field('name', 'Name', nameInput, { wide: true }),
-    prompt: field('prompt', 'Auftrag', promptInput, { wide: true, hints: [{ text: `${PROMPT_HINT} ${look.lineHint}` }] }),
-    folder: field('folder', 'Ordner', folderInput, { wide: true, extra: [folderChips], hints: [
-      { text: 'Läufe vertrauen diesem Ordner ohne Nachfrage.', tone: 'warn' },
-      { text: 'Lokaler Pfad mit Laufwerksbuchstaben, z. B. C:\\Projekte\\Beispiel.' }] }),
+    name: field('name', T.fields.name, nameInput, { wide: true }),
+    prompt: field('prompt', T.fields.prompt, promptInput, { wide: true, hints: [{ text: `${PROMPT_HINT} ${look.lineHint}` }] }),
+    folder: field('folder', T.fields.folder, folderInput, { wide: true, extra: [folderChips], hints: [
+      { text: T.hints.folderTrust, tone: 'warn' },
+      { text: T.hints.folderLocal }] }),
     schedule: scheduleSet,
-    model: field('model', 'Modell', modelInput, { extra: [modelChips], hints: [{ text: 'Leer = Claudes Standard; sonst ein Wert für --model.' }] }),
-    effort: field('effort', 'Effort', effortInput, { extra: [effortChips], hints: [{ text: 'Leer = dein Standard; sonst ein Wert für --effort.' }] }),
+    model: field('model', T.fields.model, modelInput, { extra: [modelChips], hints: [{ text: T.hints.model }] }),
+    effort: field('effort', T.fields.effort, effortInput, { extra: [effortChips], hints: [{ text: T.hints.effort }] }),
     approval: approvalSet,
-    allowedTools: field('allowedTools', 'Erlaubte Werkzeuge', toolsInput, { wide: true, extra: [toolsHints], hints: [{ text: 'Eine Regel je Zeile für --allowedTools, z. B. '
-      + 'WebSearch, WebFetch(domain:example.com) oder Bash(git log *). Leer = nur, was keiner Freigabe bedarf oder in deinen '
-      + 'Einstellungen erlaubt ist.' }] }),
-    maxBudgetUsd: field('maxBudgetUsd', 'Höchstkosten je Lauf ($)', budgetInput, { hints: [{ text: 'Leer = keine Grenze; z. B. 1,50. Claude beendet '
-      + 'den Lauf, wenn die Kosten den Betrag erreichen.' }] }),
-    maxMinutes: field('maxMinutes', 'Höchstdauer (Minuten)', minutesInput, { hints: [{ text: '5–240; danach beendet das Cockpit den Lauf.' }] }),
+    allowedTools: field('allowedTools', T.fields.allowedTools, toolsInput, { wide: true, extra: [toolsHints], hints: [{ text: T.hints.allowedTools }] }),
+    maxBudgetUsd: field('maxBudgetUsd', T.fields.maxBudgetUsd, budgetInput, { hints: [{ text: T.hints.maxBudgetUsd }] }),
+    maxMinutes: field('maxMinutes', T.fields.maxMinutes, minutesInput, { hints: [{ text: T.hints.maxMinutes }] }),
     toastOnDone: toast.wrap,
     active: active.wrap,
   };
@@ -427,14 +424,13 @@ export function createTaskForm(api) {
   allowConfirmRow.hidden = true;
   const allowKnown = el('p', { className: cx('tk-ffield__hint'), attrs: { id: 'tk-a-known' } });
   const addButton = el('button', { className: `${look.textButton} ${cx('tk-fsmall')}`, text: look.addRule, attrs: { type: 'button', id: 'tk-a-add' } });
-  const applyButton = button('Übernehmen und erneut starten', 'tk-a-apply', true);
-  const allowCancel = button('Abbrechen', 'tk-a-cancel');
+  const applyButton = button(T.buttons.apply, 'tk-a-apply', true);
+  const allowCancel = button(T.buttons.cancel, 'tk-a-cancel');
   const allowBody = el('div', { className: cx('tk-fbody') },
     el('div', { className: cx('tk-fgrid tk-fgrid--single') },
       allowTaskEl,
       el('p', { className: cx('tk-fintro'), text: look.allowIntro }),
-      hint('tk-a-breadth', 'Ein Werkzeugname allein erlaubt das ganze Werkzeug; Bash(git *) erlaubt jeden Befehl, der mit git beginnt. '
-        + 'Enger wird eine Regel mit mehr Text in der Klammer, z. B. Bash(git log *).', 'warn'),
+      hint('tk-a-breadth', T.allow.breadth, 'warn'),
       allowSuggestTitle,
       allowRowsEl,
       allowBroadTitle,
@@ -446,7 +442,7 @@ export function createTaskForm(api) {
       allowConfirmRow,
       allowKnown));
   const allowPanel = el('div', { className: cx('tk-fpanel'), attrs: panelAttrs('tk-a-panel', { 'aria-labelledby': 'tk-a-title', 'aria-describedby': 'tk-a-task' }) },
-    el('header', { className: cx('tk-fhead') }, el('h2', { className: cx('tk-fhead__title'), text: 'Erlauben und erneut starten', attrs: { id: 'tk-a-title' } }),
+    el('header', { className: cx('tk-fhead') }, el('h2', { className: cx('tk-fhead__title'), text: T.titles.allow, attrs: { id: 'tk-a-title' } }),
       el('p', { className: cx('tk-fhead__keys'), text: look.keysAllow })),
     allowLockEl,
     allowNotice,
@@ -472,13 +468,13 @@ export function createTaskForm(api) {
 
   // ---------- Rückfrage „Änderungen verwerfen?“ ----------
 
-  const discardYes = button('Verwerfen', 'tk-f-discard-yes');
-  const discardNo = button('Weiter bearbeiten', 'tk-f-discard-no', true);
+  const discardYes = button(T.dialogs.discard, 'tk-f-discard-yes');
+  const discardNo = button(T.dialogs.keepEditing, 'tk-f-discard-no', true);
   const discardEl = el('div', { className: cx('tk-fconfirm'), attrs: { id: 'tk-f-discard', role: 'alertdialog', 'aria-modal': 'true',
     'aria-labelledby': 'tk-f-discard-title', 'aria-describedby': 'tk-f-discard-text' } },
     el('div', { className: cx('tk-confirm__box') + (look.confirmClass ? ` ${look.confirmClass}` : '') }, // look.confirmClass: Glas der Zentrale
-      el('h2', { className: cx('tk-confirm__title'), text: 'Änderungen verwerfen?', attrs: { id: 'tk-f-discard-title' } }),
-      el('p', { className: cx('tk-confirm__text'), text: 'Deine Eingaben in diesem Formular gehen verloren.', attrs: { id: 'tk-f-discard-text' } }),
+      el('h2', { className: cx('tk-confirm__title'), text: T.dialogs.discardTitle, attrs: { id: 'tk-f-discard-title' } }),
+      el('p', { className: cx('tk-confirm__text'), text: T.dialogs.discardText, attrs: { id: 'tk-f-discard-text' } }),
       el('div', { className: cx('tk-confirm__buttons') }, discardYes, discardNo)));
   discardEl.hidden = true;
 
@@ -641,7 +637,7 @@ export function createTaskForm(api) {
     for (const s of subs) setHidden(s.wrap, !uses.includes(s.name));
     const range = intervalOf(kind);
     setText(intervalLabel, range ? range.label : '');
-    setText(startDateLabel, kind === 'everyHours' ? 'ab Datum (leer = heute)' : 'Startdatum (leer = heute)');
+    setText(startDateLabel, kind === 'everyHours' ? T.fields.startDateEveryHours : T.fields.startDate);
   }
 
   function writeSchedule(s) {
@@ -714,7 +710,7 @@ export function createTaskForm(api) {
     const nodes = values.map(item => {
       const value = typeof item === 'string' ? item : item.value;
       const shown = typeof item === 'string' ? item : item.label;
-      const chip = el('button', { className: `${look.chip} ${cx('tk-fchip')}`, text: shown, attrs: { type: 'button', title: `„${value}“ übernehmen` } });
+      const chip = el('button', { className: `${look.chip} ${cx('tk-fchip')}`, text: shown, attrs: { type: 'button', title: T.messages.chipTitle({ value }) } });
       onPress(chip, () => {
         control.value = value;
         fieldChanged(key);
@@ -735,7 +731,7 @@ export function createTaskForm(api) {
   function renderPreview(view, field = null) {
     const error = view && typeof view.error === 'string' && view.error !== '' ? view.error : null;
     const describeText = error ? '' : str(view && view.describe);
-    const nextText = !error && view && Array.isArray(view.next) && view.next.length > 0 ? `Nächste Termine: ${view.next.join(' · ')}` : '';
+    const nextText = !error && view && Array.isArray(view.next) && view.next.length > 0 ? T.messages.nextTimes({ list: view.next.join(' · ') }) : '';
     const noteText = !error && view ? str(view.note) : '';
     setText(previewDescribe, describeText);
     setHidden(previewDescribe, describeText === '');
@@ -907,7 +903,7 @@ export function createTaskForm(api) {
     saveBusy = on;
     if (on) setAttr(saveButton, 'aria-disabled', 'true');
     else dropAttr(saveButton, 'aria-disabled');
-    setText(saveButton, on ? 'Speichert …' : 'Speichern');
+    setText(saveButton, on ? T.buttons.saving : T.buttons.save);
   }
 
   function stopSaveTimer() {
@@ -956,7 +952,7 @@ export function createTaskForm(api) {
     const { name, form } = entry;
     if (mode === 'form' && form === formSeq) close({ refocus: false });
     if (message && typeof message.taskId === 'string' && message.taskId !== '' && typeof api.selectTask === 'function') api.selectTask(message.taskId);
-    notice(`Aufgabe „${name}“ gespeichert.`);
+    notice(T.messages.saved({ name }));
   });
 
   api.on('task-save-errors', message => {
@@ -969,7 +965,7 @@ export function createTaskForm(api) {
       return;
     }
     const first = Object.values(errors).find(text => typeof text === 'string' && text !== '');
-    notice(`Aufgabe „${name}“ nicht gespeichert${first ? `: ${first}` : '.'}`);
+    notice(first ? T.messages.notSavedWhy({ name, reason: first }) : T.messages.notSaved({ name }));
   });
 
   api.on('tasks-state', () => {
@@ -1086,21 +1082,21 @@ export function createTaskForm(api) {
    */
   function addAllowRow(item, kind = 'own') {
     const i = allowRows.length;
-    const take = el('input', { attrs: { type: 'checkbox', id: `tk-a-take-${i}`, 'aria-label': `Regel ${i + 1} übernehmen` } });
+    const take = el('input', { attrs: { type: 'checkbox', id: `tk-a-take-${i}`, 'aria-label': T.allow.takeRule({ n: i + 1 }) } });
     take.checked = item.take === true;
     const ruleInput = input(`tk-a-rule-${i}`, { mono: true });
-    setAttr(ruleInput, 'aria-label', `Regel ${i + 1}`);
+    setAttr(ruleInput, 'aria-label', T.allow.ruleN({ n: i + 1 }));
     ruleInput.value = item.rule;
     const fromText = look.ruleFrom && item.from.length > 0 ? str(look.ruleFrom(item)) // Zentrale: „aus: ‹Werkzeug›“
-      : item.from.length > 0 ? `abgelehnt: ${item.from.join('; ')}${item.known ? ' · schon erlaubt' : ''}`
-        : item.known ? 'schon erlaubt' : 'von dir ergänzt';
+      : item.from.length > 0 ? (item.known ? T.allow.deniedKnown : T.allow.denied)({ list: item.from.join('; ') })
+        : item.known ? T.allow.known : T.allow.own;
     const from = el('p', { className: cx('tk-arule__from'), text: fromText, attrs: { id: `tk-a-rule-${i}-from` } });
     const err = errorSlot(`tk-a-rule-${i}-error`);
     const hints = el('div', { className: cx('tk-arule__hints'), attrs: { id: `tk-a-rule-${i}-hints` } });
     hints.hidden = true;
     const section = Object.hasOwn(allowLists, kind) ? kind : 'own';
     const li = el('li', { className: cx('tk-arule'), dataset: { kind: section } },
-      el('label', { className: cx('tk-fcheck tk-arule__take'), attrs: { for: `tk-a-take-${i}` } }, take, el('span', { text: 'übernehmen' })),
+      el('label', { className: cx('tk-fcheck tk-arule__take'), attrs: { for: `tk-a-take-${i}` } }, take, el('span', { text: T.allow.take })),
       ruleInput, from, err, hints);
     allowLists[section].append(li);
     const row = { take, input: ruleInput, from, err, hints, hintsKey: null, li, kind: section };
@@ -1302,7 +1298,7 @@ export function createTaskForm(api) {
     // Der Host hängt die gewählten Regeln an die schon erlaubten an und lässt höchstens 100 zu.
     const known = Array.isArray(allowTask.allowedTools) ? allowTask.allowedTools : [];
     if (new Set([...known, ...rules]).size > 100) {
-      showNotice(allowNotice, 'Höchstens 100 Regeln.', 'warn');
+      showNotice(allowNotice, T.allow.tooMany, 'warn');
       return;
     }
     // fehlt ein Hinweis, erst warten; braucht die Wahl den Haken, nie ohne ihn.
@@ -1326,7 +1322,7 @@ export function createTaskForm(api) {
     if (auto) fields.approval = 'auto';
     send('task-allow', fields);
     close();
-    notice(auto ? taskRulesTexts.allow.requestedAuto({ name }) : `„Erlauben und erneut starten“ für „${name}“ angefordert.`);
+    notice(auto ? taskRulesTexts.allow.requestedAuto({ name }) : T.allow.requested({ name }));
   }
 
   allowPanel.addEventListener('input', ev => {
@@ -1410,12 +1406,12 @@ export function createTaskForm(api) {
       }
     } else if (request.mode === 'prefill' && request.task && typeof request.task === 'object') {
       draft = draftFromTask({ ...request.task, id: null });
-      title = 'Neue Aufgabe aus Claudes Planung';
+      title = T.titles.prefill;
       intro = [PREFILL_NOTE, str(request.note)].filter(Boolean).join(' ');
     } else {
       // Ordner dieses Cockpits, leer in der Zentrale; request.folder (Zentrale: Ordner des Umfangs) geht vor.
       draft = emptyDraft(typeof request.folder === 'string' && request.folder !== '' ? request.folder : cockpitFolderOf());
-      title = 'Neue Aufgabe';
+      title = T.titles.newTask;
     }
     formSeq += 1;
     currentId = draft.id;
@@ -1428,8 +1424,8 @@ export function createTaskForm(api) {
     setBusy(false);
     fillChips(folderChips, folderOffer(tasks), folderInput, 'folder', look.folderLabel);
     const hostSuggestions = suggestionsOf();
-    fillChips(modelChips, valueSuggestions(tasks, 'model', 20, hostSuggestions.models), modelInput, 'model', 'Vorschläge:');
-    fillChips(effortChips, valueSuggestions(tasks, 'effort', 20, hostSuggestions.efforts), effortInput, 'effort', 'Vorschläge:');
+    fillChips(modelChips, valueSuggestions(tasks, 'model', 20, hostSuggestions.models), modelInput, 'model', T.messages.chipsLabel);
+    fillChips(effortChips, valueSuggestions(tasks, 'effort', 20, hostSuggestions.efforts), effortInput, 'effort', T.messages.chipsLabel);
     previewInherited = null;
     previewSent = 0;
     previewGot = 0;
@@ -1463,7 +1459,7 @@ export function createTaskForm(api) {
     mode = 'allow';
     const runId = detail && typeof detail.runId === 'string' && detail.runId !== '' ? detail.runId : null;
     allowTask = { id: task.id, name: str(task.name), allowedTools: existing, runId };
-    setText(allowTaskEl, `Aufgabe „${allowTask.name}“`);
+    setText(allowTaskEl, T.allow.task({ name: allowTask.name }));
     allowHints = hintsFromDenials(denials);
     // „Auto“ nur, wenn die Aufgabe ihn nicht schon hat; „Auto“ und Haken nie vorgewählt, kein Warten von früher.
     allowAutoOffered = task.approval !== 'auto';
@@ -1481,7 +1477,7 @@ export function createTaskForm(api) {
     if (allowRows.length === 0) addAllowRow({ rule: '', from: [], known: false, take: true }, 'own');
     syncAllowSections();
     setHidden(allowFolderNote, !denials.some(x => x && typeof x === 'object' && x.folderChange === true));
-    setText(allowKnown, existing.length > 0 ? `Schon erlaubt: ${existing.join(', ')}` : '');
+    setText(allowKnown, existing.length > 0 ? T.allow.knownList({ list: existing.join(', ') }) : '');
     setHidden(allowKnown, existing.length === 0);
     hideNotice(allowNotice);
     resetAllowLock();

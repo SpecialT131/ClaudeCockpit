@@ -1,7 +1,8 @@
 // CronExpression.cs – Cron-Ausdruck mit fünf Feldern: zerlegen, prüfen und den nächsten Termin in Wanduhrzeit finden
-// Stand: 2026-11-17
+// Stand: 2026-12-18
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -45,22 +46,22 @@ public sealed class CronExpression
     /// <summary>Wochentage des Feldes „Wochentag“ (Sonntag = 0 zuerst).</summary>
     internal IEnumerable<DayOfWeek> WeekdayValues => Indices(_weekdays).Select(i => (DayOfWeek)i);
 
-    /// <summary>Zerlegt und prüft <paramref name="text"/>; bei Fehler ist <paramref name="error"/> ein deutscher Satz,
+    /// <summary>Zerlegt und prüft <paramref name="text"/>; bei Fehler ist <paramref name="error"/> ein Satz in der Sprache des Prozesses,
     /// der das Feld nennt.</summary>
     public static bool TryParse(string text, [NotNullWhen(true)] out CronExpression? cron, [NotNullWhen(false)] out string? error)
     {
         cron = null;
+        var texts = TaskCheckTexts.Current;
         if (string.IsNullOrWhiteSpace(text))
         {
-            error = "Der Cron-Ausdruck ist leer.";
+            error = texts.CronEmpty;
             return false;
         }
 
         var fields = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (fields.Length != 5)
         {
-            error = "Ein Cron-Ausdruck hat genau 5 Felder (Minute, Stunde, Tag im Monat, Monat, Wochentag), "
-                + $"dieser hat {fields.Length}.";
+            error = texts.CronFieldCount(fields.Length);
             return false;
         }
 
@@ -69,11 +70,11 @@ public sealed class CronExpression
         var days = new bool[32];
         var months = new bool[13];
         var weekdays = new bool[8];
-        error = ParseField(fields[0], "Minute", 0, 59, minutes)
-            ?? ParseField(fields[1], "Stunde", 0, 23, hours)
-            ?? ParseField(fields[2], "Tag im Monat", 1, 31, days)
-            ?? ParseField(fields[3], "Monat", 1, 12, months)
-            ?? ParseField(fields[4], "Wochentag", 0, 7, weekdays);
+        error = ParseField(fields[0], texts.CronFieldName(0), 0, 59, minutes)
+            ?? ParseField(fields[1], texts.CronFieldName(1), 0, 23, hours)
+            ?? ParseField(fields[2], texts.CronFieldName(2), 1, 31, days)
+            ?? ParseField(fields[3], texts.CronFieldName(3), 1, 12, months)
+            ?? ParseField(fields[4], texts.CronFieldName(4), 0, 7, weekdays);
         if (error is not null)
             return false;
 
@@ -130,10 +131,11 @@ public sealed class CronExpression
 
     private static string? ParseField(string text, string name, int min, int max, bool[] set)
     {
+        var texts = TaskCheckTexts.Current;
         foreach (var item in text.Split(','))
         {
             if (item.Length == 0)
-                return $"Feld „{name}“: leerer Eintrag in „{text}“.";
+                return texts.CronEmptyItem(name, text);
 
             var slash = item.IndexOf('/');
             var rangeText = slash < 0 ? item : item[..slash];
@@ -153,7 +155,7 @@ public sealed class CronExpression
                         return single;
                     high = low;
                     if (slash >= 0)
-                        return $"Feld „{name}“: Ein Schritt braucht „*“ oder einen Bereich davor („{item}“).";
+                        return texts.CronStepNeedsRange(name, item);
                 }
                 else
                 {
@@ -164,7 +166,7 @@ public sealed class CronExpression
                     if (to is not null)
                         return to;
                     if (low > high)
-                        return $"Feld „{name}“: Der Bereich „{rangeText}“ läuft rückwärts.";
+                        return texts.CronRangeBackwards(name, rangeText);
                 }
             }
 
@@ -174,7 +176,7 @@ public sealed class CronExpression
                 var stepText = item[(slash + 1)..];
                 var widest = max - min + 1;
                 if (!TryDigits(stepText, out step) || step < 1 || step > widest)
-                    return $"Feld „{name}“: Der Schritt „{stepText}“ muss eine Zahl von 1 bis {widest} sein.";
+                    return texts.CronStepRange(name, stepText, widest);
             }
 
             for (var v = low; v <= high; v += step)
@@ -186,16 +188,17 @@ public sealed class CronExpression
     private static string? Number(string text, string name, int min, int max, out int value)
     {
         value = 0;
+        var texts = TaskCheckTexts.Current;
         if (text.Length == 0)
-            return $"Feld „{name}“: Es fehlt eine Zahl.";
+            return texts.CronNumberMissing(name);
         if (!TryDigits(text, out value))
         {
             return text.Any(char.IsLetter)
-                ? $"Feld „{name}“: Namen wie „{text}“ sind nicht erlaubt, nur Zahlen."
-                : $"Feld „{name}“: „{text}“ ist keine Zahl.";
+                ? texts.CronNamesNotAllowed(name, text)
+                : texts.CronNotNumber(name, text);
         }
         if (value < min || value > max)
-            return $"Feld „{name}“: {text} liegt außerhalb von {min} bis {max}.";
+            return texts.CronOutOfRange(name, text, min, max);
         return null;
     }
 

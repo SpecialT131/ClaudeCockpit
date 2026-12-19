@@ -1,7 +1,8 @@
 // McpTaskEdits.cs – Anlegen, Ändern, Pausieren und Fortsetzen durch Claude (create_task, update_task, set_task_active)
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 using System.Collections.ObjectModel;
 using ClaudeCockpit.Core.AutoTasks;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.Mcp;
 
@@ -169,8 +170,8 @@ public static class McpTaskEdits
     private static IReadOnlyDictionary<string, string> BidiErrors(string? name, string? prompt)
     {
         Dictionary<string, string>? errors = null;
-        if (name is not null && AutoTask.HasBidiControl(name)) (errors ??= new(StringComparer.Ordinal))["name"] = "Der Name enthält Steuerzeichen der Schreibrichtung.";
-        if (prompt is not null && AutoTask.HasBidiControl(prompt)) (errors ??= new(StringComparer.Ordinal))["prompt"] = "Der Auftrag enthält Steuerzeichen der Schreibrichtung.";
+        if (name is not null && AutoTask.HasBidiControl(name)) (errors ??= new(StringComparer.Ordinal))["name"] = TaskCheckTexts.Current.NameBidi;
+        if (prompt is not null && AutoTask.HasBidiControl(prompt)) (errors ??= new(StringComparer.Ordinal))["prompt"] = TaskCheckTexts.Current.PromptBidi;
         return errors is null ? NoErrors : errors;
     }
 
@@ -186,7 +187,7 @@ public static class McpTaskEdits
         var seen = new HashSet<string>(allowed, StringComparer.Ordinal);
         foreach (var rule in proposal)
         {
-            var problem = rule is null ? "Eine vorgeschlagene Regel ist leer." : AutoTask.ProposedRuleError(rule);
+            var problem = rule is null ? TaskCheckTexts.Current.ProposedRuleEmpty : AutoTask.ProposedRuleError(rule);
             if (problem is not null)
             {
                 errors = new Dictionary<string, string>(StringComparer.Ordinal) { ["proposedTools"] = problem };
@@ -197,7 +198,7 @@ public static class McpTaskEdits
         if (allowed.Count + rest.Count > AutoTask.MaxRules)
         {
             errors = new Dictionary<string, string>(StringComparer.Ordinal)
-                { ["proposedTools"] = $"Höchstens {AutoTask.MaxRules} Regeln zusammen mit den schon erlaubten." };
+                { ["proposedTools"] = TaskCheckTexts.Current.ProposedRulesTooMany(AutoTask.MaxRules) };
             return [];
         }
         return rest;

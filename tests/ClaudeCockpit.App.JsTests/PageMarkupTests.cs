@@ -1,5 +1,5 @@
 // PageMarkupTests.cs – feste Regeln für index.html und die Stylesheets in css/
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Tests.Shared;
 
@@ -2224,7 +2224,7 @@ public sealed partial class PageMarkupTests
         Assert.NotEmpty(tags);
         Assert.All(tags, tag => Assert.DoesNotMatch(@"\son[a-z]+\s*=", tag.Value));
         Assert.Contains("<html lang=\"de\" data-surface=\"cockpit\">", html, StringComparison.Ordinal);
-        Assert.Contains("<title>Aufgaben – Claude Cockpit</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title data-t=\"tasksPage.head.title\">Aufgaben – Claude Cockpit</title>", html, StringComparison.Ordinal);
         Assert.DoesNotMatch("""<meta[^>]+name\s*=\s*["']color-scheme["']""", code);
         var links = Regex.Matches(html, """<link\b[^>]*href="([^"]+)"[^>]*>""").Select(m => m.Groups[1].Value).ToList();
         Assert.Equal(["css/tokens.css", "css/cockpit.css", "css/markdown-detail.css", "css/tasks.css"], links);
@@ -2289,7 +2289,7 @@ public sealed partial class PageMarkupTests
         var head = OpeningTag(html, "tk-head");
         Assert.StartsWith("<header", head, StringComparison.Ordinal);
         Assert.Contains("wb-winhead", head, StringComparison.Ordinal);
-        Assert.Contains("<h1 class=\"wb-winhead__title\">Aufgaben</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1 class=\"wb-winhead__title\" data-t=\"tasksPage.head.heading\">Aufgaben</h1>", html, StringComparison.Ordinal);
         var runner = OpeningTag(html, "tk-runner");
         Assert.Contains("wb-winhead__sub", runner, StringComparison.Ordinal);
         Assert.Contains("role=\"status\"", runner, StringComparison.Ordinal);
@@ -2311,7 +2311,7 @@ public sealed partial class PageMarkupTests
         var foot = Regex.Match(html, "<footer[^>]*id=\"tk-foot\"[^>]*>(.*?)</footer>", RegexOptions.Singleline).Groups[1].Value;
         Assert.Contains("wb-winfoot", OpeningTag(html, "tk-foot"), StringComparison.Ordinal);
         Assert.DoesNotContain("<button", foot, StringComparison.Ordinal);
-        Assert.Equal(5, Regex.Matches(foot, "<kbd class=\"wb-kbd\">").Count);
+        Assert.Equal(5, Regex.Matches(foot, "<kbd class=\"wb-kbd\"[ >]").Count);
         Assert.Contains("title=\"", OpeningTag(foot, "tk-keys"), StringComparison.Ordinal);
         // das Symbol im Kopf setzt tasks-main.js in den leeren Platz.
         Assert.Contains("<span class=\"wb-winhead__icon\" id=\"tk-head-icon\"></span>", headHtml, StringComparison.Ordinal);

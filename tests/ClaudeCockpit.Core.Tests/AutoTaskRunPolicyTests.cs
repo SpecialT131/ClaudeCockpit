@@ -1,5 +1,5 @@
 // AutoTaskRunPolicyTests.cs – Entscheidungen des Ausführers: Waisen, Höchstdauer, Start, Folgen eines Starts, Regeln
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using Xunit;
@@ -449,22 +449,12 @@ public sealed class AutoTaskRunPolicyTests
         var byClaude = Task("0000000b") with { ClaudeChangedAt = At(9) };
         var paused = Task("0000000c") with { Active = false };
         IReadOnlyList<AutoTask> tasks = [review, byClaude, paused];
-        Assert.Equal(HostTexts.TaskNeedsReview, AutoTaskRunPolicy.RunNowCheck(tasks, "0000000a"));
+        Assert.Equal("needsReview", AutoTaskRunPolicy.RunNowCheck(tasks, "0000000a")?.Code);
         Assert.Null(AutoTaskRunPolicy.RunNowCheck(tasks, "0000000b"));
         Assert.Null(AutoTaskRunPolicy.RunNowCheck(tasks, "0000000c"));   // pausiert darf „Jetzt starten“
         Assert.Null(AutoTaskRunPolicy.RunNowCheck(tasks, "0000000d"));   // unbekannt: der Ausführer übergeht sie wie bisher
         Assert.Throws<ArgumentNullException>(() => AutoTaskRunPolicy.RunNowCheck(null!, "0000000a"));
         Assert.Throws<ArgumentNullException>(() => AutoTaskRunPolicy.RunNowCheck(tasks, null!));
-    }
-
-    [Fact]
-    public void Ablehnung_wegen_Vermerk_ohne_Praefix_Regeln_ungueltig()
-    {
-        // Die Regeln sind dann nicht ungültig: der Satz steht allein im Detail des Laufs.
-        Assert.Equal(HostTexts.TaskNeedsReview, AutoTaskRunPolicy.AllowRejectedDetail(HostTexts.TaskNeedsReview));
-        Assert.Equal(HostTexts.TaskAllowStale, AutoTaskRunPolicy.AllowRejectedDetail(HostTexts.TaskAllowStale));
-        Assert.Equal(AutoTaskRunPolicy.RulesRejectedDetail("Höchstens 100 Regeln."), AutoTaskRunPolicy.AllowRejectedDetail("Höchstens 100 Regeln."));
-        Assert.StartsWith("Regeln ungültig: ", AutoTaskRunPolicy.AllowRejectedDetail("Höchstens 100 Regeln."), StringComparison.Ordinal);
     }
 
     // -----------------------------------------------------------------------------------------------------------------

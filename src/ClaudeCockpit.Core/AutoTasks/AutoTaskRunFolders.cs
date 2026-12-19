@@ -1,6 +1,6 @@
 // AutoTaskRunFolders.cs – Ablage der Läufe: task-runs\‹Kennung›\‹JJJJMMTT-hhmmss›\ anlegen, auflisten, aufräumen;
 //                         die Datei „seen“
-// Stand: 2026-11-18
+// Stand: 2026-12-18
 using System.Globalization;
 
 namespace ClaudeCockpit.Core.AutoTasks;
@@ -36,7 +36,7 @@ public static class AutoTaskRunFolders
             Directory.CreateDirectory(candidate);
             return candidate;
         }
-        throw new IOException("Zu viele Läufe in derselben Sekunde.");
+        throw new IOException("Zu viele Läufe in derselben Sekunde.");   // de: Protokoll
     }
 
     /// <summary>Laufordner der Aufgabe, neueste zuerst (volle Pfade); fehlt der Ordner oder ist er nicht lesbar: leer.</summary>

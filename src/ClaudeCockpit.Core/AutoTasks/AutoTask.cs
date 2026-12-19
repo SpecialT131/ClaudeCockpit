@@ -1,9 +1,10 @@
 // AutoTask.cs – Eine automatische Aufgabe: Felder, Grenzen, Prüfung, Kennung, Pausieren/Fortsetzen und Speichern
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Config;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -57,8 +58,6 @@ public sealed partial record AutoTask(
     /// <summary>Wörter, die weder eine Regel noch Modell oder Effort enthalten dürfen. Dieselbe Liste prüft <c>AutoTaskLaunch.Create</c> für alle Argumente außer dem Auftrag.</summary>
     internal static readonly string[] ForbiddenWords = ["bypassPermissions", "dangerously-skip-permissions", "--settings", "--bare"];
 
-    private const string NeverPassed = "das gibt das Cockpit nie an Claude weiter";
-
     /// <summary>Regeln für <c>--allowedTools</c>. Gespeichert als <see cref="ValueList"/>.</summary>
     public IReadOnlyList<string> AllowedTools { get; init => field = new ValueList(value ?? throw new ArgumentNullException(nameof(AllowedTools))); } =
         new ValueList(AllowedTools ?? throw new ArgumentNullException(nameof(AllowedTools)));
@@ -97,43 +96,45 @@ public sealed partial record AutoTask(
     public static bool IsValidId(string? id) =>
         id is { Length: IdLength } && !id.AsSpan().ContainsAnyExcept("0123456789abcdef");
 
-    /// <summary>Fehler je Feld (Feldname → deutscher Satz); leer = gültig. Regeln im Kopf der Datei.</summary>
+    /// <summary>Fehler je Feld (Feldname → Satz in der Sprache des Prozesses, <see cref="TaskCheckTexts"/>); leer = gültig. Regeln im
+    /// Kopf der Datei.</summary>
     public IReadOnlyDictionary<string, string> Validate()
     {
         var errors = new Dictionary<string, string>(StringComparer.Ordinal);
+        var t = TaskCheckTexts.Current;
 
         if (string.IsNullOrWhiteSpace(Name))
-            errors["name"] = "Der Name fehlt.";
+            errors["name"] = t.NameMissing;
         else if (Name.Length > NameMax)
-            errors["name"] = $"Der Name darf höchstens {NameMax} Zeichen haben.";
+            errors["name"] = t.NameTooLong(NameMax);
         else if (HasControl(Name, allowText: false))
-            errors["name"] = "Der Name darf keine Steuerzeichen enthalten.";
+            errors["name"] = t.NameControl;
 
         if (string.IsNullOrWhiteSpace(Prompt))
-            errors["prompt"] = "Der Auftrag fehlt.";
+            errors["prompt"] = t.PromptMissing;
         else if (Prompt.Length > PromptMax)
-            errors["prompt"] = $"Der Auftrag darf höchstens {PromptMax} Zeichen haben.";
+            errors["prompt"] = t.PromptTooLong(PromptMax);
         else if (Prompt.StartsWith('-'))
-            errors["prompt"] = "Der Auftrag darf nicht mit „-“ beginnen – Claude hielte ihn sonst für eine Option.";
+            errors["prompt"] = t.PromptStartsWithDash;
         else if (!Prompt.Trim().Any(char.IsWhiteSpace))
-            errors["prompt"] = "Der Auftrag braucht mindestens zwei Wörter (ein einzelnes Wort könnte Claude als eigenen Befehl verstehen).";
+            errors["prompt"] = t.PromptNeedsTwoWords;
         else if (HasControl(Prompt, allowText: true))
-            errors["prompt"] = "Der Auftrag darf außer Tabulator und Zeilenumbruch keine Steuerzeichen enthalten.";
+            errors["prompt"] = t.PromptControl;
 
         if (string.IsNullOrWhiteSpace(Folder))
-            errors["folder"] = "Der Ordner fehlt.";
+            errors["folder"] = t.FolderMissing;
         else if (HasControl(Folder, allowText: false))
-            errors["folder"] = "Der Ordner darf keine Steuerzeichen enthalten.";
+            errors["folder"] = t.FolderControl;
         else if (UrlPolicy.CheckLocalPath(Folder) is null)
-            errors["folder"] = @"Der Ordner muss ein lokaler Pfad mit Laufwerksbuchstaben sein (z. B. C:\Projekte\Beispiel).";
+            errors["folder"] = t.FolderNotLocal;
 
         if (Schedule is null)
-            errors["schedule"] = "Der Takt fehlt.";
+            errors["schedule"] = t.ScheduleMissing;
         else if (Schedule.Validate() is { } scheduleError)
             errors["schedule"] = scheduleError;
 
         if (AllowedTools.Count > MaxRules)
-            errors["allowedTools"] = $"Höchstens {MaxRules} Regeln.";   // derselbe Satz wie im Formular (AutoTaskStore.Draft)
+            errors["allowedTools"] = t.RulesTooMany(MaxRules);   // derselbe Satz wie im Formular (AutoTaskStore.Draft)
         else foreach (var rule in AllowedTools)
         {
             if (RuleError(rule) is { } ruleError)
@@ -144,19 +145,19 @@ public sealed partial record AutoTask(
         }
 
         if (Model is not null && !SafeValue().IsMatch(Model))
-            errors["model"] = "Das Modell darf nur Buchstaben, Ziffern und . _ : [ ] - enthalten (höchstens 64 Zeichen, nicht mit „-“ beginnen).";
+            errors["model"] = t.ModelUnsafe;
         else if (ForbiddenWordIn(Model) is { } modelWord)
-            errors["model"] = $"Das Modell darf „{modelWord}“ nicht enthalten – {NeverPassed}.";
+            errors["model"] = t.ModelForbidden(modelWord);
         if (Effort is not null && !SafeValue().IsMatch(Effort))
-            errors["effort"] = "Der Effort darf nur Buchstaben, Ziffern und . _ : [ ] - enthalten (höchstens 64 Zeichen, nicht mit „-“ beginnen).";
+            errors["effort"] = t.EffortUnsafe;
         else if (ForbiddenWordIn(Effort) is { } effortWord)
-            errors["effort"] = $"Der Effort darf „{effortWord}“ nicht enthalten – {NeverPassed}.";
+            errors["effort"] = t.EffortForbidden(effortWord);
 
         if (MaxBudgetUsd is { } budget && budget <= 0)
-            errors["maxBudgetUsd"] = "Die Höchstkosten müssen größer als 0 sein (leer = keine Grenze).";
+            errors["maxBudgetUsd"] = t.BudgetPositive;
 
         if (MaxMinutes is < MinMaxMinutes or > MaxMaxMinutes)
-            errors["maxMinutes"] = $"Die Höchstdauer muss zwischen {MinMaxMinutes} und {MaxMaxMinutes} Minuten liegen.";
+            errors["maxMinutes"] = t.MaxMinutesRange(MinMaxMinutes, MaxMaxMinutes);
 
         return errors;
     }
@@ -169,26 +170,24 @@ public sealed partial record AutoTask(
     public static bool IsSafeValue(string value) => SafeValue().IsMatch(value);
 
     /// <summary>Der Satz, den <see cref="Validate"/> für diese eine Regel unter <c>allowedTools</c> setzt (leer, zu lang, „-“ am
-    /// Anfang, Steuerzeichen, Komma, Leerraum außerhalb von Klammern, verbotenes Wort); sonst null. Sätze unverändert.</summary>
+    /// Anfang, Steuerzeichen, Komma, Leerraum außerhalb von Klammern, verbotenes Wort), in der Sprache des Prozesses; sonst null.</summary>
     public static string? RuleError(string rule)
     {
-        if (string.IsNullOrWhiteSpace(rule)) return "Eine Regel bei „Erlaubte Werkzeuge“ ist leer.";
-        if (rule.Length > MaxRuleChars) return $"Eine Regel darf höchstens {MaxRuleChars} Zeichen haben.";
-        if (rule.StartsWith('-'))
-            return $"Die Regel „{Short(rule)}“ darf nicht mit „-“ beginnen – Claude hielte sie sonst für eine Option.";
-        if (HasControl(rule, allowText: false)) return "Eine Regel bei „Erlaubte Werkzeuge“ enthält Steuerzeichen.";
-        if (rule.Contains(','))
-            return $"Die Regel „{Short(rule)}“ enthält ein Komma – alle Regeln gehen durch Kommas getrennt an Claude, deshalb geht das nicht.";
-        if (HasSpaceOutsideParentheses(rule))
-            return $"Die Regel „{Short(rule)}“ enthält Leerraum außerhalb von Klammern – Claude machte daraus mehrere Regeln, deshalb geht das nicht.";
-        if (ForbiddenWordIn(rule) is { } word) return $"Die Regel „{Short(rule)}“ enthält „{word}“ – {NeverPassed}.";
+        var t = TaskCheckTexts.Current;
+        if (string.IsNullOrWhiteSpace(rule)) return t.RuleEmpty;
+        if (rule.Length > MaxRuleChars) return t.RuleTooLong(MaxRuleChars);
+        if (rule.StartsWith('-')) return t.RuleDash(Short(rule));
+        if (HasControl(rule, allowText: false)) return t.RuleControl;
+        if (rule.Contains(',')) return t.RuleComma(Short(rule));
+        if (HasSpaceOutsideParentheses(rule)) return t.RuleSpace(Short(rule));
+        if (ForbiddenWordIn(rule) is { } word) return t.RuleForbidden(Short(rule), word);
         return null;
     }
 
     /// <summary>Prüfung einer von Claude vorgeschlagenen Regel: <see cref="RuleError"/> plus
     /// Steuerzeichen der Schreibrichtung.</summary>
     public static string? ProposedRuleError(string rule) =>
-        RuleError(rule) ?? (HasBidiControl(rule) ? "Eine vorgeschlagene Regel enthält Steuerzeichen der Schreibrichtung." : null);
+        RuleError(rule) ?? (HasBidiControl(rule) ? TaskCheckTexts.Current.ProposedRuleBidi : null);
 
     /// <summary>Steuerzeichen der Schreibrichtung (U+202A–U+202E, U+2066–U+2069); Richtungsmarken U+200E/U+200F ordnen nichts
     /// um und zählen nicht. Verschoben aus <c>McpTaskEdits</c>.</summary>

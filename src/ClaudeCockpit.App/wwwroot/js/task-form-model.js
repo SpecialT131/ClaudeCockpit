@@ -4,42 +4,25 @@
 //        der Takt aus den Formfeldern in der Form von tasks.json, die lokale Prüfung (nur Pflichtfelder und Formate; die volle
 //        Prüfung macht der Host mit AutoTask.Validate), die Aufgabe für task-save, die Regeln aus Ablehnungen, Vorschläge aus
 //        den anderen Aufgaben, der geerbte Freigabemodus je Ordner und die Vorschau in Worten. task-form.js baut daraus Knoten.
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 
-import { formatWhen } from './tasks-format.js';
-import { formatDecimal, formatTime } from './format.js';
+import { formatWhen, whenParts } from './tasks-format.js';
+import { formatDecimal, weekdayLongOf, weekdayShortOf } from './format.js';
+import { taskFormTexts } from './texts/task-form.js';
+import { tasksTexts } from './texts/tasks.js';
 
-export const SCHEDULE_KINDS = Object.freeze([
-  { value: 'everyHours', label: 'alle n Stunden' },
-  { value: 'daily', label: 'täglich' },
-  { value: 'everyDays', label: 'alle n Tage' },
-  { value: 'weekdays', label: 'an Wochentagen' },
-  { value: 'everyWeeks', label: 'alle n Wochen' },
-  { value: 'monthly', label: 'monatlich' },
-  { value: 'once', label: 'einmalig' },
-  { value: 'cron', label: 'eigener Cron-Ausdruck' },
-  { value: 'manual', label: 'nur von Hand' },
-]);
+const FT = taskFormTexts;
+const CK = FT.checks;
+
+export const SCHEDULE_KINDS = Object.freeze(Object.keys(FT.kinds).map(value => ({ value, label: FT.kinds[value] })));
 
 /** Freigabemodi; nie bypassPermissions. */
-export const APPROVAL_CHOICES = Object.freeze([
-  { value: 'inherit', label: 'Wie deine Sitzungen', hint: 'Kein eigener Modus: es gilt der Standard aus deinen Einstellungen.' },
-  { value: 'default', label: 'Nur erlaubte Werkzeuge',
-    hint: 'Läufe fragen nie nach: Werkzeuge, die eine Freigabe bräuchten und nicht erlaubt sind, werden abgelehnt (--permission-mode default).' },
-  { value: 'acceptEdits', label: 'Dateien ändern erlaubt', hint: 'Dazu darf Claude Dateien im Ordner ohne Nachfrage ändern (acceptEdits).' },
-  { value: 'auto', label: 'Auto', hint: 'Claudes Prüfer entscheidet je Werkzeug (auto).' },
-]);
+export const APPROVAL_CHOICES = Object.freeze(['inherit', 'default', 'acceptEdits', 'auto']
+  .map(value => ({ value, label: tasksTexts.approvals[value], hint: FT.approvals[value] })));
 
-/** Wochentage, Montag zuerst; value wie in tasks.json (0 = Sonntag). */
-export const WEEKDAY_CHOICES = Object.freeze([
-  { value: 1, short: 'Mo', label: 'Montag' },
-  { value: 2, short: 'Di', label: 'Dienstag' },
-  { value: 3, short: 'Mi', label: 'Mittwoch' },
-  { value: 4, short: 'Do', label: 'Donnerstag' },
-  { value: 5, short: 'Fr', label: 'Freitag' },
-  { value: 6, short: 'Sa', label: 'Samstag' },
-  { value: 0, short: 'So', label: 'Sonntag' },
-]);
+/** Wochentage, Montag zuerst; value wie in tasks.json (0 = Sonntag); Wörter aus format.js (Textmodul format). */
+export const WEEKDAY_CHOICES = Object.freeze([1, 2, 3, 4, 5, 6, 0]
+  .map(value => ({ value, short: weekdayShortOf(value), label: weekdayLongOf(value) })));
 
 /** Höchstdauer eines Laufs ohne Angabe (Minuten; AutoTask.DefaultMaxMinutes). */
 export const DEFAULT_MAX_MINUTES = 30;
@@ -60,9 +43,9 @@ const KIND_FIELDS = {
 };
 
 const INTERVALS = {
-  everyHours: { min: 1, max: 24, fallback: '4', label: 'Abstand in Stunden (1–24)', error: 'Bei „alle n Stunden“ muss n zwischen 1 und 24 liegen.' },
-  everyDays: { min: 2, max: 365, fallback: '2', label: 'Abstand in Tagen (2–365)', error: 'Bei „alle n Tage“ muss n zwischen 2 und 365 liegen.' },
-  everyWeeks: { min: 1, max: 52, fallback: '1', label: 'Abstand in Wochen (1–52)', error: 'Bei „alle n Wochen“ muss n zwischen 1 und 52 liegen.' },
+  everyHours: { min: 1, max: 24, fallback: '4', label: CK.interval.everyHours.label, error: CK.interval.everyHours.error },
+  everyDays: { min: 2, max: 365, fallback: '2', label: CK.interval.everyDays.label, error: CK.interval.everyDays.error },
+  everyWeeks: { min: 1, max: 52, fallback: '1', label: CK.interval.everyWeeks.label, error: CK.interval.everyWeeks.error },
 };
 
 const NAME_MAX = 80;
@@ -213,16 +196,16 @@ export function parseTime(text) {
 
 /** Mehrere Uhrzeiten („09:00, 15:00“, auch „;“, „und“, Leerzeichen): aufsteigend, je einmal; Fehler als Satz. */
 export function parseTimes(text) {
-  const tokens = str(text).replace(/\buhr\b/gi, ' ').split(/\s*[,;]\s*|\s+und\s+|\s+/).map(s => s.trim()).filter(Boolean);
+  const tokens = str(text).replace(/\buhr\b/gi, ' ').split(/\s*[,;]\s*|\s+(?:und|and)\s+|\s+/).map(s => s.trim()).filter(Boolean);
   const times = [];
   for (const token of tokens) {
     const time = parseTime(token);
-    if (time === null) return { times: [], error: `„${short(token)}“ ist keine Uhrzeit (hh:mm, z. B. 09:00).` };
+    if (time === null) return { times: [], error: CK.notATime({ text: short(token) }) };
     if (!times.includes(time)) times.push(time);
   }
   times.sort();
-  if (times.length === 0) return { times, error: 'Es fehlt eine Uhrzeit.' };
-  if (times.length > TIMES_MAX) return { times, error: `Höchstens ${TIMES_MAX} Uhrzeiten – zwischen zwei Terminen liegt mindestens 1 Stunde.` };
+  if (times.length === 0) return { times, error: CK.timeMissing };
+  if (times.length > TIMES_MAX) return { times, error: CK.tooManyTimes({ max: TIMES_MAX }) };
   return { times, error: null };
 }
 
@@ -270,8 +253,8 @@ export function scheduleCheck(fields) {
   const f = fields && typeof fields === 'object' ? fields : {};
   const kind = f.kind;
   const fail = (field, text) => ({ field, text });
-  const timeError = value => `„${short(str(value).trim())}“ ist keine Uhrzeit (hh:mm, z. B. 09:00).`;
-  if (!KINDS.has(kind)) return fail(null, 'Unbekannte Takt-Art.');
+  const timeError = value => CK.notATime({ text: short(str(value).trim()) });
+  if (!KINDS.has(kind)) return fail(null, CK.unknownKind);
   const uses = KIND_FIELDS[kind];
   const range = INTERVALS[kind];
   if (range) {
@@ -279,21 +262,21 @@ export function scheduleCheck(fields) {
     if (n === null || n < range.min || n > range.max) return fail('interval', range.error);
   }
   if (kind === 'everyHours') {
-    if (blank(f.startTime)) return fail('startTime', 'Die Startzeit fehlt.');
+    if (blank(f.startTime)) return fail('startTime', CK.startTimeMissing);
     if (parseTime(f.startTime) === null) return fail('startTime', timeError(f.startTime));
   }
   if (kind === 'once') {
-    if (blank(f.onceDate) || blank(f.onceTime)) return fail(blank(f.onceDate) ? 'onceDate' : 'onceTime', 'Datum und Uhrzeit fehlen.');
-    if (dateOf(f.onceDate) === null) return fail('onceDate', 'Das Datum ist ungültig.');
+    if (blank(f.onceDate) || blank(f.onceTime)) return fail(blank(f.onceDate) ? 'onceDate' : 'onceTime', CK.onceMissing);
+    if (dateOf(f.onceDate) === null) return fail('onceDate', CK.dateInvalid);
     if (parseTime(f.onceTime) === null) return fail('onceTime', timeError(f.onceTime));
     return null;
   }
-  if (kind === 'cron') return blank(f.cron) ? fail('cron', 'Der Cron-Ausdruck fehlt.') : null;
-  if (uses.includes('startDate') && !blank(f.startDate) && dateOf(f.startDate) === null) return fail('startDate', 'Das Startdatum ist ungültig.');
-  if (uses.includes('days') && daysOf(f.days).length === 0) return fail('days', 'Es ist kein Wochentag gewählt.');
+  if (kind === 'cron') return blank(f.cron) ? fail('cron', CK.cronMissing) : null;
+  if (uses.includes('startDate') && !blank(f.startDate) && dateOf(f.startDate) === null) return fail('startDate', CK.startDateInvalid);
+  if (uses.includes('days') && daysOf(f.days).length === 0) return fail('days', CK.noWeekday);
   if (kind === 'monthly' && f.dayOfMonth !== 'last') {
     const day = intOf(f.dayOfMonth);
-    if (day === null || day < 1 || day > 31) return fail('dayOfMonth', 'Der Tag im Monat muss zwischen 1 und 31 liegen oder „letzter Tag“ sein.');
+    if (day === null || day < 1 || day > 31) return fail('dayOfMonth', CK.dayOfMonthRange);
   }
   if (uses.includes('times')) {
     const { error } = parseTimes(f.times);
@@ -322,15 +305,15 @@ function spaceOutsideParentheses(rule) {
 /** Eine Regel für --allowedTools prüfen; null = gültig. */
 export function validateRule(rule) {
   const text = str(rule);
-  if (text.trim() === '') return 'Eine Regel bei „Erlaubte Werkzeuge“ ist leer.';
-  if (text.length > RULE_MAX) return `Eine Regel darf höchstens ${RULE_MAX} Zeichen haben.`;
-  if (text.startsWith('-')) return `Die Regel „${short(text)}“ darf nicht mit „-“ beginnen – Claude hielte sie sonst für eine Option.`;
-  if (CONTROL.test(text)) return 'Eine Regel bei „Erlaubte Werkzeuge“ enthält Steuerzeichen.';
+  if (text.trim() === '') return CK.ruleEmpty;
+  if (text.length > RULE_MAX) return CK.ruleTooLong({ max: RULE_MAX });
+  if (text.startsWith('-')) return CK.ruleDash({ rule: short(text) });
+  if (CONTROL.test(text)) return CK.ruleControl;
   if (text.includes(',')) {
-    return `Die Regel „${short(text)}“ enthält ein Komma – alle Regeln gehen durch Kommas getrennt an Claude, deshalb geht das nicht.`;
+    return CK.ruleComma({ rule: short(text) });
   }
   if (spaceOutsideParentheses(text)) {
-    return `Die Regel „${short(text)}“ enthält Leerraum außerhalb von Klammern – Claude machte daraus mehrere Regeln, deshalb geht das nicht.`;
+    return CK.ruleSpace({ rule: short(text) });
   }
   return null;
 }
@@ -368,38 +351,38 @@ export function validateLocal(draft) {
   const d = draft && typeof draft === 'object' ? draft : {};
   const errors = {};
   const name = str(d.name).trim();
-  if (name === '') errors.name = 'Der Name fehlt.';
-  else if (name.length > NAME_MAX) errors.name = `Der Name darf höchstens ${NAME_MAX} Zeichen haben.`;
-  else if (CONTROL.test(name)) errors.name = 'Der Name darf keine Steuerzeichen enthalten.';
+  if (name === '') errors.name = CK.nameMissing;
+  else if (name.length > NAME_MAX) errors.name = CK.nameTooLong({ max: NAME_MAX });
+  else if (CONTROL.test(name)) errors.name = CK.nameControl;
 
   const prompt = str(d.prompt).trim();
-  if (prompt === '') errors.prompt = 'Der Auftrag fehlt.';
-  else if (prompt.length > PROMPT_MAX) errors.prompt = `Der Auftrag darf höchstens ${PROMPT_MAX} Zeichen haben.`;
-  else if (prompt.startsWith('-')) errors.prompt = 'Der Auftrag darf nicht mit „-“ beginnen – Claude hielte ihn sonst für eine Option.';
-  else if (!/\s/.test(prompt)) errors.prompt = 'Der Auftrag braucht mindestens zwei Wörter (ein einzelnes Wort könnte Claude als eigenen Befehl verstehen).';
-  else if (CONTROL_EXCEPT_TEXT.test(prompt)) errors.prompt = 'Der Auftrag darf außer Tabulator und Zeilenumbruch keine Steuerzeichen enthalten.';
+  if (prompt === '') errors.prompt = CK.promptMissing;
+  else if (prompt.length > PROMPT_MAX) errors.prompt = CK.promptTooLong({ max: PROMPT_MAX });
+  else if (prompt.startsWith('-')) errors.prompt = CK.promptDash;
+  else if (!/\s/.test(prompt)) errors.prompt = CK.promptTwoWords;
+  else if (CONTROL_EXCEPT_TEXT.test(prompt)) errors.prompt = CK.promptControl;
 
   const folder = str(d.folder).trim();
-  if (folder === '') errors.folder = 'Der Ordner fehlt.';
-  else if (CONTROL.test(folder)) errors.folder = 'Der Ordner darf keine Steuerzeichen enthalten.';
-  else if (!/^[A-Za-z]:[\\/]/.test(folder)) errors.folder = 'Der Ordner muss ein lokaler Pfad mit Laufwerksbuchstaben sein (z. B. C:\\Projekte\\Beispiel).';
+  if (folder === '') errors.folder = CK.folderMissing;
+  else if (CONTROL.test(folder)) errors.folder = CK.folderControl;
+  else if (!/^[A-Za-z]:[\\/]/.test(folder)) errors.folder = CK.folderNotLocal;
 
   const schedule = scheduleProblem(d.schedule);
   if (schedule !== null) errors.schedule = schedule;
 
   const model = str(d.model).trim();
   if (model !== '' && !SAFE_VALUE.test(model)) {
-    errors.model = 'Das Modell darf nur Buchstaben, Ziffern und . _ : [ ] - enthalten (höchstens 64 Zeichen, nicht mit „-“ beginnen).';
+    errors.model = CK.modelUnsafe;
   }
   const effort = str(d.effort).trim();
   if (effort !== '' && !SAFE_VALUE.test(effort)) {
-    errors.effort = 'Der Effort darf nur Buchstaben, Ziffern und . _ : [ ] - enthalten (höchstens 64 Zeichen, nicht mit „-“ beginnen).';
+    errors.effort = CK.effortUnsafe;
   }
 
-  if (!APPROVALS.has(d.approval)) errors.approval = 'Unbekannter Freigabemodus.';
+  if (!APPROVALS.has(d.approval)) errors.approval = CK.approvalUnknown;
 
   const rules = rulesOf(d.allowedTools);
-  if (rules.length > RULES_MAX) errors.allowedTools = `Höchstens ${RULES_MAX} Regeln.`;
+  if (rules.length > RULES_MAX) errors.allowedTools = CK.rulesTooMany({ max: RULES_MAX });
   else {
     for (const rule of rules) {
       const problem = validateRule(rule);
@@ -412,13 +395,13 @@ export function validateLocal(draft) {
 
   if (!blank(d.maxBudgetUsd)) {
     const money = moneyOf(d.maxBudgetUsd);
-    if (money === null) errors.maxBudgetUsd = 'Höchstkosten als Betrag in Dollar, z. B. 1,50 (leer = keine Grenze).';
-    else if (money <= 0) errors.maxBudgetUsd = 'Die Höchstkosten müssen größer als 0 sein (leer = keine Grenze).';
+    if (money === null) errors.maxBudgetUsd = CK.budgetFormat;
+    else if (money <= 0) errors.maxBudgetUsd = CK.budgetPositive;
   }
 
   const minutes = intOf(d.maxMinutes);
   if (minutes === null || minutes < MIN_MINUTES || minutes > MAX_MINUTES) {
-    errors.maxMinutes = `Die Höchstdauer muss zwischen ${MIN_MINUTES} und ${MAX_MINUTES} Minuten liegen.`;
+    errors.maxMinutes = CK.maxMinutesRange({ min: MIN_MINUTES, max: MAX_MINUTES });
   }
   return errors;
 }
@@ -604,21 +587,12 @@ export function todayText(nowMs) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; // format-ok: Rechnung (JJJJ-MM-TT für das Datumsfeld)
 }
 
-function sameDay(a, b) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); // format-ok: Rechnung
-}
-
-/** Ein Termin der Vorschau: „heute 15:00“, „morgen 09:00“, sonst wie die Liste („Fr 20.11. 09:00“, anderes Jahr mit Jahr). */
+/** Ein Termin der Vorschau: „heute 15:00“, „morgen 09:00“, sonst wie die Liste; entschieden über die Art von whenParts, nie über Text. */
 function whenText(iso, nowMs) {
-  const ms = typeof iso === 'string' ? Date.parse(iso) : Number.NaN;
-  if (Number.isNaN(ms)) return '';
-  const at = new Date(ms);
-  const now = new Date(nowMs);
-  const clock = formatTime(at);
-  if (sameDay(at, now)) return `heute ${clock}`;
-  const tomorrow = new Date(nowMs);
-  tomorrow.setDate(tomorrow.getDate() + 1); // format-ok: Rechnung
-  if (sameDay(at, tomorrow)) return `morgen ${clock}`;
+  const parts = whenParts(iso, nowMs, { relative: true });
+  if (parts === null) return '';
+  if (parts.kind === 'today') return FT.preview.today({ clock: parts.clock });
+  if (parts.kind === 'tomorrow') return tasksTexts.time.tomorrow({ clock: parts.clock });
   return formatWhen(iso, nowMs);
 }
 
@@ -629,9 +603,9 @@ export function previewView(result, nowMs, kind) {
   const next = (Array.isArray(r.next) ? r.next : []).map(iso => whenText(iso, nowMs)).filter(Boolean);
   let note = null;
   if (next.length === 0) {
-    if (kind === 'manual') note = 'Keine Termine – Läufe nur über „Jetzt starten“.';
-    else if (kind === 'once') note = 'Der Zeitpunkt liegt in der Vergangenheit – die Aufgabe liefe nie.';
-    else note = 'Kein Termin in den nächsten 400 Tagen.';
+    if (kind === 'manual') note = FT.preview.manual;
+    else if (kind === 'once') note = FT.preview.oncePast;
+    else note = FT.preview.none;
   }
   return { error: null, describe: str(r.describe), next, note };
 }

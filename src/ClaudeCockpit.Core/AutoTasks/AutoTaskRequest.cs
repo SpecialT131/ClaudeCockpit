@@ -1,5 +1,5 @@
 // AutoTaskRequest.cs – Wünsche an den Ausführer als Dateien requests\‹guid›.json: schreiben und abholen
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 using System.Text.Json;
 using ClaudeCockpit.Core.Config;
 
@@ -102,21 +102,21 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
                 {
                     // bleibt liegen; beim nächsten Mal wieder übergangen
                 }
-                warning?.Invoke($"Anfrage {Label(file.Name)} ist eine Verknüpfung und wurde entfernt.");
+                warning?.Invoke($"Anfrage {Label(file.Name)} ist eine Verknüpfung und wurde entfernt.");   // de: Protokoll
                 continue;
             }
             if (accept is not null && IsRefused(file.FullName, accept)) continue;   // bleibt unberührt liegen
             if (!TryTake(file.FullName, out var raw, out var tooLarge))
                 continue;   // offen oder nicht zugänglich: beim nächsten Mal
             AutoTaskRequest? request = null;
-            var reason = "größer als 64 KiB";
+            var reason = "größer als 64 KiB";   // de: Protokoll
             if (!tooLarge) request = Parse(raw!, out reason);
             if (request is not null)
             {
                 requests.Add(request);
                 continue;
             }
-            warning?.Invoke($"Anfrage {Label(file.Name)} ist unlesbar und wurde gelöscht: {reason}.");
+            warning?.Invoke($"Anfrage {Label(file.Name)} ist unlesbar und wurde gelöscht: {reason}.");   // de: Protokoll
         }
         return requests;
     }
@@ -206,7 +206,7 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
     private static string Label(string fileName)
     {
         var stem = Path.GetFileNameWithoutExtension(fileName);
-        return Guid.TryParse(stem, out _) ? $"„{stem}{Extension}“" : "mit fremdem Namen";
+        return Guid.TryParse(stem, out _) ? $"„{stem}{Extension}“" : "mit fremdem Namen";   // de: Protokoll
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -216,21 +216,21 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
     private static string? Check(AutoTaskRequest request)
     {
         if (request.Kind is not (RunNow or Stop or AllowAndRun or AllowAutoAndRun))
-            return "unbekannte Art";
+            return "unbekannte Art";   // de: Protokoll
         if (!AutoTask.IsValidId(request.TaskId))
-            return "keine gültige Kennung der Aufgabe";
+            return "keine gültige Kennung der Aufgabe";   // de: Protokoll
         if (request.RunId is not null && !AutoTaskRunFolders.IsRunId(request.RunId))
-            return "keine gültige Kennung des Laufs";
+            return "keine gültige Kennung des Laufs";   // de: Protokoll
         if (request.Kind is not (AllowAndRun or AllowAutoAndRun))
-            return request.Rules is null ? null : "Regeln gibt es nur bei „allow-and-run“ und „allow-auto-and-run“";   // Protokoll
+            return request.Rules is null ? null : "Regeln gibt es nur bei „allow-and-run“ und „allow-auto-and-run“";   // de: Protokoll
         // allow-auto-and-run: die Liste muss stehen, darf aber leer sein (nur der Modus); allow-and-run wie 1.4.0.
         if (request.Kind == AllowAutoAndRun && request.Rules is null)
-            return "„allow-auto-and-run“ ohne „rules“";
+            return "„allow-auto-and-run“ ohne „rules“";   // de: Protokoll
         if (request.Rules is not { } rules || (request.Kind == AllowAndRun && rules.Count == 0))
-            return "„allow-and-run“ ohne Regeln";
+            return "„allow-and-run“ ohne Regeln";   // de: Protokoll
         if (rules.Any(string.IsNullOrWhiteSpace))
-            return "eine Regel ist leer";
-        return rules.All(IsCleanText) ? null : "eine Regel enthält Steuerzeichen oder ungültige Zeichen";
+            return "eine Regel ist leer";   // de: Protokoll
+        return rules.All(IsCleanText) ? null : "eine Regel enthält Steuerzeichen oder ungültige Zeichen";   // de: Protokoll
     }
 
     /// <summary>Ohne Steuerzeichen und ohne einzelne Ersatzzeichen (UTF-16 ohne Paar ließe sich nicht als UTF-8
@@ -274,7 +274,7 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
         using var document = AutoTaskStore.ParseDocument(raw);
         if (document is null)
         {
-            reason = "kein gültiges JSON in UTF-8";
+            reason = "kein gültiges JSON in UTF-8";   // de: Protokoll
             return null;
         }
         try
@@ -283,7 +283,7 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
         }
         catch (InvalidOperationException)   // Text mit einzelnem Ersatzzeichen (\ud800): GetString wirft
         {
-            reason = "ein Text enthält ungültige Zeichen";
+            reason = "ein Text enthält ungültige Zeichen";   // de: Protokoll
             return null;
         }
     }
@@ -292,19 +292,19 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
-            reason = "kein JSON-Objekt";
+            reason = "kein JSON-Objekt";   // de: Protokoll
             return null;
         }
         if (!Text(root, "kind", out var kind, out reason)) return null;
         if (kind is null)
         {
-            reason = "„kind“ fehlt";
+            reason = "„kind“ fehlt";   // de: Protokoll
             return null;
         }
         if (!Text(root, "taskId", out var taskId, out reason)) return null;
         if (taskId is null)
         {
-            reason = "„taskId“ fehlt";
+            reason = "„taskId“ fehlt";   // de: Protokoll
             return null;
         }
         if (!Text(root, "runId", out var runId, out reason)) return null;
@@ -314,7 +314,7 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
         {
             if (list.ValueKind != JsonValueKind.Array)
             {
-                reason = "„rules“ ist keine Liste";
+                reason = "„rules“ ist keine Liste";   // de: Protokoll
                 return null;
             }
             rules = [];
@@ -322,7 +322,7 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
             {
                 if (item.ValueKind != JsonValueKind.String)
                 {
-                    reason = "eine Regel ist kein Text";
+                    reason = "eine Regel ist kein Text";   // de: Protokoll
                     return null;
                 }
                 rules.Add(item.GetString()!);
@@ -348,7 +348,7 @@ public sealed record AutoTaskRequest(string Kind, string TaskId, string? RunId, 
             return true;
         if (element.ValueKind != JsonValueKind.String)
         {
-            reason = $"„{key}“ ist kein Text";
+            reason = $"„{key}“ ist kein Text";   // de: Protokoll
             return false;
         }
         value = element.GetString();

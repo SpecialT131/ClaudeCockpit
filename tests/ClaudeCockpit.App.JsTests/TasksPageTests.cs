@@ -16,10 +16,10 @@
 //        Pausieren schickt den gezeigten Stand wie Fortsetzen; weicht „Erlauben …“ dem
 //        Grund, bekommt der Satz den Fokus. changedAt geht nur mit, wenn das Detail die Aufgabe zeigt, nicht einen
 //        Lauf (Test Fortsetzen_schickt_den_gezeigten_Stand).
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 namespace ClaudeCockpit.App.JsTests;
 
-public sealed class TasksPageTests
+public sealed partial class TasksPageTests
 {
     internal const string Setup = """
         const posted = [];
@@ -431,6 +431,28 @@ public sealed class TasksPageTests
         press(rowEl(`r:${A}:${R1}`), 'Enter', { ctrlKey: true });
         press(rowEl(`r:${A}:${R1}`), 'Delete');
         eq([count('task-run-now'), confirmEl.hidden], [0, true], 'offenes Formular: keine Tasten der Seite');
+        noLogs();
+        """);
+
+    [Fact]   // der Fokus folgt data-act, nicht der Beschriftung
+    public void Fokus_folgt_data_act_nicht_Beschriftung() => Check("""
+        let word = 'Pausieren';
+        const view = { ...WINDOW_VIEW, detailKey: () => word, detail: () => {
+          const b = document.createElement('button');
+          b.textContent = word;
+          b.dataset.act = 'pause';
+          return [b];
+        } };
+        open({ view });
+        stateMsg([task(A, 'Erste')]);
+        const first = walk(detailEl, n => n.tagName === 'BUTTON')[0];
+        eq(first.textContent, 'Pausieren', 'Knopf mit data-act');
+        first.focus();
+        word = 'Fortsetzen';
+        stateMsg([task(A, 'Erste', [], { nextRuns: [iso(7200)] })]);
+        const again = walk(detailEl, n => n.tagName === 'BUTTON')[0];
+        eq([again !== first, again.textContent, again.dataset.act, document.activeElement === again], [true, 'Fortsetzen', 'pause', true],
+          'Fokus bleibt auf dem Knopf mit data-act="pause", obwohl er jetzt anders heißt');
         noLogs();
         """);
 

@@ -1,8 +1,9 @@
 // AutoTaskStore.Draft.cs – Entwurf einer Aufgabe aus dem Fenster „Aufgaben“ (task-save), Takt der Vorschau (task-preview)
 //                          und die Namen und Formate der Datei für die Ansicht des Fensters
-// Stand: 2026-11-17
+// Stand: 2026-12-18
 using System.Globalization;
 using System.Text.Json;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -109,7 +110,7 @@ public static partial class AutoTaskStore
         }
         catch (InvalidOperationException)
         {
-            problems.TryAdd(key, "Ein Text ist ungültig.");   // z. B. ein einzelnes Ersatzzeichen (\ud800)
+            problems.TryAdd(key, TaskCheckTexts.Current.TextInvalid);   // z. B. ein einzelnes Ersatzzeichen (\ud800)
         }
         return fallback;
     }
@@ -122,22 +123,22 @@ public static partial class AutoTaskStore
     {
         var schedule = ReadSchedule(value);
         if (schedule.Times is { Count: > DraftMaxTimes })
-            throw new EntryException($"Höchstens {DraftMaxTimes} Uhrzeiten – zwischen zwei Terminen liegt mindestens 1 Stunde.");
+            throw new EntryException(TaskCheckTexts.Current.DraftTimesTooMany(DraftMaxTimes));
         if (schedule.Days is { Count: > DraftMaxDays })
-            throw new EntryException($"Höchstens {DraftMaxDays} Wochentage.");
+            throw new EntryException(TaskCheckTexts.Current.DraftDaysTooMany(DraftMaxDays));
         return schedule;
     }
 
     private static string[] DraftRules(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Array) throw Wrong("allowedTools", "keine Liste");
-        if (value.GetArrayLength() > DraftMaxRules) throw new EntryException($"Höchstens {DraftMaxRules} Regeln.");
+        if (value.ValueKind != JsonValueKind.Array) throw Wrong("allowedTools", TaskCheckTexts.Current.IsNotList);
+        if (value.GetArrayLength() > DraftMaxRules) throw new EntryException(TaskCheckTexts.Current.RulesTooMany(DraftMaxRules));
         var rules = new string[value.GetArrayLength()];
         var i = 0;
         foreach (var item in value.EnumerateArray())
         {
             var rule = Text(item, "allowedTools");
-            if (IsDraftRuleTooLong(rule)) throw new EntryException($"Eine Regel darf höchstens {DraftMaxRuleChars} Zeichen haben.");
+            if (IsDraftRuleTooLong(rule)) throw new EntryException(TaskCheckTexts.Current.RuleTooLong(DraftMaxRuleChars));
             rules[i++] = rule;
         }
         return rules;

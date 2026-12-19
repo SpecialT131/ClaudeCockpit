@@ -1,5 +1,5 @@
 // TasksWindowService.cs – Datei- und Mutex-Arbeit des Fensters „Aufgaben“ und der Punkt am Knopf, nie auf dem UI-Thread
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 using System.IO;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.Core.Archive;
@@ -34,7 +34,7 @@ internal sealed class TasksWindowService
     private readonly FileLog _log;
     private readonly string _cockpitFolder;
     private readonly Func<(IReadOnlyList<string> Models, string? Effort)>? _seen;
-    private readonly bool _centralWording;
+    private readonly NoteSurface _surface;
     private readonly Lock _laneGate = new();
     private Task _lane = Task.CompletedTask;
     private volatile bool _stopped;
@@ -51,7 +51,7 @@ internal sealed class TasksWindowService
     /// Hauptsitzung; wird auf dem Thread-Pool gerufen und muss threadsicher sein (der Tracker sperrt selbst). null = nichts.</param>
     public TasksWindowService(AutoTaskPaths paths, AutoTaskRunner? runner, Func<CockpitConfig> config, FileLog log,
                               string cockpitFolder = "", Func<(IReadOnlyList<string> Models, string? Effort)>? seen = null,
-                              bool centralWording = false)
+                              NoteSurface surface = NoteSurface.Window)
     {
         _paths = paths ?? throw new ArgumentNullException(nameof(paths));
         _runner = runner;
@@ -59,7 +59,7 @@ internal sealed class TasksWindowService
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _cockpitFolder = cockpitFolder ?? "";
         _seen = seen;
-        _centralWording = centralWording;
+        _surface = surface;
     }
 
     /// <summary>Die Zahl der ungesehenen Läufe (erster Wert) oder der Aufgaben mit „bitte prüfen“ hat sich geändert (Thread-Pool; nie nach <see cref="Stop"/>).</summary>
@@ -76,7 +76,9 @@ internal sealed class TasksWindowService
         var runner = RunnerState();
         var snapshot = Reader().Read(runner, TimeProvider.System.GetLocalNow(), TimeZoneInfo.Local);
         var view = snapshot.View with { CockpitFolder = _cockpitFolder, Suggestions = Suggestions(snapshot.Tasks) };
-        if (_centralWording) view = CentralTasks.Wording(view);   // gespeicherter Text eines Laufs in der Wortwahl der Zentrale
+        // Zwei Stufen: der Zustand kommt aus AutoTaskView in der Fläche Fenster (alte Sätze in der Sprache des Lesers);
+        // die Zentrale bildet danach den Text der Zentrale.
+        if (_surface == NoteSurface.Central) view = CentralTasks.Wording(view);
         var json = HostMessages.TasksState(view);
         FinishDeletes(snapshot.Tasks);
         if (!string.Equals(json, _lastJson, StringComparison.Ordinal))
@@ -138,7 +140,7 @@ internal sealed class TasksWindowService
     /// <paramref name="reviewedClaudeChange"/> = Stand „von Claude“, den die Seite gezeigt hat (task-set-active.changedAt;
     /// null = keiner): Fortsetzen bei „bitte prüfen“ nur mit genau diesem Stand; „von Claude“ entfernen
     /// Pausieren und Fortsetzen nur damit.</summary>
-    public Task<string?> SetActiveAsync(string taskId, bool active, DateTimeOffset? reviewedClaudeChange) => Enqueue(() =>
+    public Task<TaskNotice?> SetActiveAsync(string taskId, bool active, DateTimeOffset? reviewedClaudeChange) => Enqueue<TaskNotice?>(() =>
     {
         var found = false;
         var stale = false;
@@ -154,16 +156,16 @@ internal sealed class TasksWindowService
         if (file is null)
         {
             _log.Warn($"Aufgaben: Aufgabe {taskId} nicht {(active ? "fortgesetzt" : "pausiert")} (Aufgaben-Datei belegt oder unlesbar).");
-            return FileProblem(HostTexts.TasksFileBusyAction);
+            return TaskNotice.Of(FileProblem(HostTexts.TasksFileBusyAction));
         }
-        if (!found) return HostTexts.TaskGone;
+        if (!found) return TaskNotice.Of(HostTexts.TaskGone);
         if (stale)
         {
             _log.Info($"Aufgaben: Aufgabe {taskId} nicht fortgesetzt (bitte prüfen, gezeigter Stand fehlt oder veraltet).");
-            return HostTexts.TaskReviewStale;
+            return TaskNotice.ReviewStaleNotice;   // der Satz entsteht je Fläche (Fenster oder Zentrale)
         }
         _log.Info($"Aufgaben: Aufgabe {taskId} {(active ? "fortgesetzt" : "pausiert")}.");
-        return (string?)null;
+        return (TaskNotice?)null;
     });
 
     /// <summary>Prüf-Aktion aus dem Dialog „Auftrag prüfen“ (Kopf, „Prüfen“): <paramref name="changedAt"/> = Stand „von
@@ -193,13 +195,13 @@ internal sealed class TasksWindowService
         }
         var code = AutoTaskReviewCodes.Of(result);
         _log.Info(tools is { Count: > 0 } && result == AutoTaskReviewResult.Done
-            ? $"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code} ({taken} Regeln übernommen)."
+            ? $"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code} ({taken} Regeln übernommen)." // de: Protokoll
             : $"Aufgaben: Aufgabe {taskId}: Prüfung „{name}“ → {code}.");   // de: Protokoll; nie Felder, Auftrag, Regeln oder Namen
         return new TaskReviewOutcome(code, result == AutoTaskReviewResult.BeforeInvalid ? fields : []);
     });
 
     /// <summary>Aufgabe samt Läufen löschen (Kopf, „Löschen“); null = erledigt, sonst ein Hinweis für die Seite.</summary>
-    public Task<string?> DeleteAsync(string taskId) => Enqueue(() =>
+    public Task<TaskNotice?> DeleteAsync(string taskId) => Enqueue<TaskNotice?>(() =>
     {
         var found = false;
         var file = AutoTaskStore.Update(_paths.TasksFile, list =>
@@ -211,7 +213,7 @@ internal sealed class TasksWindowService
         if (file is null)
         {
             _log.Warn($"Aufgaben: Aufgabe {taskId} nicht gelöscht (Aufgaben-Datei belegt oder unlesbar).");
-            return FileProblem(HostTexts.TasksFileBusyAction);
+            return TaskNotice.Of(FileProblem(HostTexts.TasksFileBusyAction));
         }
         var unfinished = AutoTaskRunFolders.Unfinished(_paths.RunsRoot, taskId);
         foreach (var run in unfinished)
@@ -219,9 +221,9 @@ internal sealed class TasksWindowService
         _pendingDeletes.Add(taskId);
         FinishDeletes(file.Tasks);
         _log.Info(unfinished.Count == 0
-            ? $"Aufgaben: Aufgabe {taskId} {(found ? "gelöscht" : "war schon gelöscht")}."
-            : $"Aufgaben: Aufgabe {taskId} gelöscht; ihre Laufordner folgen, sobald kein Lauf mehr ohne Ende ist ({unfinished.Count} ohne Ende, „stop“ angefragt).");
-        return found ? null : HostTexts.TaskGone;
+            ? $"Aufgaben: Aufgabe {taskId} {(found ? "gelöscht" : "war schon gelöscht")}." // de: Protokoll
+            : $"Aufgaben: Aufgabe {taskId} gelöscht; ihre Laufordner folgen, sobald kein Lauf mehr ohne Ende ist ({unfinished.Count} ohne Ende, „stop“ angefragt)."); // de: Protokoll
+        return found ? null : TaskNotice.Of(HostTexts.TaskGone);
     });
 
     // ── Läufe ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -248,7 +250,7 @@ internal sealed class TasksWindowService
         Enqueue(() =>
         {
             var detail = AutoTaskStateReader.Detail(_paths, taskId, runId, TimeZoneInfo.Local);
-            return detail is not null && _centralWording ? CentralTasks.Wording(detail) : detail;
+            return detail is not null && _surface == NoteSurface.Central ? CentralTasks.Wording(detail) : detail;   // Fenster zeigt die Fläche Fenster schon aus AutoTaskView
         });
 
     /// <summary>Ziel von „Im Gespräch fortsetzen“ (Ordner existiert, Sitzung in GUID-Form) oder der Grund.</summary>
@@ -263,19 +265,20 @@ internal sealed class TasksWindowService
     /// Regel nennen – nie ins Protokoll). <paramref name="runId"/> = der Lauf, in dessen Detail der Knopf steht. <paramref name="approval"/> =
     /// gewünschter Freigabemodus
     /// – dieselben Prüfungen wie der Ausführer.</summary>
-    public Task<string?> AllowCheckAsync(string taskId, IReadOnlyList<string> rules, string? runId, ApprovalMode? approval) => Enqueue(() =>
+    public Task<TaskNotice?> AllowCheckAsync(string taskId, IReadOnlyList<string> rules, string? runId, ApprovalMode? approval) => Enqueue<TaskNotice?>(() =>
     {
         var task = AutoTaskStore.Read(_paths.TasksFile).Tasks.FirstOrDefault(t => string.Equals(t.Id, taskId, StringComparison.Ordinal));
-        if (task is null) return HostTexts.TaskGone;
-        AutoTaskRunPolicy.AllowRules(task, rules, approval,
-            AutoTaskRunFolders.StartOfExisting(_paths.RunsRoot, taskId, runId, TimeProvider.System.GetLocalNow()), out var error);
-        return error;
+        if (task is null) return TaskNotice.Of(HostTexts.TaskGone);
+        // Der Grund kommt als Code: „bitte prüfen“ und „veraltet“ je Fläche, ungültige Regeln als roher Fehlertext.
+        AutoTaskRunPolicy.AllowRulesWithReason(task, rules, approval,
+            AutoTaskRunFolders.StartOfExisting(_paths.RunsRoot, taskId, runId, TimeProvider.System.GetLocalNow()), out var rejection);
+        return rejection is null ? null : TaskNotice.Of(rejection);
     });
 
     /// <summary>Vorprüfung für „▶ Jetzt starten“ gegen die frisch gelesene Liste: null = Anfrage schreiben,
-    /// sonst der Hinweis für die Seite (HostTexts.TaskNeedsReview bei „bitte prüfen“).</summary>
-    public Task<string?> RunNowCheckAsync(string taskId) =>
-        Enqueue(() => AutoTaskRunPolicy.RunNowCheck(AutoTaskStore.Read(_paths.TasksFile).Tasks, taskId));
+    /// sonst der Hinweis für die Seite (bei „bitte prüfen“ der Code <c>needsReview</c>; der Satz je Fläche).</summary>
+    public Task<TaskNotice?> RunNowCheckAsync(string taskId) =>
+        Enqueue<TaskNotice?>(() => AutoTaskRunPolicy.RunNowCheck(AutoTaskStore.Read(_paths.TasksFile).Tasks, taskId) is { } note ? TaskNotice.Of(note) : null);
 
     // ── Anfragen an den Ausführer ──────────────────────────────────────────────────────────────────────────────
 

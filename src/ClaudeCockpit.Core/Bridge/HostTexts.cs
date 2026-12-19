@@ -1,7 +1,7 @@
 // HostTexts.cs – Texte, die der Host bildet: Fenstertitel, Hinweis
 //                (notify), „Datei nicht gefunden“ (open-link auf eine fehlende Datei), Hinweise aus dem AgentTracker
 //                (TrackerNotice), Fehlertexte der Cockpit-Hooks und die Protokollzeile je Hook-Ereignis
-// Stand: 2026-12-07
+// Stand: 2026-12-18
 using System.Globalization;
 using ClaudeCockpit.Core.Agents;
 using ClaudeCockpit.Core.Git;
@@ -629,74 +629,72 @@ public static class HostTexts
     // ---- Fenster „Aufgaben“: Hinweise (banner) und Formfehler (task-save-errors)
 
     /// <summary>task-save, Feld „_“: AutoTaskStore.Update fand den Mutex der Aufgaben-Datei belegt (Wortlaut des Plans).</summary>
-    public const string TasksFileBusy = "Aufgaben-Datei gerade belegt oder nicht lesbar (zu groß?) – bitte erneut speichern";
+    public static string TasksFileBusy => TaskTexts.Current.FileBusy;
 
     /// <summary>Pausieren, Aktivieren oder Löschen: Aufgaben-Datei belegt.</summary>
-    public const string TasksFileBusyAction = "Aufgaben-Datei gerade belegt – bitte noch einmal versuchen.";
+    public static string TasksFileBusyAction => TaskTexts.Current.FileBusyAction;
 
     /// <summary>Ändern unmöglich: Die Aufgaben-Datei ist als Ganzes unlesbar (sie bleibt unverändert).</summary>
-    public const string TasksFileUnreadable = "Die Aufgaben-Datei ist unlesbar und bleibt unverändert – erst nach einer Reparatur lässt sich wieder etwas ändern.";
+    public static string TasksFileUnreadable => TaskTexts.Current.FileUnreadable;
 
     /// <summary>task-save, Feld „name“: Namen sind eindeutig ohne Groß-/Kleinschreibung (Global Constraints).</summary>
-    public const string TaskNameTaken = "Eine Aufgabe mit diesem Namen gibt es schon.";
+    public static string TaskNameTaken => TaskCheckTexts.Current.NameTaken;
 
     /// <summary>Die Aufgabe der Nachricht steht nicht mehr in der Aufgaben-Datei.</summary>
-    public const string TaskGone = "Die Aufgabe gibt es nicht mehr.";
+    public static string TaskGone => TaskCheckTexts.Current.TaskGone;
 
     /// <summary>„Erlauben …“ bei einer Aufgabe mit
     /// dem Vermerk „bitte prüfen“.</summary>
-    public const string TaskNeedsReview = "Von Claude geändert – erst im Fenster „Aufgaben“ prüfen und aktivieren.";
+    public static string TaskNeedsReview => TaskRunTexts.Current.NeedsReview;
 
-    public const string TaskNeedsReviewBefore = "Von Claude geändert – erst im Fenster „Aufgaben“ prüfen und fortsetzen.";
+    public const string TaskNeedsReviewBefore = TaskRunLegacy.NeedsReviewBefore;
 
     /// <summary>Wortlaut von <see cref="TaskNeedsReview"/> in der Zentrale, die kein Fenster „Aufgaben“ hat;
     /// der Knopf heißt dort „Aktivieren“.</summary>
-    public const string CentralTaskNeedsReview = "Erst prüfen und aktivieren – Claude hat den Auftrag geändert.";
+    public static string CentralTaskNeedsReview => TaskRunTexts.Current.CentralNeedsReview;
 
     /// <summary>Wortlaut von <see cref="TaskReviewStale"/> in der Zentrale.</summary>
-    public const string CentralTaskReviewStale =
-        "Claude hat die Aufgabe inzwischen erneut geändert – bitte den neuen Auftrag ansehen und dann aktivieren.";
+    public static string CentralTaskReviewStale => TaskRunTexts.Current.CentralReviewStale;
 
     /// <summary>„Im Gespräch fortsetzen“ trifft ein Gespräch, das in einem anderen Programm
     /// offen ist; die Zentrale setzt es nicht ein zweites Mal fort.</summary>
-    public const string CentralTaskElsewhere =
-        "Dieses Gespräch ist schon in einem anderen Programm offen – die Zentrale setzt es nicht ein zweites Mal fort.";
+    public static string CentralTaskElsewhere => TaskTexts.Current.Elsewhere;
 
     /// <summary>„Geprüft, aktivieren“ einer Aufgabe mit „bitte prüfen“ ohne den Stand, den das Fenster
     /// gezeigt hat (Claude hat sie seitdem erneut geändert, oder die Seite schickte keinen Stand).</summary>
-    public const string TaskReviewStale = "Claude hat die Aufgabe inzwischen erneut geändert – bitte den neuen Auftrag ansehen und dann aktivieren.";
+    public static string TaskReviewStale => TaskRunTexts.Current.ReviewStale;
 
     /// <summary>nie ändern, nur erkennen.</summary>
-    public const string TaskReviewStaleBefore = "Claude hat die Aufgabe inzwischen erneut geändert – bitte den neuen Auftrag ansehen und dann fortsetzen.";
+    public const string TaskReviewStaleBefore = TaskRunLegacy.ReviewStaleBefore;
 
     /// <summary>„Erlauben und erneut starten“ im Detail eines Laufs, nach dem Claude
     /// den Auftrag geändert hat (oder ohne bekannten Start des Laufs). Der Ausweg gilt auch für aktive Aufgaben.</summary>
-    public const string TaskAllowStale = "Claude hat den Auftrag nach diesem Lauf geändert – bitte den neuen Auftrag ansehen und die Aufgabe erneut starten oder die Regel im Formular eintragen.";
+    public static string TaskAllowStale => TaskRunTexts.Current.AllowStale;
 
     /// <summary>Der Lauf der Nachricht steht nicht mehr unter den Laufordnern der Aufgabe.</summary>
-    public const string TaskRunGone = "Den Lauf gibt es nicht mehr.";
+    public static string TaskRunGone => TaskTexts.Current.RunGone;
 
     /// <summary>„Im Gespräch fortsetzen“ ohne beendeten Lauf mit einer Sitzung in GUID-Form.</summary>
-    public const string TaskNotResumable = "Dieser Lauf lässt sich nicht im Gespräch fortsetzen: Er ist nicht beendet oder hat keine Sitzung.";
+    public static string TaskNotResumable => TaskTexts.Current.NotResumable;
 
     /// <summary>Der Ordner der Aufgabe fehlt oder ist kein lokaler Ordner (nur im Hinweis, nie im Protokoll).</summary>
-    public static string TaskFolderMissing(string folder) => $"Der Ordner der Aufgabe fehlt: {TextUtil.Clip(TextUtil.Flatten(folder), 300)}";
+    public static string TaskFolderMissing(string folder) => TaskTexts.Current.FolderMissing(TextUtil.Clip(TextUtil.Flatten(folder), 300));
 
     /// <summary>Eine Anfrage an den Ausführer lag nach 10 s noch da; das Fenster hat sie zurückgenommen.</summary>
-    public const string TasksNotPickedUp = "Kein Cockpit führt Aufgaben aus: Die Anfrage wurde in 10 s nicht abgeholt und zurückgenommen.";
+    public static string TasksNotPickedUp => TaskTexts.Current.NotPickedUp;
 
     /// <summary>Ein Ausführer ist da, hat die Anfrage aber in 2 min (AutoTaskPickUp.MaxWait) nicht
     /// abgeholt; das Fenster hat sie zurückgenommen.</summary>
-    public const string TasksNotPickedUpByRunner = "Der Ausführer hat die Anfrage in 2 Minuten nicht abgeholt; sie wurde zurückgenommen – bitte noch einmal versuchen.";
+    public static string TasksNotPickedUpByRunner => TaskTexts.Current.NotPickedUpByRunner;
 
     /// <summary>Die Anfrage an den Ausführer ließ sich nicht schreiben (Datei-Fehler).</summary>
-    public const string TasksRequestFailed = "Die Anfrage an den Ausführer ließ sich nicht schreiben; Einzelheiten stehen im Protokoll.";
+    public static string TasksRequestFailed => TaskTexts.Current.RequestFailed;
 
     /// <summary>„Im Gespräch fortsetzen“: Das neue Cockpit startete nicht.</summary>
-    public const string TaskContinueFailed = "Das neue Cockpit ließ sich nicht starten; Einzelheiten stehen im Protokoll.";
+    public static string TaskContinueFailed => TaskTexts.Current.ContinueFailed;
 
     /// <summary>Speichern, Pausieren, Aktivieren, Löschen oder Lesen scheiterte an etwas anderem als dem Mutex.</summary>
-    public const string TasksChangeFailed = "Das ging nicht; Einzelheiten stehen im Protokoll.";
+    public static string TasksChangeFailed => TaskTexts.Current.ChangeFailed;
 
     /// <summary>Hinweis vor open-file/reveal-file des Archivs, wenn es die Datei nicht mehr gibt; nur der Name.</summary>
     public static string ArchiveFileGone(string name) => ArchiveTexts.Current.ArchiveFileGone(name);

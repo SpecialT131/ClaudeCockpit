@@ -1,10 +1,11 @@
 // AutoTaskStore.cs – Aufgaben-Datei tasks.json unter einem benannten Mutex: Lesen, Ändern, atomar Schreiben
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -144,7 +145,7 @@ public static partial class AutoTaskStore
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (stream.Length > MaxBytes)
-                return Whole(null, "Die Aufgaben-Datei ist größer als 1 MiB; sie wird nicht verändert.");
+                return Whole(null, TaskCheckTexts.Current.FileTooLarge);
             raw = new byte[stream.Length];
             stream.ReadExactly(raw);
         }
@@ -154,7 +155,7 @@ public static partial class AutoTaskStore
         }
         catch (Exception e) when (IsFileError(e))
         {
-            return Whole(null, "Die Aufgaben-Datei lässt sich nicht lesen (gesperrt oder kein Zugriff); sie wird nicht verändert.");
+            return Whole(null, TaskCheckTexts.Current.FileUnreadable);
         }
         return Parse(raw, raw);
     }
@@ -163,7 +164,7 @@ public static partial class AutoTaskStore
     {
         if (bytes.StartsWith(Utf8Bom)) bytes = bytes[Utf8Bom.Length..];
         if (!IsUtf8(bytes))
-            return Whole(raw, "Die Aufgaben-Datei ist kein gültiges UTF-8; sie wird nicht verändert.");
+            return Whole(raw, TaskCheckTexts.Current.FileNotUtf8);
 
         JsonDocument doc;
         try
@@ -172,19 +173,19 @@ public static partial class AutoTaskStore
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)   // Letzteres: Schlüssel mit einzelnem Ersatzzeichen
         {
-            return Whole(raw, "Die Aufgaben-Datei ist kein gültiges JSON; sie wird nicht verändert.");
+            return Whole(raw, TaskCheckTexts.Current.FileNotJson);
         }
 
         using (doc)
         {
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                return Whole(raw, "Die Aufgaben-Datei hat eine unbekannte Form; sie wird nicht verändert.");
+                return Whole(raw, TaskCheckTexts.Current.FileUnknownForm);
             if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number
                 || !version.TryGetInt32(out var number) || number != FormatVersion)
-                return Whole(raw, "Die Aufgaben-Datei hat eine unbekannte Version; sie wird nicht verändert.");
+                return Whole(raw, TaskCheckTexts.Current.FileUnknownVersion);
             if (!root.TryGetProperty("tasks", out var items) || items.ValueKind != JsonValueKind.Array)
-                return Whole(raw, "Die Aufgaben-Datei hat eine unbekannte Form; sie wird nicht verändert.");
+                return Whole(raw, TaskCheckTexts.Current.FileUnknownForm);
 
             var tasks = new List<AutoTask>();
             var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -198,15 +199,15 @@ public static partial class AutoTaskStore
                 try
                 {
                     var task = ParseTask(item, out var beforeDropped, out var proposalDropped);
-                    reason = ids.Add(task.Id) ? null : "Die Kennung kommt doppelt vor.";
+                    reason = ids.Add(task.Id) ? null : TaskCheckTexts.Current.IdDuplicate;
                     if (reason is null)
                     {
                         tasks.Add(task);
                         // nur, wenn die Aufgabe übernommen wird; fester Satz, nie ein Inhalt.
                         if (beforeDropped)
-                            warnings.Add($"Eintrag {index} der Aufgaben-Datei: Der gemerkte Stand vor Claudes Änderung wurde übergangen (unlesbar oder ohne „bitte prüfen“).");   // de: Protokoll
+                            warnings.Add(TaskCheckTexts.Current.EntryReviewDropped(index));
                         if (proposalDropped)
-                            warnings.Add($"Eintrag {index} der Aufgaben-Datei: Die von Claude vorgeschlagenen Werkzeuge wurden übergangen (unlesbar oder ohne „bitte prüfen“).");   // de: Protokoll
+                            warnings.Add(TaskCheckTexts.Current.EntryProposalDropped(index));
                     }
                 }
                 catch (EntryException e)
@@ -215,10 +216,10 @@ public static partial class AutoTaskStore
                 }
                 catch (InvalidOperationException)
                 {
-                    reason = "Ein Text ist ungültig.";   // z. B. ein einzelnes Ersatzzeichen (\ud800)
+                    reason = TaskCheckTexts.Current.TextInvalid;   // z. B. ein einzelnes Ersatzzeichen (\ud800)
                 }
                 if (reason is null) continue;
-                warnings.Add($"Eintrag {index} der Aufgaben-Datei ist unlesbar und bleibt unverändert: {ShortReason(reason)}");
+                warnings.Add(TaskCheckTexts.Current.EntryUnreadable(index, ShortReason(reason)));
                 kept.Add(item.GetRawText());
             }
             return new Loaded(raw, tasks.ToArray(), warnings.ToArray(), false, kept.ToArray());
@@ -249,20 +250,20 @@ public static partial class AutoTaskStore
         }
     }
 
-    /// <summary>Grund, warum ein Eintrag unlesbar ist (deutscher Satz ohne Inhalte der Aufgabe).</summary>
+    /// <summary>Grund, warum ein Eintrag unlesbar ist (Satz in der Sprache des Prozesses, ohne Inhalte der Aufgabe).</summary>
     private sealed class EntryException(string reason) : Exception(reason);
 
     private static AutoTask ParseTask(JsonElement item, out bool beforeDropped, out bool proposalDropped)
     {
         beforeDropped = false;
         proposalDropped = false;
-        if (item.ValueKind != JsonValueKind.Object) throw new EntryException("Der Eintrag ist kein Objekt.");
+        if (item.ValueKind != JsonValueKind.Object) throw new EntryException(TaskCheckTexts.Current.EntryNotObject);
 
         var id = Text(Required(item, "id"), "id");
-        if (!AutoTask.IsValidId(id)) throw new EntryException("„id“ ist keine Kennung aus 8 Hex-Zeichen.");
+        if (!AutoTask.IsValidId(id)) throw new EntryException(TaskCheckTexts.Current.IdInvalid);
         var createdAt = Time(Required(item, "createdAt"), "createdAt");
         var allowed = Required(item, "allowedTools");
-        if (allowed.ValueKind != JsonValueKind.Array) throw new EntryException("„allowedTools“ ist keine Liste.");
+        if (allowed.ValueKind != JsonValueKind.Array) throw new EntryException(TaskCheckTexts.Current.AllowedToolsNotList);
         var (claudeChangedAt, needsReview) = ParseMarks(item);
 
         var task = new AutoTask(
@@ -377,24 +378,24 @@ public static partial class AutoTaskStore
         if (Optional(item, "changedBy") is { } changedBy)
         {
             if (!string.Equals(Text(changedBy, "changedBy"), ClaudeAuthor, StringComparison.Ordinal))
-                throw Wrong("changedBy", "nicht „claude“");
-            claudeChangedAt = changedAt is { } at ? Time(at, "changedAt") : throw new EntryException("„changedBy“ ohne „changedAt“.");
+                throw Wrong("changedBy", TaskCheckTexts.Current.IsNotClaude);
+            claudeChangedAt = changedAt is { } at ? Time(at, "changedAt") : throw new EntryException(TaskCheckTexts.Current.ChangedByWithoutAt);
         }
         else if (changedAt is not null)
         {
-            throw new EntryException("„changedAt“ ohne „changedBy“.");
+            throw new EntryException(TaskCheckTexts.Current.ChangedAtWithoutBy);
         }
 
         var needsReview = Optional(item, "needsReview") is { } review && Bool(review, "needsReview");
         if (needsReview && claudeChangedAt is null)
-            throw new EntryException("„needsReview“ ohne „changedBy“.");
+            throw new EntryException(TaskCheckTexts.Current.NeedsReviewWithoutBy);
         return (claudeChangedAt, needsReview);
     }
 
     private static AutoTaskSchedule ParseSchedule(JsonElement value)
     {
         var schedule = ReadSchedule(value);
-        if (schedule.Validate() is { } problem) throw new EntryException("Takt ungültig: " + problem);
+        if (schedule.Validate() is { } problem) throw new EntryException(TaskCheckTexts.Current.ScheduleInvalid(problem));
         return schedule;
     }
 
@@ -402,10 +403,10 @@ public static partial class AutoTaskStore
     /// <see cref="ParseSchedule"/>, für den Entwurf des Fensters direkt.</summary>
     private static AutoTaskSchedule ReadSchedule(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Object) throw new EntryException("„schedule“ ist kein Objekt.");
+        if (value.ValueKind != JsonValueKind.Object) throw new EntryException(TaskCheckTexts.Current.ScheduleNotObject);
         var kindText = Text(Required(value, "kind"), "schedule.kind");
         var kind = KindNames.FirstOrDefault(k => k.Name == kindText);
-        if (kind.Name is null) throw new EntryException("„schedule.kind“ ist keine bekannte Takt-Art.");
+        if (kind.Name is null) throw new EntryException(TaskCheckTexts.Current.ScheduleKindUnknown);
 
         var schedule = new AutoTaskSchedule(
             kind.Kind,
@@ -423,53 +424,53 @@ public static partial class AutoTaskStore
     private static JsonElement Required(JsonElement obj, string key) =>
         obj.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.Null
             ? value
-            : throw new EntryException($"„{key}“ fehlt.");
+            : throw new EntryException(TaskCheckTexts.Current.KeyMissing(key));
 
     private static JsonElement? Optional(JsonElement obj, string key) =>
         obj.TryGetProperty(key, out var value) && value.ValueKind != JsonValueKind.Null ? value : null;
 
-    private static EntryException Wrong(string key, string what) => new($"„{key}“ ist {what}.");
+    private static EntryException Wrong(string key, string what) => new(TaskCheckTexts.Current.KeyIs(key, what));
 
     private static string Text(JsonElement value, string key) =>
-        value.ValueKind == JsonValueKind.String ? value.GetString()! : throw Wrong(key, "kein Text");
+        value.ValueKind == JsonValueKind.String ? value.GetString()! : throw Wrong(key, TaskCheckTexts.Current.IsNotText);
 
     private static int Int(JsonElement value, string key) =>
-        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : throw Wrong(key, "keine ganze Zahl");
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : throw Wrong(key, TaskCheckTexts.Current.IsNotInteger);
 
     private static decimal Decimal(JsonElement value, string key) =>
-        value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number) ? number : throw Wrong(key, "keine Zahl");
+        value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number) ? number : throw Wrong(key, TaskCheckTexts.Current.IsNotNumber);
 
     private static bool Bool(JsonElement value, string key) => value.ValueKind switch
     {
         JsonValueKind.True => true,
         JsonValueKind.False => false,
-        _ => throw Wrong(key, "weder true noch false"),
+        _ => throw Wrong(key, TaskCheckTexts.Current.IsNotBoolean),
     };
 
     private static T[] ListOf<T>(JsonElement value, string key, Func<JsonElement, T> item) =>
-        value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select(item).ToArray() : throw Wrong(key, "keine Liste");
+        value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select(item).ToArray() : throw Wrong(key, TaskCheckTexts.Current.IsNotList);
 
     private static DayOfWeek Weekday(JsonElement value) =>
-        Int(value, "schedule.days") is var day and >= 0 and <= 6 ? (DayOfWeek)day : throw Wrong("schedule.days", "kein Wochentag 0–6");
+        Int(value, "schedule.days") is var day and >= 0 and <= 6 ? (DayOfWeek)day : throw Wrong("schedule.days", TaskCheckTexts.Current.IsNotWeekday);
 
     private static ApprovalMode Approval(JsonElement value)
     {
         var text = Text(value, "approval");
         var entry = ApprovalNames.FirstOrDefault(a => a.Name == text);
-        return entry.Name is not null ? entry.Mode : throw Wrong("approval", "kein bekannter Freigabemodus");
+        return entry.Name is not null ? entry.Mode : throw Wrong("approval", TaskCheckTexts.Current.IsNotApproval);
     }
 
     private static DateTimeOffset Time(JsonElement value, string key)
     {
-        if (!TryParseTime(Text(value, key), out var time)) throw Wrong(key, "kein Zeitpunkt mit Offset");
-        return InYears(time.Year) ? time : throw Wrong(key, "außerhalb der Jahre 2000–9000");
+        if (!TryParseTime(Text(value, key), out var time)) throw Wrong(key, TaskCheckTexts.Current.IsNotTimestamp);
+        return InYears(time.Year) ? time : throw Wrong(key, TaskCheckTexts.Current.IsOutsideYears);
     }
 
     private static DateOnly Date(JsonElement value, string key)
     {
         if (!DateOnly.TryParseExact(Text(value, key), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-            throw Wrong(key, "kein Datum JJJJ-MM-TT");
-        return InYears(date.Year) ? date : throw Wrong(key, "außerhalb der Jahre 2000–9000");
+            throw Wrong(key, TaskCheckTexts.Current.IsNotDate);
+        return InYears(date.Year) ? date : throw Wrong(key, TaskCheckTexts.Current.IsOutsideYears);
     }
 
     private static readonly string[] ClockFormats = ["HH:mm", "HH:mm:ss", "HH:mm:ss.FFFFFFF"];
@@ -477,15 +478,15 @@ public static partial class AutoTaskStore
     private static TimeOnly ClockTime(JsonElement value, string key) =>
         TimeOnly.TryParseExact(Text(value, key), ClockFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
             ? time
-            : throw Wrong(key, "keine Uhrzeit hh:mm");
+            : throw Wrong(key, TaskCheckTexts.Current.IsNotClock);
 
     private static readonly string[] LocalFormats = ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF"];
 
     private static DateTime LocalTime(JsonElement value, string key)
     {
         if (!DateTime.TryParseExact(Text(value, key), LocalFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
-            throw Wrong(key, "kein Zeitpunkt JJJJ-MM-TTThh:mm");
-        return InYears(time.Year) ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : throw Wrong(key, "außerhalb der Jahre 2000–9000");
+            throw Wrong(key, TaskCheckTexts.Current.IsNotLocalTime);
+        return InYears(time.Year) ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : throw Wrong(key, TaskCheckTexts.Current.IsOutsideYears);
     }
 
     private static bool InYears(int year) => year is >= 2000 and <= 9000;

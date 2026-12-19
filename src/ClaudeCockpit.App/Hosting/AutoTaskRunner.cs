@@ -1,5 +1,5 @@
 // AutoTaskRunner.cs – Ausführer der automatischen Aufgaben: genau ein Cockpit je Benutzer startet die Läufe
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
@@ -16,7 +16,7 @@ namespace ClaudeCockpit.App.Hosting;
 
 internal sealed class AutoTaskRunner : IDisposable
 {
-    private const string ThreadName = "Aufgaben";
+    private const string ThreadName = "Aufgaben"; // de: Protokoll
     private const long AttemptIntervalMs = 30_000;                         // alle 30 s neu versuchen
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(2);   // Anfragen alle 2 s
     private static readonly TimeSpan DisposeWait = TimeSpan.FromMilliseconds(300);   // UI-Thread
@@ -28,7 +28,7 @@ internal sealed class AutoTaskRunner : IDisposable
     private static readonly TimeSpan CatchUpSpan = TimeSpan.FromDays(AutoTaskPlanner.CatchUpDays);
     private const int MaxSessionTries = 30;                                     // Kopf der Ausgabe höchstens 30-mal
     private static readonly TimeSpan SessionsLogGap = TimeSpan.FromMinutes(1); // „nicht geschrieben“ höchstens je Minute
-    private const string SessionsUnwritten = "Zeitlimit oder Dateifehler";      // Update meldet nur false, nie den Grund
+    private const string SessionsUnwritten = "Zeitlimit oder Dateifehler";      // Update meldet nur false, nie den Grund // de: Protokoll
 
     private readonly AutoTaskPaths _paths;
     private readonly Func<CockpitConfig> _config;
@@ -236,8 +236,8 @@ internal sealed class AutoTaskRunner : IDisposable
         _isRunner = true;
         _takeoverDone = false;
         PostLog(false, abandoned
-            ? "Aufgaben: dieses Cockpit führt die Aufgaben aus (der vorige Ausführer endete ohne Freigabe)."
-            : "Aufgaben: dieses Cockpit führt die Aufgaben aus.");
+            ? "Aufgaben: dieses Cockpit führt die Aufgaben aus (der vorige Ausführer endete ohne Freigabe)." // de: Protokoll
+            : "Aufgaben: dieses Cockpit führt die Aufgaben aus."); // de: Protokoll
         RaiseChanged();
         return true;
     }
@@ -268,8 +268,8 @@ internal sealed class AutoTaskRunner : IDisposable
                 _queue.Enqueue(run);
             if (catchUp.Count > 0)
                 PostLog(false, catchUp.Count == 1
-                    ? "Aufgaben: 1 Nachlauf eingereiht."
-                    : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: {catchUp.Count} Nachläufe eingereiht."));
+                    ? "Aufgaben: 1 Nachlauf eingereiht." // de: Protokoll
+                    : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: {catchUp.Count} Nachläufe eingereiht.")); // de: Protokoll
             _lastTick = now;
             _lastDueMinute = MinuteOf(now);
         }
@@ -293,8 +293,8 @@ internal sealed class AutoTaskRunner : IDisposable
         if (_pendingSessions.Count > 0 && !FlushPendingSessions(out var why))
         {
             var lost = _pendingSessions.Count == 1
-                ? "1 Eintrag"
-                : string.Create(CultureInfo.InvariantCulture, $"{_pendingSessions.Count} Einträge");
+                ? "1 Eintrag" // de: Protokoll
+                : string.Create(CultureInfo.InvariantCulture, $"{_pendingSessions.Count} Einträge"); // de: Protokoll
             PostLog(true, $"Aufgaben: Liste der Aufgabensitzungen beim Abgeben nicht geschrieben ({why}); {lost} verworfen.");
             _pendingSessions.Clear();
         }
@@ -317,8 +317,8 @@ internal sealed class AutoTaskRunner : IDisposable
         _takeoverDone = false;
         _nextAttempt = Environment.TickCount64 + AttemptIntervalMs;
         PostLog(false, dropped == 0
-            ? $"Aufgaben: Ausführung abgegeben ({reason})."
-            : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Ausführung abgegeben ({reason}; {dropped} wartende Läufe verworfen)."));
+            ? $"Aufgaben: Ausführung abgegeben ({reason})." // de: Protokoll
+            : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Ausführung abgegeben ({reason}; {dropped} wartende Läufe verworfen).")); // de: Protokoll
         RaiseChanged();
     }
 
@@ -343,7 +343,7 @@ internal sealed class AutoTaskRunner : IDisposable
             if (_pendingAfterStart.Count > 0)
                 PostLog(true, string.Create(CultureInfo.InvariantCulture,
                     $"Aufgaben: {_pendingAfterStart.Count} Termin(e) nicht als gelaufen vermerkt (Aufgaben-Datei belegt)."));
-            Release("Cockpit schließt");
+            Release("Cockpit schließt"); // de: Protokoll
         }
         _mutex?.Dispose();
         _mutex = null;
@@ -544,8 +544,8 @@ internal sealed class AutoTaskRunner : IDisposable
     /// <summary>Grund einer Ablehnung für das Protokoll – feste Wörter, nie der Fehlertext (er kann eine Regel nennen).</summary>
     private static string AllowRejectedLog(AutoTaskRunNote rejection) => rejection.Code switch
     {
-        AutoTaskRunNoteCodes.NeedsReview => "nicht übernommen (bitte prüfen)",
-        AutoTaskRunNoteCodes.AllowStale => "nicht übernommen (von Claude ab dem Start des Laufs geändert oder Lauf unbekannt)",
+        AutoTaskRunNoteCodes.NeedsReview => "nicht übernommen (bitte prüfen)", // de: Protokoll
+        AutoTaskRunNoteCodes.AllowStale => "nicht übernommen (von Claude ab dem Start des Laufs geändert oder Lauf unbekannt)", // de: Protokoll
         _ => "abgelehnt",
     };
 
@@ -637,8 +637,8 @@ internal sealed class AutoTaskRunner : IDisposable
         if (due.Count == 0) return;
         _queueFileDirty = true;
         PostLog(false, due.Count == 1
-            ? "Aufgaben: 1 fälliger Lauf eingereiht."
-            : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: {due.Count} fällige Läufe eingereiht."));
+            ? "Aufgaben: 1 fälliger Lauf eingereiht." // de: Protokoll
+            : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: {due.Count} fällige Läufe eingereiht.")); // de: Protokoll
         RaiseChanged();
     }
 
@@ -671,10 +671,10 @@ internal sealed class AutoTaskRunner : IDisposable
         var missed = next.CatchUp ? AutoTaskRunNote.Missed(AutoTaskPlanner.Missed(task, Now(), Zone)) : null;
         var detail = missed is null ? null : AutoTaskRunNotes.Text(missed, NoteSurface.Window);
         IReadOnlyList<AutoTaskRunNote>? notes = missed is null ? null : [missed];
-        var plan = AutoTaskLaunch.Create(task, _claude(), _testClaude, _parentEnvironment, Guid.NewGuid, Directory.Exists, out var error);
+        var plan = AutoTaskLaunch.CreateWithReason(task, _claude(), _testClaude, _parentEnvironment, Guid.NewGuid, Directory.Exists, out var rejection);
         if (plan is null)
         {
-            RecordWithoutProcess(next, detail, notes, error is null ? AutoTaskRunNote.StartFailed(null, null) : AutoTaskRunNote.LaunchRejected(error));
+            RecordWithoutProcess(next, detail, notes, rejection ?? AutoTaskRunNote.StartFailed(null, null));
             AfterStart(next);   // der Termin gilt als versucht
             return;
         }
@@ -712,8 +712,8 @@ internal sealed class AutoTaskRunner : IDisposable
                 return;
             }
             PostLog(false, code is { } n
-                ? string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Lauf {task.Id}/{runId} nicht gestartet (Windows-Fehler {n}).")
-                : $"Aufgaben: Lauf {task.Id}/{runId} nicht gestartet.");   // ohne Pfad
+                ? string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Lauf {task.Id}/{runId} nicht gestartet (Windows-Fehler {n}).") // de: Protokoll
+                : $"Aufgaben: Lauf {task.Id}/{runId} nicht gestartet.");   // ohne Pfad // de: Protokoll
             Complete(folder, task.Id, runId, AutoTaskRunPolicy.NotStarted(next, runId, now, detail, notes,
                                                                           AutoTaskRunNote.StartFailed(code, plan.Executable)));
             AfterStart(next);
@@ -725,8 +725,8 @@ internal sealed class AutoTaskRunner : IDisposable
         var run = new ActiveRun(folder, task.Id, runId, record, process, AutoTaskRunPolicy.MaxMinutesOf(task), TimeSpan.Zero, now);
         _active.Add(run);
         WriteRecord(folder, task.Id, runId, record);
-        var kind = next.Manual ? "von Hand" : next.CatchUp ? "Nachlauf" : "zeitlich";
-        var job = process.BreakawayDenied ? ", ohne Austritt aus dem Job" : "";
+        var kind = next.Manual ? "von Hand" : next.CatchUp ? "Nachlauf" : "zeitlich"; // de: Protokoll
+        var job = process.BreakawayDenied ? ", ohne Austritt aus dem Job" : ""; // de: Protokoll
         PostLog(false, string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Lauf {task.Id}/{runId} gestartet (Prozess {process.Pid}, {kind}{job})."));
         StopIfTaskGone(run);   // nach dem Schreiben von run.json tasks.json noch einmal lesen
         AfterStart(next);
@@ -757,8 +757,8 @@ internal sealed class AutoTaskRunner : IDisposable
         run.TaskChecked = true;
         if (check == RunTaskCheck.Keep) return false;
         PostLog(false, folderExists
-            ? $"Aufgaben: Aufgabe {run.TaskId} wurde gelöscht; Lauf {run.TaskId}/{run.RunId} wird beendet."
-            : $"Aufgaben: Ordner von {run.TaskId}/{run.RunId} fehlt (Aufgabe gelöscht); der Lauf wird beendet.");
+            ? $"Aufgaben: Aufgabe {run.TaskId} wurde gelöscht; Lauf {run.TaskId}/{run.RunId} wird beendet." // de: Protokoll
+            : $"Aufgaben: Ordner von {run.TaskId}/{run.RunId} fehlt (Aufgabe gelöscht); der Lauf wird beendet."); // de: Protokoll
         run.StopRequested = true;
         Kill(run, AutoTaskRunState.Stopped);
         return true;
@@ -835,7 +835,7 @@ internal sealed class AutoTaskRunner : IDisposable
         {
             if (_unreadableLogged) return;
             _unreadableLogged = true;
-            var reason = file.Warnings.FirstOrDefault() ?? "Die Aufgaben-Datei ist unlesbar.";   // fester Text ohne Inhalte
+            var reason = file.Warnings.FirstOrDefault() ?? "Die Aufgaben-Datei ist unlesbar.";   // fester Text ohne Inhalte // de: Protokoll
             PostLog(true, $"Aufgaben: {reason} Fällige Läufe warten, bis sie wieder lesbar ist.");
         }
         else if (_unreadableLogged)
@@ -1050,8 +1050,8 @@ internal sealed class AutoTaskRunner : IDisposable
         _backfillEntries = null;
         _backfillFailedAt = null;
         PostLog(false, entries.Count == 1
-            ? "Aufgaben: Liste der Aufgabensitzungen nachgetragen: 1 Lauf."
-            : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Liste der Aufgabensitzungen nachgetragen: {entries.Count} Läufe."));
+            ? "Aufgaben: Liste der Aufgabensitzungen nachgetragen: 1 Lauf." // de: Protokoll
+            : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Liste der Aufgabensitzungen nachgetragen: {entries.Count} Läufe.")); // de: Protokoll
         RaiseChanged();
     }
 
@@ -1094,8 +1094,8 @@ internal sealed class AutoTaskRunner : IDisposable
             if (closed > 0)
             {
                 PostLog(false, closed == 1
-                    ? "Aufgaben: Liste der Aufgabensitzungen abgeglichen: 1 Eintrag abgeschlossen."
-                    : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Liste der Aufgabensitzungen abgeglichen: {closed} Einträge abgeschlossen."));
+                    ? "Aufgaben: Liste der Aufgabensitzungen abgeglichen: 1 Eintrag abgeschlossen." // de: Protokoll
+                    : string.Create(CultureInfo.InvariantCulture, $"Aufgaben: Liste der Aufgabensitzungen abgeglichen: {closed} Einträge abgeschlossen.")); // de: Protokoll
                 RaiseChanged();
             }
         }

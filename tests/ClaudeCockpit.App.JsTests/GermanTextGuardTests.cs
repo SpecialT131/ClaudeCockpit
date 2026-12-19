@@ -1,5 +1,5 @@
 // GermanTextGuardTests.cs – Wächter: kein deutscher Text außerhalb der Textmodule
-// Stand: 2026-12-08
+// Stand: 2026-12-18
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -8,7 +8,7 @@ namespace ClaudeCockpit.App.JsTests;
 
 public sealed class GermanTextGuardTests
 {
-    private const int PendingCeiling = 81;
+    private const int PendingCeiling = 52;
 
     private sealed record Finding(int Line, string Text);
 
@@ -520,6 +520,18 @@ public sealed class GermanTextGuardTests
     [InlineData("js", "const a = 'Kosten';", 1)]
     [InlineData("js", "const a = 'Titel';", 1)]
     [InlineData("js", "const a = 'Period';", 0)]
+    [InlineData("js", "const a = 'Termine';", 1)]
+    [InlineData("js", "const a = 'Fahrplan';", 1)]
+    [InlineData("js", "const a = 'Verpasst';", 1)]
+    [InlineData("js", "const a = 'Eingereiht';", 1)]
+    [InlineData("js", "const a = 'Freigabemodus';", 1)]
+    [InlineData("js", "const a = 'Regeln';", 1)]
+    [InlineData("js", "const a = 'Formular';", 1)]
+    [InlineData("js", "const a = 'Ergebnis';", 1)]
+    [InlineData("cs", "var a = \"Ergebnis\";", 1)]
+    [InlineData("cs", "Log.Info(\"Ergebnis\");", 0)]
+    [InlineData("js", "const a = 'Timetable';", 0)]
+    [InlineData("js", "const a = 'Rules';", 0)]
     public void Erkennung_Selbsttest(string kind, string source, int expected)
     {
         var found = Scan(kind, source);
@@ -548,7 +560,7 @@ public sealed class GermanTextGuardTests
             "Ausklappen", "Andocken", "Abdocken", "Fenster", "Reiter", "Treffer", "Seitenleiste", "Hinweis", "Zentrale", "Anzeige", "Suchen",
             "Weiter", "Modell", "Diktat", "Kontext", "Kontingent", "Abbrechen", "Speichern", "Kopieren", "Erneut", "Aktualisieren", "Starten",
             "Beenden", "Stoppen", "Fertig", "Wartet", "Sitzungen", "Hintergrund", "Freigabe", "Frage", "Zeilen", "Zeichen", "Rahmen", "Ansicht",
-            "Kurzblick", "Hilfe", "Tasten", "Archiv", "Aufgaben", "Statistik", "Anleitung", "Einstellungen", "Ablageort", "Befehl",
+            "Kurzblick", "Hilfe", "Tasten", "Archiv", "Aufgaben", "Statistik", "Anleitung", "Einstellungen", "Ablageort", "Befehl", "Ergebnis",
         ];
         Assert.All(mustExact, w => Assert.Contains(w, exact));
         Assert.DoesNotContain(exact.Concat(ignore), w => w is "Standard" or "Agent" or "Editor" or "Taste");

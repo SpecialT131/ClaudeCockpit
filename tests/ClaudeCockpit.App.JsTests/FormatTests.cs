@@ -1,5 +1,5 @@
 // FormatTests.cs – Tests für format.js (gemeinsame Formathilfen der Seiten)
-// Stand: 2026-12-05
+// Stand: 2026-12-18
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class FormatTests
@@ -72,6 +72,24 @@ public sealed class FormatTests
         // 2026-12-04 ist ein Freitag.
         Mod(De).Check("const d = new Date(2026, 11, 4); eq([weekdayShort(d), weekdayLong(d)], ['Fr', 'Freitag'], 'de');");
         Mod(EnUs).Check("const d = new Date(2026, 11, 4); eq([weekdayShort(d), weekdayLong(d)], ['Fri', 'Friday'], 'en');");
+    }
+
+    [Fact]
+    public void weekdayOf_nach_Tagesnummer_de_und_en()
+    {
+        // 0 = Sonntag … 6 = Samstag (wie Date.getDay).
+        Mod(De).Check("""
+            const days = [0, 1, 2, 3, 4, 5, 6];
+            eq(days.map(weekdayShortOf), ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], 'de kurz');
+            eq(days.map(weekdayLongOf), ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'], 'de lang');
+            """);
+        Mod(EnUs).Check("""
+            const days = [0, 1, 2, 3, 4, 5, 6];
+            eq(days.map(weekdayShortOf), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], 'en kurz');
+            eq(days.map(weekdayLongOf), ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], 'en lang');
+            const d = new Date(2026, 11, 4);
+            eq([weekdayShort(d), weekdayLong(d)], [weekdayShortOf(5), weekdayLongOf(5)], 'Date-Fassung gleich');
+            """);
     }
 
     [Fact]

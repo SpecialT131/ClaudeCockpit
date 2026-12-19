@@ -1,5 +1,5 @@
 // AutoTaskLaunchTests.cs – Befehlszeile und Umgebung eines Laufs einer automatischen Aufgabe (AutoTaskLaunch)
-// Stand: 2026-11-18
+// Stand: 2026-12-18
 using System.Globalization;
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Launch;
@@ -470,5 +470,48 @@ public sealed class AutoTaskLaunchTests
         // Ein leerer Prüf-Pfad fällt nie auf das echte claude.exe zurück.
         Assert.Null(Create(Task(), Native, out var blankError, testClaude: " "));
         Assert.Equal("claude.exe nicht gefunden", blankError);
+    }
+
+    // ── CreateWithReason liefert den Grund als Code ──
+
+    [Fact]
+    public void CreateWithReason_Gruende_als_Code_und_Error_wortgleich()
+    {
+        AutoTaskRunNote? Reject(AutoTask task, ClaudeLaunch? claude, string? testClaude = null, Func<string, bool>? exists = null)
+        {
+            Assert.Null(AutoTaskLaunch.CreateWithReason(task, claude, testClaude, PlainParent, NoGuid, exists ?? (_ => true), out var rejection));
+            return rejection;
+        }
+
+        var invalid = Reject(Task() with { Folder = @"\\server\freigabe" }, Native)!;
+        Assert.Equal(AutoTaskLaunchReasons.TaskInvalid, invalid.Values!["reason"]);
+        Assert.Equal("folder", invalid.Values["field"]);
+        Assert.Equal($"Aufgabe ungültig: folder: {invalid.Values["check"]}", invalid.Values["error"]);
+
+        Assert.Equal(AutoTaskLaunchReasons.ClaudeNotFound, Reject(Task(), null)!.Values!["reason"]);
+        Assert.Equal(AutoTaskLaunchReasons.ClaudeNotFound, Reject(Task(), Native, testClaude: " ")!.Values!["reason"]);
+        Assert.Equal(AutoTaskLaunchReasons.TestNotExe, Reject(Task(), Native, testClaude: @"C:\x\p.cmd")!.Values!["reason"]);
+        Assert.Equal(AutoTaskLaunchReasons.CmdOnly, Reject(Task(), ViaCmd)!.Values!["reason"]);
+
+        var missing = Reject(Task(), Native, exists: _ => false)!;
+        Assert.Equal(AutoTaskLaunchReasons.FolderMissing, missing.Values!["reason"]);
+        Assert.Equal(@"C:\Projekte\Beispiel", missing.Values["folder"]);
+        Assert.Equal(@"Ordner fehlt: C:\Projekte\Beispiel", missing.Values["error"]);
+
+        var rules = Enumerable.Range(0, AutoTask.MaxRules).Select(i => "Bash(" + new string('a', 390) + i.ToString("D3", CultureInfo.InvariantCulture) + ")").ToList();
+        var task = Task() with { AllowedTools = rules };
+        var length = WindowsCommandLine.Build(Claude, AutoTaskLaunch.Arguments(task)).Length;
+        var tooLong = Reject(task, Native)!;
+        Assert.Equal(AutoTaskLaunchReasons.CommandTooLong, tooLong.Values!["reason"]);
+        Assert.Equal(length.ToString(CultureInfo.InvariantCulture), tooLong.Values["length"]);
+        Assert.Equal($"Befehlszeile zu lang ({length} Zeichen, höchstens 32 000)", tooLong.Values["error"]);
+    }
+
+    [Fact]
+    public void CreateWithReason_Erfolg_ohne_Grund()
+    {
+        var plan = AutoTaskLaunch.CreateWithReason(Task(), Native, null, PlainParent, NoGuid, _ => true, out var rejection);
+        Assert.NotNull(plan);
+        Assert.Null(rejection);
     }
 }

@@ -1,45 +1,17 @@
 # GermanTextPending.txt – Dateien, die noch deutschen Text außerhalb der Textmodule enthalten (Wächter GermanTextGuardTests)
-# Stand: 2026-12-09 (81 Einträge, Rest sind E4 und E5). Eine Datei je Zeile, sortiert; jeder weitere Teil der Umstellung streicht Einträge.
+# Stand: 2026-12-18 (Englisch E4a, Task 17: nach E4a 52 Einträge, Rest sind E4b und E5; vorher 81 Einträge, Folge je Task im Verlauf). Eine Datei je Zeile, sortiert; jeder weitere Teil der Umstellung streicht Einträge.
 src/ClaudeCockpit.App/App.xaml.cs
-src/ClaudeCockpit.App/Hosting/AutoTaskRunner.cs
 src/ClaudeCockpit.App/Hosting/GuideHost.cs
-src/ClaudeCockpit.App/Hosting/TasksPageHost.cs
-src/ClaudeCockpit.App/Hosting/TasksWindowService.cs
 src/ClaudeCockpit.App/Logging/FileLog.cs
 src/ClaudeCockpit.App/Platform/ToastRegistration.cs
 src/ClaudeCockpit.App/Platform/ToastService.cs
-src/ClaudeCockpit.App/TasksWindow.xaml
-src/ClaudeCockpit.App/TasksWindow.xaml.cs
-src/ClaudeCockpit.App/wwwroot/js/central-tasks-format.js
-src/ClaudeCockpit.App/wwwroot/js/central-tasks-plan.js
-src/ClaudeCockpit.App/wwwroot/js/central-tasks-view.js
-src/ClaudeCockpit.App/wwwroot/js/central-tasks.js
-src/ClaudeCockpit.App/wwwroot/js/task-form-model.js
-src/ClaudeCockpit.App/wwwroot/js/task-form.js
-src/ClaudeCockpit.App/wwwroot/js/tasks-format.js
-src/ClaudeCockpit.App/wwwroot/js/tasks-page.js
-src/ClaudeCockpit.App/wwwroot/tasks.html
 src/ClaudeCockpit.Core/Agents/AgentTracker.Background.cs
 src/ClaudeCockpit.Core/Agents/AgentTracker.Lifecycle.cs
 src/ClaudeCockpit.Core/Agents/AgentTracker.Teams.cs
 src/ClaudeCockpit.Core/Agents/AgentTracker.Transcripts.cs
 src/ClaudeCockpit.Core/Agents/AgentTracker.Workflows.cs
 src/ClaudeCockpit.Core/Agents/AgentTracker.Worktrees.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTask.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskDrafts.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskFolderHint.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskLaunch.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskNotices.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskRequest.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskRunFolders.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskRunPolicy.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskSchedule.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskStore.Draft.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskStore.cs
-src/ClaudeCockpit.Core/AutoTasks/AutoTaskView.cs
-src/ClaudeCockpit.Core/AutoTasks/CronExpression.cs
 src/ClaudeCockpit.Core/Bridge/HostTexts.cs
-src/ClaudeCockpit.Core/Bridge/TasksWindowMessages.cs
 src/ClaudeCockpit.Core/Config/ConfigEdit.cs
 src/ClaudeCockpit.Core/Config/ConfigSaveQueue.cs
 src/ClaudeCockpit.Core/Config/ConfigStore.cs
@@ -58,7 +30,6 @@ src/ClaudeCockpit.Core/Mcp/McpDispatcher.cs
 src/ClaudeCockpit.Core/Mcp/McpInput.cs
 src/ClaudeCockpit.Core/Mcp/McpRunRequests.cs
 src/ClaudeCockpit.Core/Mcp/McpServerOptions.cs
-src/ClaudeCockpit.Core/Mcp/McpTaskEdits.cs
 src/ClaudeCockpit.Core/Mcp/McpTaskReader.cs
 src/ClaudeCockpit.Core/Mcp/McpTexts.cs
 src/ClaudeCockpit.Core/Mcp/McpToolCatalog.cs

@@ -1,6 +1,6 @@
 // CentralWindow.Runner.cs – Ausführer der automatischen Aufgaben in der Zentrale, sein Dienst für den Bereich „Aufgaben“,
 //                           Toasts der Läufe und das Abzeichen der Zentrale in der Taskleiste
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.App.Platform;
 using ClaudeCockpit.Core.AutoTasks;
@@ -37,7 +37,7 @@ public partial class CentralWindow
     private TasksWindowService? CreateTasksService(StartupState startup)
     {
         if (startup.TaskPaths is not { } paths) return null;
-        return new TasksWindowService(paths, _taskRunner, () => Config, Log, "", SeenSuggestions, centralWording: true);
+        return new TasksWindowService(paths, _taskRunner, () => Config, Log, "", SeenSuggestions, NoteSurface.Central);
     }
 
     // ── Toasts der Läufe ──────────────────────────────────────────────────────────────────────────────

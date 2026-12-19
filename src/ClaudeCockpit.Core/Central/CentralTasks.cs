@@ -1,9 +1,10 @@
 // CentralTasks.cs – reine Regeln der Zentrale für ihren Bereich „Aufgaben“
 // Zweck: Stufe des Lesens nach Bereich und Lage der Zentrale,
 //        Vorschläge für Modell und Effort aus den Statusdateien der Cockpits, Wortlaut der Hosttexte in der Zentrale.
-// Stand: 2026-12-05
+// Stand: 2026-12-19
 using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.Central;
 
@@ -48,15 +49,7 @@ public static class CentralTasks
         return (models, effort);
     }
 
-    public static string Wording(string hostText)
-    {
-        if (string.IsNullOrEmpty(hostText)) return hostText;
-        return hostText
-            .Replace(HostTexts.TaskNeedsReview, HostTexts.CentralTaskNeedsReview, StringComparison.Ordinal)
-            .Replace(HostTexts.TaskNeedsReviewBefore, HostTexts.CentralTaskNeedsReview, StringComparison.Ordinal)
-            .Replace(HostTexts.TaskReviewStale, HostTexts.CentralTaskReviewStale, StringComparison.Ordinal)
-            .Replace(HostTexts.TaskReviewStaleBefore, HostTexts.CentralTaskReviewStale, StringComparison.Ordinal);
-    }
+    public static string Wording(string hostText) => TaskRunLegacy.Reword(hostText, NoteSurface.Central)!;
 
     /// <summary>Wortlaut der Zentrale auch für den gespeicherten Text eines Laufs (<c>run.json</c>, <c>detail</c>) im Zustand. Das Fenster „Aufgaben“ ruft das nicht. Läufe mit <c>notes</c> bildet die Zentrale
     /// aus den Codes neu.</summary>

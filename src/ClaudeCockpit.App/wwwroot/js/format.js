@@ -2,7 +2,7 @@
 // Zweck: alle Seiten formatieren über diese Funktionen nach dem Formatprofil der
 //        Windows-Region (locale.js, Query der Seite); bei de-DE ist jede Ausgabe zeichengleich mit der bisherigen.
 //        Kein Intl, kein toLocaleString (Jint).
-// Stand: 2026-12-17
+// Stand: 2026-12-18
 
 import { formatProfile } from './locale.js';
 import { formatTexts } from './texts/format.js';
@@ -66,9 +66,15 @@ export function formatTime(date) {
   return suffix ? `${text} ${suffix}` : text;
 }
 
-export function weekdayShort(date) { return formatTexts.weekdaysShort[date.getDay()]; }
+/** Kurzer Wochentagsname zu einer Tagesnummer (0 = Sonntag … 6 = Samstag). */
+export function weekdayShortOf(day) { return formatTexts.weekdaysShort[day]; }
 
-export function weekdayLong(date) { return formatTexts.weekdaysLong[date.getDay()]; }
+/** Voller Wochentagsname zu einer Tagesnummer (0 = Sonntag … 6 = Samstag). */
+export function weekdayLongOf(day) { return formatTexts.weekdaysLong[day]; }
+
+export function weekdayShort(date) { return weekdayShortOf(date.getDay()); }
+
+export function weekdayLong(date) { return weekdayLongOf(date.getDay()); }
 
 /** Mehrzahl nach dem Muster eins/viele; Ausnahmen je Sprache stehen im Text des Bereichs. */
 export function plural(n, one, many) { return n === 1 ? one : many; }

@@ -1,5 +1,5 @@
 // AutoTaskRunNoteTests.cs – Hinweise eines Laufs als Code
-// Stand: 2026-12-13
+// Stand: 2026-12-19
 using System.Text;
 using System.Text.Json;
 using ClaudeCockpit.Core.AutoTasks;
@@ -330,6 +330,8 @@ public sealed class AutoTaskRunNoteTests : IDisposable
         Assert.NotNull(rejection);
         Assert.Equal(AutoTaskRunNoteCodes.RulesRejected, rejection.Code);
         Assert.StartsWith("Aufgabe ungültig: maxMinutes: ", rejection.Values!["error"], StringComparison.Ordinal);
+        Assert.Equal("maxMinutes", rejection.Values["field"]);
+        Assert.Equal(broken.Validate()["maxMinutes"], rejection.Values["check"]);
     }
 
     [Fact]
@@ -407,7 +409,7 @@ public sealed class AutoTaskRunNoteTests : IDisposable
         Assert.Equal("alt", AutoTaskView.Detail(without, null, Zone).Detail);
         using var _ = UiText.Use(UiLanguage.En, new System.Globalization.CultureInfo("en-US"));
         var english = AutoTaskView.Detail(withNotes, null, Zone).Detail;
-        Assert.NotEqual(HostTexts.TaskNeedsReview, english);
+        Assert.NotEqual(TaskRunLegacy.NeedsReview, english);   // der deutsche Satz, nicht die Fassade (die folgt der Sprache)
         Assert.Equal("alt", AutoTaskView.Detail(without, null, Zone).Detail);
     }
 
@@ -426,7 +428,7 @@ public sealed class AutoTaskRunNoteTests : IDisposable
 
         using var _ = UiText.Use(UiLanguage.En, new System.Globalization.CultureInfo("en-US"));
         var english = CentralTasks.Wording(StateWith(RunView(HostTexts.TaskNeedsReview, [AutoTaskRunNote.NeedsReview()]))).Tasks[0].Runs[0].Detail!;
-        Assert.NotEqual(HostTexts.CentralTaskNeedsReview, english);
+        Assert.NotEqual("Erst prüfen und aktivieren – Claude hat den Auftrag geändert.", english);   // der deutsche Satz, nicht die Fassade
         Assert.DoesNotContain(english, c => "äöüß„“".Contains(c));
         Assert.Equal(AutoTaskRunNotes.Text(AutoTaskRunNote.NeedsReview(), NoteSurface.Central), english);
     }
@@ -460,5 +462,157 @@ public sealed class AutoTaskRunNoteTests : IDisposable
         var english = AutoTaskStateReader.Detail(paths, "0000000a", runId, Zone)!;
         Assert.NotEqual(german.Detail, english.Detail);
         Assert.DoesNotContain(english.Detail!, c => "äöüß„“".Contains(c));
+    }
+
+    // ── Gründe von launchRejected und rulesRejected als Code ──
+
+    private static IDisposable Lang(UiLanguage language) =>
+        UiText.Use(language, new System.Globalization.CultureInfo(language == UiLanguage.En ? "en-US" : "de-DE"));
+
+    public static TheoryData<string, string[], string> LaunchGerman => new()
+    {
+        { AutoTaskLaunchReasons.TaskInvalid, ["field", "model", "check", "Ungültig."], "Aufgabe ungültig: model: Ungültig." },
+        { AutoTaskLaunchReasons.ForbiddenValue, [], "Aufgabe ungültig: verbotener Wert in der Befehlszeile" },
+        { AutoTaskLaunchReasons.ClaudeNotFound, [], "claude.exe nicht gefunden" },
+        { AutoTaskLaunchReasons.TestNotExe, [], "Prüf-Programm muss eine .exe sein" },
+        { AutoTaskLaunchReasons.CmdOnly, [], "claude.exe ist nur über cmd.exe erreichbar – automatische Aufgaben brauchen claude.exe" },
+        { AutoTaskLaunchReasons.FolderNotAllowed, ["folder", @"C:\x"], @"Ordner nicht erlaubt: C:\x" },
+        { AutoTaskLaunchReasons.FolderMissing, ["folder", @"C:\x"], @"Ordner fehlt: C:\x" },
+        { AutoTaskLaunchReasons.CommandTooLong, ["length", "33000"], "Befehlszeile zu lang (33000 Zeichen, höchstens 32 000)" },
+    };
+
+    private static AutoTaskRunNote Launch(string reason, string[] kv)
+    {
+        var pairs = new List<(string, string)>();
+        for (var i = 0; i < kv.Length; i += 2) pairs.Add((kv[i], kv[i + 1]));
+        return AutoTaskRunNote.LaunchRejectedWithReason(reason, [.. pairs]);
+    }
+
+    [Theory]
+    [MemberData(nameof(LaunchGerman))]
+    public void Error_deutsch_wortgleich(string reason, string[] kv, string sentence)
+    {
+        using var _ = Lang(UiLanguage.De);
+        var note = Launch(reason, kv);
+        Assert.Equal(AutoTaskRunNoteCodes.LaunchRejected, note.Code);
+        Assert.Equal(sentence, note.Values!["error"]);
+        Assert.Equal(reason, note.Values["reason"]);
+        Assert.Equal(sentence, AutoTaskRunNotes.Text(note, NoteSurface.Window));
+    }
+
+    [Fact]
+    public void LaunchRejected_englisch_beim_Leser()
+    {
+        AutoTaskRunNote note;
+        using (Lang(UiLanguage.De)) note = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderMissing, ("folder", @"C:\Projekte"));
+        using var _ = Lang(UiLanguage.En);
+        var text = AutoTaskRunNotes.Text(note, NoteSurface.Window);
+        Assert.Contains(@"C:\Projekte", text);
+        Assert.DoesNotContain("Ordner", text);
+        Assert.Equal("Ordner fehlt: C:\\Projekte", note.Values!["error"]);
+    }
+
+    [Fact]
+    public void LaunchRejected_alter_Leser_sieht_error()
+    {
+        using var _ = Lang(UiLanguage.De);
+        var note = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.CommandTooLong, ("length", "40000"));
+        Assert.Equal("Befehlszeile zu lang (40000 Zeichen, höchstens 32 000)", note.Values!["error"]);
+    }
+
+    [Fact]
+    public void LaunchRejected_ohne_reason_zeigt_error()
+    {
+        using var _ = Lang(UiLanguage.En);
+        var note = new AutoTaskRunNote(AutoTaskRunNoteCodes.LaunchRejected, new Dictionary<string, string> { ["error"] = "Ordner fehlt: C:\\x" });
+        Assert.Equal("Ordner fehlt: C:\\x", AutoTaskRunNotes.Text(note, NoteSurface.Window));
+    }
+
+    [Fact]
+    public void LaunchRejected_unbekannter_reason_zeigt_error()
+    {
+        using var _ = Lang(UiLanguage.En);
+        var note = new AutoTaskRunNote(AutoTaskRunNoteCodes.LaunchRejected,
+            new Dictionary<string, string> { ["error"] = "Ordner fehlt: C:\\x", ["reason"] = "later", ["folder"] = "C:\\x" });
+        Assert.Equal("Ordner fehlt: C:\\x", AutoTaskRunNotes.Text(note, NoteSurface.Window));
+    }
+
+    [Fact]
+    public void LaunchRejected_fehlender_Wert_zeigt_error()
+    {
+        using var _ = Lang(UiLanguage.En);
+        var note = new AutoTaskRunNote(AutoTaskRunNoteCodes.LaunchRejected,
+            new Dictionary<string, string> { ["error"] = "Ordner fehlt: C:\\x", ["reason"] = AutoTaskLaunchReasons.FolderMissing });
+        Assert.Equal("Ordner fehlt: C:\\x", AutoTaskRunNotes.Text(note, NoteSurface.Window));
+    }
+
+    [Fact]
+    public void RulesRejected_mit_field_deutsch_wortgleich()
+    {
+        AutoTaskRunNote note;
+        using (Lang(UiLanguage.De))
+        {
+            note = AutoTaskRunNote.RulesRejectedTask("maxMinutes", "Zu groß.");
+            Assert.Equal("Aufgabe ungültig: maxMinutes: Zu groß.", note.Values!["error"]);
+            Assert.Equal("Regeln ungültig: Aufgabe ungültig: maxMinutes: Zu groß.", AutoTaskRunNotes.Text(note, NoteSurface.Window));
+        }
+        using var _ = Lang(UiLanguage.En);
+        Assert.Equal("Invalid rules: Invalid task: maxMinutes: Zu groß.", AutoTaskRunNotes.Text(note, NoteSurface.Window));
+        Assert.Equal("maxMinutes", note.Values!["field"]);
+        Assert.Equal("Zu groß.", note.Values["check"]);
+    }
+
+    [Fact]
+    public void Clip_kuerzt_mit_Auslassungszeichen_und_nie_im_Ersatzpaar()
+    {
+        using var _ = Lang(UiLanguage.De);
+        var max = AutoTaskRunNotes.MaxValueChars;
+        // Schnitt bei max - 1: das Emoji (zwei Zeichen) beginnt genau auf dem letzten behaltenen Platz → ganzes Paar fällt weg
+        var folder = new string('o', max - 2) + "😀" + new string('p', 50);
+        var cut = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderMissing, ("folder", folder)).Values!["folder"];
+        Assert.Equal(new string('o', max - 2) + "…", cut);
+        Assert.False(char.IsHighSurrogate(cut[^2]));
+        // ohne Paar an der Grenze: max - 1 Zeichen und „…“
+        var plain = AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderMissing, ("folder", new string('q', max + 10))).Values!["folder"];
+        Assert.Equal(max, plain.Length);
+        Assert.EndsWith("…", plain);
+        // genau an der Grenze: unverändert
+        var exact = new string('r', max);
+        Assert.Equal(exact, AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderMissing, ("folder", exact)).Values!["folder"]);
+    }
+
+    [Fact]
+    public void Werte_bleiben_in_den_Grenzen_alter_Leser()
+    {
+        using var _ = Lang(UiLanguage.De);
+        var folder = @"C:\" + new string('o', 5000);
+        var notes = new[]
+        {
+            AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.FolderMissing, ("folder", folder)),
+            AutoTaskRunNote.RulesRejectedTask("folder", new string('c', 5000)),
+            AutoTaskRunNote.LaunchRejectedWithReason(AutoTaskLaunchReasons.TaskInvalid, ("field", "folder"), ("check", new string('d', 5000))),
+        };
+        foreach (var note in notes)
+        {
+            Assert.True(note.Values!.Count <= 4);
+            Assert.All(note.Values.Values, v => Assert.True(v.Length <= AutoTaskRunNotes.MaxValueChars));
+        }
+        var dir = Folder("grenzen");
+        Record("detail", notes).Write(dir);
+        var read = AutoTaskRunRecord.Read(dir)!;
+        Assert.NotNull(read.Notes);
+        Assert.Equal(3, read.Notes!.Count);
+    }
+
+    [Fact]
+    public void Lauf_von_1_6_0_zeigt_error()
+    {
+        var json = Raw("[{\"code\":\"launchRejected\",\"values\":{\"error\":\"Ordner fehlt: C:\\\\x\"}}]");
+        var read = ReadRaw(json)!;
+        foreach (var language in new[] { UiLanguage.De, UiLanguage.En })
+        {
+            using var _ = Lang(language);
+            Assert.Equal(@"Ordner fehlt: C:\x", AutoTaskRunNotes.Display(read.Notes, read.Detail, NoteSurface.Window));
+        }
     }
 }

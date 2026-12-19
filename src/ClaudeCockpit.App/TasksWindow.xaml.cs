@@ -1,6 +1,6 @@
 // TasksWindow.xaml.cs – Fenster „Aufgaben“: Rahmen um tasks.html mit eigenem Router nach der festen Liste; die Bedienung der
 //                       Seite (Stand, Takt, Antworten, „Im Gespräch fortsetzen“) macht TasksPageHost
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.App.Logging;
 using ClaudeCockpit.App.Platform;
@@ -21,8 +21,8 @@ internal sealed record TasksWindowContext(TasksWindowService? Service, FileActio
 
 public partial class TasksWindow : SideWindow
 {
-    private const string TasksPrefix = "Fenster Aufgaben: ";   // Vorsatz der Protokollzeilen (Rahmen: LogPrefix)
-    private const string NoPathsReason = "keine Orte der Aufgaben";
+    private const string TasksPrefix = "Fenster Aufgaben: ";   // Vorsatz der Protokollzeilen (Rahmen: LogPrefix) // de: Protokoll
+    private const string NoPathsReason = "keine Orte der Aufgaben"; // de: Protokoll
 
     private readonly TasksWindowContext _context;
     private readonly Action _onReady;
@@ -43,7 +43,7 @@ public partial class TasksWindow : SideWindow
         _host = new TasksPageHost(
             new TasksPageHostContext(context.Service, context.Files, Log, LogPrefix, Dispatcher,
                                      IsClosed: () => IsClosed, IsPageReady: () => Ready, Sink: () => Sink,
-                                     SlowRefresh: false, Wording: static text => text, context.Options),
+                                     SlowRefresh: false, NoteSurface.Window, context.Options),
             (what, ex) => LogFailure(what, ex));
         InitializeComponent();
         Title = HostTexts.TasksWindowTitle(context.Folder);
@@ -63,7 +63,7 @@ public partial class TasksWindow : SideWindow
         ArgumentNullException.ThrowIfNull(onReady);
         return new SideWindowOptions(context.Log, TasksPrefix, CockpitOrigin.TasksPage, config, placement,
                                      WindowPlacementStore.DefaultTasksWindowPath, MaximizeRequested: placement.Maximized,
-                                     ClosedLine: "Fenster „Aufgaben“ geschlossen.");
+                                     ClosedLine: "Fenster „Aufgaben“ geschlossen."); // de: Protokoll
     }
 
     /// <summary>Das Fenster ist noch nicht zu (Closed nicht gelaufen).</summary>
@@ -87,7 +87,7 @@ public partial class TasksWindow : SideWindow
         }
         catch (Exception ex)
         {
-            LogFailure("Übernehmen der Konfiguration", ex);
+            LogFailure("Übernehmen der Konfiguration", ex); // de: Protokoll
         }
     }
 
@@ -152,7 +152,7 @@ public partial class TasksWindow : SideWindow
                 WithReply(reply => LinkOpener.Open(link.Uri, _context.Files, reply, Log, _context.ShowArtifact));
                 return;
             case LogMessage js:
-                JsLog.Write(Log, "js (Fenster Aufgaben): ", js);
+                JsLog.Write(Log, "js (Fenster Aufgaben): ", js); // de: Protokoll
                 return;
             case CommandMessage { Name: "close" }:
                 Dispatcher.BeginInvoke(new Action(CloseQuietly));

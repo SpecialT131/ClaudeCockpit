@@ -1,8 +1,8 @@
 // AutoTaskFolderHint.cs – Hinweistext für die Hauptsitzung, wenn Claude Code in einem Lauf Ordnerwechsel abgelehnt hat
-// Stand: 2026-12-02
-using System.Globalization;
+// Stand: 2026-12-18
 using System.Text;
 using ClaudeCockpit.Core.Text;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -16,19 +16,6 @@ public static class AutoTaskFolderHint
 
     private const int MaxTargets = 5;
     private const int NameChars = 300;
-
-    private const string Why =
-        "Warum keine Regel hilft: Läufe automatischer Aufgaben haben niemanden, der eine Rückfrage beantwortet. Einen Befehl, der den Ordner wechselt und danach schreibt oder git aufruft, lässt Claude Code dort ohne Rückfrage nicht zu, und keine Regel unter „Erlaubte Werkzeuge“ ändert das – auch nicht Bash(cd *).";
-
-    private const string PleaseChange =
-        "Bitte passe den Auftrag der Aufgabe an (Server cockpit-aufgaben, Werkzeug update_task, Feld prompt; ohne den Server ändert der Nutzer den Auftrag im Cockpit mit „Bearbeiten“ – dann gib ihm den neuen Auftrag als Text) und nimm diese Anweisung auf:\n"
-        + "„Benutze in Bash- und PowerShell-Befehlen nie cd, pushd oder Set-Location, auch nicht mit && oder in Klammern. Gib Pfade vollständig oder relativ zum Arbeitsordner an, z. B. mkdir \"sub/neu\", git -C \"sub\" status, npm --prefix \"sub\" test, Get-ChildItem -LiteralPath \"sub\". Dateien in anderen Ordnern liest du mit dem Werkzeug Read und vollem Pfad.“";
-
-    private const string AllowedByUser =
-        "- Erlaubte Werkzeuge, Freigabemodus und Ordner der Aufgabe ändert nur der Nutzer im Cockpit. Nenne ihm die Regeln, die die neuen Befehle brauchen – einzeln und eng, z. B. Bash(mkdir *). git -C braucht Bash(git *); Bash(git status *) passt nicht auf git -C \"sub\" status. Keine Regel Bash(cd *): Sie ist nie nötig und hilft nicht.";
-
-    private const string RightsLine =
-        "- Die Aufgabe hat erlaubte Werkzeuge oder einen eigenen Freigabemodus: Nach deiner Änderung pausiert das Cockpit sie, bis der Nutzer sie im Cockpit prüft und aktiviert. Sag ihm das.";
 
     /// <summary>Hinweis für die Hauptsitzung; null ohne Ordnerwechsel in <paramref name="denials"/>.
     /// <paramref name="task"/> null = Aufgabe nicht mehr lesbar.</summary>
@@ -46,24 +33,22 @@ public static class AutoTaskFolderHint
         }
         if (changes.Count == 0) return null;
 
-        var when = started is { } s
-            ? "Lauf vom " + TimeZoneInfo.ConvertTime(s, zone).ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture)
-            : "Lauf ohne Startzeit";
+        var t = TaskTexts.Current;
+        var when = started is { } s ? t.HintRunAt(TimeZoneInfo.ConvertTime(s, zone).DateTime) : t.HintNoStart;
         var id = TextUtil.CleanLine(taskId, NameChars);
         var folder = task is null ? null : TextUtil.CleanLine(task.Folder, NameChars);
         var text = new StringBuilder();
         text.Append(task is null
-                ? $"Hinweis aus dem Claude Cockpit zu einer automatischen Aufgabe (Kennung {id}), {when}."
-                : $"Hinweis aus dem Claude Cockpit zur automatischen Aufgabe „{TextUtil.CleanLine(task.Name, NameChars)}“ (Kennung {id}, Ordner {folder}), {when}.")
+                ? t.HintHeadNoTask(id, when)
+                : t.HintHead(TextUtil.CleanLine(task.Name, NameChars), id, folder!, when))
             .Append("\n\n")
-            .Append("Claude Code hat in diesem Lauf diese Befehle abgelehnt. Sie wechseln mit cd, pushd oder Set-Location den Ordner:");
+            .Append(t.HintIntro);
         foreach (var (denial, _) in changes.Take(MaxCommands))
             text.Append("\n- ").Append(TextUtil.CleanLine(denial.Tool, NameChars)).Append(": ")
                 .Append(CleanCommand(denial.Command ?? denial.Detail ?? "", CommandMax, " ↵ ", trim: true));
-        if (changes.Count > MaxCommands) text.Append("\n- … und ").Append(changes.Count - MaxCommands).Append(" weitere");
-        text.Append("\n\n").Append(Why).Append("\n\n").Append(PleaseChange).Append("\n\n").Append("Dazu:\n").Append(AllowedByUser);
-        text.Append("\n- Liegt die Arbeit in einem anderen Ordner als ").Append(task is null ? "dem Ordner der Aufgabe" : folder)
-            .Append(", ist es besser, den Ordner der Aufgabe dorthin zu setzen: Schreiben außerhalb des Ordners der Aufgabe lässt keine Regel zu. Lesen dort geht mit dem Werkzeug Read und einer Regel wie Read(//c/Pfad/**).");
+        if (changes.Count > MaxCommands) text.Append("\n- ").Append(t.HintMore(changes.Count - MaxCommands));
+        text.Append("\n\n").Append(t.HintWhy).Append("\n\n").Append(t.HintPleaseChange).Append("\n\n").Append(t.HintAlso).Append('\n').Append(t.HintAllowedByUser);
+        text.Append('\n').Append(t.HintOtherFolder(task is null ? t.HintTaskFolder : folder!));
 
         if (task is not null)
         {
@@ -73,11 +58,11 @@ public static class AutoTaskFolderHint
                 if (outside.Count >= MaxTargets) break;
                 if (PlaceOf(task.Folder, target, shell) != Place.Outside) continue;
                 var shown = TextUtil.CleanLine(target, NameChars);
-                outside.Add(ReadRule(target, shell) is { } rule ? $"{shown} (zum Lesen: {rule})" : shown);
+                outside.Add(ReadRule(target, shell) is { } rule ? t.HintReadRule(shown, rule) : shown);
             }
             if (outside.Count > 0)
-                text.Append("\n- Diese Befehle wechseln in Ordner außerhalb von ").Append(folder).Append(": ").Append(string.Join("; ", outside));
-            if (task.HasRights) text.Append('\n').Append(RightsLine);
+                text.Append('\n').Append(t.HintOutside(folder!, string.Join("; ", outside)));
+            if (task.HasRights) text.Append('\n').Append(t.HintRights);
         }
         return text.ToString();
     }

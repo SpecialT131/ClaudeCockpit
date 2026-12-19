@@ -1,5 +1,5 @@
 // TextModuleTests.cs – Wächter der Textmodule (texts/‹bereich›.de.js und .en.js) und der Schlüssel im HTML der Seiten
-// Stand: 2026-12-08
+// Stand: 2026-12-18
 using System.Text.RegularExpressions;
 using Jint;
 using Jint.Native;
@@ -116,8 +116,8 @@ public sealed partial class TextModuleTests
 
     // ---------- Rückfall im Markup, Übergabe der Bereiche, Seiten ohne festen Text ----------
 
-    /// <summary>Seiten, deren Texte alle über data-t… laufen (Tasks 8, 10, 11, 12, 15 tragen ihre Seite ein).</summary>
-    private static readonly string[] KeyedPages = ["agents", "preview", "usage", "artifact-window", "index", "archive", "central"];
+    /// <summary>Seiten, deren Texte alle über data-t… laufen.</summary>
+    private static readonly string[] KeyedPages = ["agents", "preview", "usage", "artifact-window", "index", "archive", "central", "tasks"];
 
     /// <summary>Texte, die in beiden Sprachen gleich lauten (Eigennamen, Werte von Claude); Tasks ergänzen mit Begründung.</summary>
     private static readonly string[] SameInBothLanguages =
@@ -307,7 +307,7 @@ public sealed partial class TextModuleTests
     [Fact]
     public void Knoepfe_behalten_ihren_Text()
     {
-        var html = File.ReadAllText(Path.Combine(WwwRoot, "central.html"));
+        var html = File.ReadAllText(Path.Combine(WwwRoot, "central.html")) + File.ReadAllText(Path.Combine(WwwRoot, "tasks.html")); // auch die Knöpfe des Fensters „Aufgaben“
         var cache = new Dictionary<string, JsValue?>();
         var problems = new List<string>();
         var count = 0;

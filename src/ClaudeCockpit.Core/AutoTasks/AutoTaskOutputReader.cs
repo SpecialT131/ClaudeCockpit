@@ -1,10 +1,11 @@
 // AutoTaskOutputReader.cs – Ausgabe eines Laufs lesen (output.jsonl aus claude -p --output-format stream-json --verbose)
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Text;
+using ClaudeCockpit.Core.Texts;
 
 namespace ClaudeCockpit.Core.AutoTasks;
 
@@ -552,7 +553,7 @@ public static partial class AutoTaskOutputReader
             if (_result is not { } r)
             {
                 var missing = exitCode is { } code
-                    ? $"Claude endete ohne Ergebnis (Exit-Code {code.ToString(CultureInfo.InvariantCulture)})."
+                    ? TaskTexts.Current.EndedWithoutResult(code)
                     : null;
                 return new AutoTaskOutcome(exitCode is null ? AutoTaskRunState.Aborted : AutoTaskRunState.Error,
                     Summarize(missing), null, missing, null, _initSessionId, null, null, _model, _permissionMode,
@@ -574,7 +575,7 @@ public static partial class AutoTaskOutputReader
                 AutoTaskRunState.Done or AutoTaskRunState.ToolDenied => null,
                 AutoTaskRunState.BudgetLimit => problem,
                 _ when success => problem,
-                _ => problem is null ? subtype ?? "subtype fehlt" : $"{subtype ?? "subtype fehlt"}: {problem}",
+                _ => problem is null ? subtype ?? TaskTexts.Current.SubtypeMissing : $"{subtype ?? TaskTexts.Current.SubtypeMissing}: {problem}",
             };
             var resultText = isError ? null : r.Result;
             var summary = Summarize(state is AutoTaskRunState.Done or AutoTaskRunState.ToolDenied ? r.Result : errorText ?? r.Result);

@@ -2,20 +2,17 @@
 // Zweck: beantwortet „was lief über Nacht, was kommt heute?“ ohne Klick: links die Läufe der gezeigten Aufgaben (Strich in der
 //        Farbe ihres Zustands, bei Problemen mit Symbol; ein laufender Lauf als Balken bis „jetzt“), rechts je aktiver Aufgabe ihr
 //        nächster Termin (Ring). Alles, was er zeigt, steht auch in der Liste; er ist kein Bedienelement für die Tastatur.
-// Stand: 2026-12-05
+// Stand: 2026-12-18
 
 import { el, setAttr, setHidden } from './dom.js';
 import { TASK_RUN_LOOK, dayTime, isProblemState, nextRunOf, runLook } from './central-tasks-format.js';
 import { formatWhen } from './tasks-format.js';
 import { formatTime, weekdayShort } from './format.js';
+import { centralTasksTexts } from './texts/central-tasks.js';
 
 /** Feste Texte des Fahrplans. */
-export const PLAN_TEXTS = Object.freeze({
-  title: 'Fahrplan',
-  legend: 'Striche: Läufe · Ringe: nächster Lauf je Aufgabe',
-  now: 'jetzt',
-  empty: 'Keine Läufe in den letzten 24 Stunden und keine Termine in den nächsten 24 Stunden.',
-});
+const CP = centralTasksTexts.plan;
+export const PLAN_TEXTS = Object.freeze({ title: CP.title, legend: CP.legend, now: CP.now, empty: CP.empty });
 
 const MINUTE = 60000;
 const HOUR = 60 * MINUTE;
@@ -102,7 +99,7 @@ function hourTicks(nowMs, width) {
 function sentence(past, running, due, nowMs) {
   const count = past.length + running.length;
   if (count === 0 && due.length === 0) return `${PLAN_TEXTS.title}. ${PLAN_TEXTS.empty}`;
-  let before = 'Letzte 24 Stunden: keine Läufe.';
+  let before = CP.noRuns;
   if (count > 0) {
     const known = Object.keys(TASK_RUN_LOOK);
     const counts = new Map();
@@ -113,14 +110,13 @@ function sentence(past, running, due, nowMs) {
       return (ia < 0 ? known.length : ia) - (ib < 0 ? known.length : ib);
     });
     const parts = states.map(state => `${counts.get(state)} ${runLook(state).word}`);
-    if (running.length > 0) parts.push(`${running.length} ${running.length === 1 ? 'läuft' : 'laufen'}`);
-    before = `Letzte 24 Stunden: ${count} ${count === 1 ? 'Lauf' : 'Läufe'}${parts.length > 0 ? `, davon ${parts.join(', ')}` : ''}.`;
+    if (running.length > 0) parts.push(CP.running({ n: running.length }));
+    before = CP.last({ count, parts: parts.join(', ') });
   }
-  let after = 'Keine Termine in den nächsten 24 Stunden.';
+  let after = CP.noDue;
   if (due.length > 0) {
     const next = due.slice(0, LABELS).map(entry => `${dayTime(entry.iso, nowMs)} ${entry.name}`.trim());
-    const rest = due.length > LABELS ? ` und ${due.length - LABELS} weitere` : '';
-    after = `${due.length === 1 ? 'Nächster Lauf' : 'Nächste Läufe'}: ${next.join(', ')}${rest}.`;
+    after = CP.next({ count: due.length, list: next.join(', '), rest: Math.max(0, due.length - LABELS) });
   }
   return `${PLAN_TEXTS.title}. ${before} ${after}`;
 }
@@ -145,7 +141,7 @@ export function planView(tasks, nowMs, widthPx) {
       const runId = isText(run.runId) ? run.runId : null;
       if (run.state === 'running') {
         const x0 = Math.min(pos(Math.min(Math.max(started, start), nowMs)), center - BAR_MIN); // endet an „jetzt“
-        running.push({ x0: round(Math.max(0, x0)), x1: round(center), title: `${nameOf(task)} – läuft seit ${formatWhen(run.started, nowMs, RELATIVE)}`,
+        running.push({ x0: round(Math.max(0, x0)), x1: round(center), title: CP.runningTitle({ name: nameOf(task), when: formatWhen(run.started, nowMs, RELATIVE) }),
           taskId: task.id, runId });
         continue;
       }
@@ -226,7 +222,7 @@ export function planView(tasks, nowMs, widthPx) {
       }
     }
     return { x: round(group.raw), label, name, more, align, count: group.items.length,
-      title: group.items.map(entry => `${entry.name} – nächster Lauf ${dayTime(entry.iso, nowMs)}`).join('\n'), taskId: first.task.id };
+      title: group.items.map(entry => CP.nextTitle({ name: entry.name, when: dayTime(entry.iso, nowMs) })).join('\n'), taskId: first.task.id };
   });
 
   return {

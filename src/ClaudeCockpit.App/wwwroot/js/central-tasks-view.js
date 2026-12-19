@@ -1,17 +1,19 @@
 // central-tasks-view.js
 // Zweck: baut aus den reinen Regeln (central-tasks-format.js) Knoten nach festen Vorlagen; central-tasks.js verdrahtet sie mit der
 //        Seite des Fensters (createTasksPage über die Option view) und dem festen Gerüst in central.html.
-// Stand: 2026-12-13
+// Stand: 2026-12-19
 
 import { ICONS } from './icons.js';
 import { dropAttr, el, onPress, setAttr, setClass, setData, setHidden, setText } from './dom.js';
 import { TOO_LONG_NOTE } from './detail-markdown.js';
 import { HINT_COPIED_MS, HINT_TEXTS, RUNS_SHOWN, moreLabel, runKey, waitingKey } from './tasks-format.js';
 import { taskRulesTexts } from './texts/task-rules.js';
+import { centralTasksTexts } from './texts/central-tasks.js';
 import {
   TASK_FILTERS, TASK_ICONS, TASKS_TEXTS, runDetailView, runRowView, taskDetailView, taskRowView, waitingDetailView,
 } from './central-tasks-format.js';
 
+const CV = centralTasksTexts.view;
 const icon = (code, cls = 'wb-icon') => el('span', { className: cls, attrs: { 'aria-hidden': 'true' }, text: code });
 const runsOf = task => (task && Array.isArray(task.runs) ? task.runs.filter(run => run && typeof run === 'object') : []);
 const signatures = new WeakMap(); // Knoten → zuletzt gezeichneter Inhalt (nur bei Änderung neu bauen)
@@ -109,7 +111,7 @@ export function drawFilter(group, counts, filter) {
     setAttr(button, 'tabindex', on ? '0' : '-1');
     const name = TASKS_TEXTS.filterNames[value];
     const n = counts ? counts[value] : null;
-    setAttr(button, 'aria-label', n === null ? name : `${name}, ${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'}`);
+    setAttr(button, 'aria-label', n === null ? name : CV.filterLabel({ name, n }));
     const number = Array.from(button.children).find(c => c.className === 'wb-tarea__n');
     if (number) setText(number, n === null ? '' : String(n));
     const warn = Array.from(button.children).find(c => c.className === 'wb-icon wb-tarea__warn');
@@ -411,8 +413,8 @@ export function setStarting(button, starting) {
 }
 
 const DETAIL_WORDS = Object.freeze({
-  continue: 'Im Gespräch fortsetzen', starting: 'Startet …', prompt: 'Auftrag', more: 'Mehr zeigen', less: 'Weniger zeigen',
-  loading: 'Lade den Lauf …', gone: 'Den Lauf gibt es nicht mehr.', running: 'Noch kein Ergebnis – der Lauf läuft.', empty: 'Kein Ergebnistext.',
+  continue: centralTasksTexts.detail.goOn, starting: CV.starting, prompt: CV.prompt, more: CV.more, less: CV.less,
+  loading: CV.loading, gone: CV.gone, running: CV.running, empty: CV.empty,
 });
 
 const PROMPT_ID = 'central-tasks-prompt';
@@ -477,7 +479,7 @@ function factsOf(list) {
 
 function figuresOf(list) {
   const values = [];
-  const node = el('div', { className: 'wb-figures', attrs: { role: 'group', 'aria-label': 'Kennzahlen' } }, ...list.map(f => {
+  const node = el('div', { className: 'wb-figures', attrs: { role: 'group', 'aria-label': CV.figures } }, ...list.map(f => {
     const value = el('div', { className: f.text ? 'wb-fig__v wb-tarea__figtext' : 'wb-fig__v', text: f.value, attrs: { title: f.value } });
     values.push(value);
     return el('div', { className: 'wb-fig' }, el('div', { className: 'wb-fig__k', text: f.label }), value, el('div', { className: 'wb-fig__s', text: f.sub }));
@@ -527,7 +529,7 @@ function noteLinesOf(notes) {
 /** Kasten „Auftrag anpassen statt erlauben“ mit „Hinweis kopieren“; der Host schreibt nur in die Zwischenablage (hooks.copy). */
 function hintBoxOf(hint, copy) {
   const T = HINT_TEXTS;
-  const button = el('button', { className: 'wb-btn', text: T.copy, attrs: { type: 'button' } });
+  const button = el('button', { className: 'wb-btn', text: T.copy, attrs: { type: 'button' }, dataset: { act: 'copy-hint' } });
   let timer = null;
   onPress(button, () => {
     copy(hint);
@@ -601,7 +603,7 @@ export function createTaskDetail(hooks) {
 
   function backOf(label, ctx) {
     // der Name nennt das Ziel („Zur Aufgabe: ‹Name›“); sichtbar bleibt der Name wie in 4.7.
-    const button = el('button', { className: 'wb-tarea__back', attrs: { type: 'button', title: 'Zur Aufgabe', 'aria-label': `Zur Aufgabe: ${label}` },
+    const button = el('button', { className: 'wb-tarea__back', attrs: { type: 'button', title: CV.backTitle, 'aria-label': CV.backLabel({ name: label }) },
       dataset: { act: 'to-task' } }, icon(BACK_ICON), el('span', { className: 'wb-tarea__backname', text: label }));
     onPress(button, () => ctx.act.toTask());
     return button;
@@ -630,7 +632,7 @@ export function createTaskDetail(hooks) {
     let more = null;
     if (v.prompt.clamp) {
       more = el('button', { className: 'wb-linkbtn wb-tarea__more', text: open ? DETAIL_WORDS.less : DETAIL_WORDS.more,
-        attrs: { type: 'button', 'aria-expanded': String(open), 'aria-controls': PROMPT_ID } });
+        attrs: { type: 'button', 'aria-expanded': String(open), 'aria-controls': PROMPT_ID }, dataset: { act: 'prompt-more' } }); // data-act: Kennung für den Fokus
       // „Mehr zeigen“ an Ort und Stelle (wie C 6.6): kein Neubau, der Fokus bleibt auf dem Knopf.
       onPress(more, () => {
         const now = hooks.togglePrompt(task.id) === true;
@@ -676,18 +678,18 @@ export function createTaskDetail(hooks) {
     const parts = [backOf(v.back.label, ctx), head.node, calloutOf(v.callout, v.lock, () => hooks.review(task.id)), actions.node, figures.node, facts.node];
     if (v.denials.length > 0) {
       // cd-Hinweis: mit Befehl der ganze Befehl als Text im pre (statt des Ziels), dazu die Regeln je Teil; der Kasten steht unter der Liste.
-      parts.push(sectionOf(`Abgelehnte Werkzeuge (${v.denials.length})`, el('ul', { className: 'wb-tarea__denials' }, ...v.denials.map(d => el('li', { className: 'wb-tarea__denial' },
+      parts.push(sectionOf(CV.denied({ n: v.denials.length }), el('ul', { className: 'wb-tarea__denials' }, ...v.denials.map(d => el('li', { className: 'wb-tarea__denial' },
         el('div', { className: 'wb-tarea__dtool' }, icon(DENIED_ICON), el('code', { className: 'wb-tarea__code', text: d.tool })),
         d.command ? el('pre', { className: 'wb-tarea__dcmd', text: d.command }) : d.detail ? el('div', { className: 'wb-tarea__ddetail', text: d.detail }) : null,
         ruleLineOf(d), ...noteLinesOf(d.notes)))),
         v.folderHint ? hintBoxOf(v.folderHint, text => { if (typeof hooks.copy === 'function') hooks.copy(text); }) : null));
     }
-    if (v.errorText) parts.push(sectionOf('Fehlermeldung', el('pre', { className: 'wb-tarea__pre', text: v.errorText })));
-    if (v.claudeError) parts.push(sectionOf('Meldung von Claude', el('pre', { className: 'wb-tarea__pre', text: v.claudeError })));
-    parts.push(sectionOf('Ergebnis', resultOf(v, detail, ctx)));
+    if (v.errorText) parts.push(sectionOf(CV.errorMessage, el('pre', { className: 'wb-tarea__pre', text: v.errorText })));
+    if (v.claudeError) parts.push(sectionOf(CV.claudeMessage, el('pre', { className: 'wb-tarea__pre', text: v.claudeError })));
+    parts.push(sectionOf(CV.result, resultOf(v, detail, ctx)));
     if (v.mcp) {
       parts.push(el('details', { className: 'wb-tarea__mcp' },
-        el('summary', { className: 'wb-tarea__mcpsum' }, icon(CHEVRON, 'wb-icon wb-tarea__chev'), el('h3', { className: 'wb-tarea__mcph', text: 'MCP-Server' }),
+        el('summary', { className: 'wb-tarea__mcpsum' }, icon(CHEVRON, 'wb-icon wb-tarea__chev'), el('h3', { className: 'wb-tarea__mcph', text: CV.mcp }),
           el('span', { className: 'wb-tarea__mcpsub', text: v.mcp.summary })),
         el('ul', { className: 'wb-tarea__mcplist' }, ...v.mcp.items.map(item => el('li', { className: 'wb-tarea__mcpitem' },
           el('span', { className: `wb-tarea__mcpsym wb-st--${item.tone}`, attrs: { 'aria-hidden': 'true' } }, icon(item.icon)),
@@ -715,7 +717,7 @@ export function createTaskDetail(hooks) {
     const task = model.task;
     const back = backOf(typeof task.name === 'string' ? task.name : '', ctx);
     if (model.kind === 'gone' || !model.run) {
-      return [el('section', { className: 'wb-d wb-tarea__d', attrs: { role: 'region', 'aria-label': `Lauf: ${typeof task.name === 'string' ? task.name : ''}` } },
+      return [el('section', { className: 'wb-d wb-tarea__d', attrs: { role: 'region', 'aria-label': CV.runLabel({ name: typeof task.name === 'string' ? task.name : '' }) } },
         back, el('p', { className: 'wb-tarea__dnote', text: model.kind === 'gone' ? DETAIL_WORDS.gone : DETAIL_WORDS.loading,
           attrs: model.kind === 'gone' ? undefined : { role: 'status' } }))];
     }

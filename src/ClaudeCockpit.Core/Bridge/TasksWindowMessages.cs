@@ -12,7 +12,7 @@
 //        Teil B: dazu task-open-folder (Knopf „Ordner“; nur die Kennung, den Ordner liest der Host).
 //        AllowsLink – open-link geht nur mit http oder https an LinkOpener;
 //        Datei-Links (und mailto) öffnet das Fenster nie, auch wenn die Seite sie schickte.
-// Stand: 2026-12-13
+// Stand: 2026-12-18
 namespace ClaudeCockpit.Core.Bridge;
 
 public static class TasksWindowMessages
@@ -44,7 +44,7 @@ public static class TasksWindowMessages
             case CommandMessage { Name: "close" }:
                 return true;
             default:
-                reason = WebMessageParser.IsTerminalMessage(message) ? "kein Terminal" : "nur im Hauptfenster";
+                reason = WebMessageParser.IsTerminalMessage(message) ? "kein Terminal" : "nur im Hauptfenster";   // de: Protokoll
                 return false;
         }
     }

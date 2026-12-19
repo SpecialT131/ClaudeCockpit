@@ -3,14 +3,15 @@
 //        darauf die Seitenlogik (tasks-page.js) mit dem Formular (task-form.js), dann start(): Empfänger anmelden und genau
 //        einmal tasks-ready (der Host antwortet mit config und tasks-state). Alles Weitere steht in tasks-page.js und
 //        task-form.js; dieses Modul lässt sich in Jint nicht laden (window, document).
-// Stand: 2026-11-30
+// Stand: 2026-12-18
 
 import { createPageEntry } from './page-entry.js';
 import { createTasksPage } from './tasks-page.js';
 import { createTaskForm } from './task-form.js';
 import { setIcon } from './icons.js';
+import { tasksPageTexts } from './texts/tasks-page.js';
 
-const entry = createPageEntry();
+const entry = createPageEntry({ texts: { tasksPage: tasksPageTexts } });
 const page = createTasksPage({
   bridge: entry.bridge,
   byId: entry.byId,

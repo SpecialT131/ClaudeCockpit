@@ -1,6 +1,6 @@
 // central-tasks.js – Bereich „Aufgaben“ der Zentrale: Umfang aus der Auswahl links, Filter, Suche, Liste nach Dringlichkeit, Zahl
 //                    und Punkt am Reiter, Ziel eines Toasts, Detail, Formular, Rückfragen und Kontextmenü
-// Stand: 2026-12-16
+// Stand: 2026-12-18
 
 import { onPress, scrollWithin, setClass, setData, setHidden } from './dom.js';
 import { followFocus } from './central-roll.js';
@@ -20,6 +20,8 @@ import {
 } from './central-tasks-view.js';
 import { createTasksPlan } from './central-tasks-plan.js';
 import { proposalRows } from './task-review-model.js';
+import { centralTasksTexts } from './texts/central-tasks.js';
+import { tasksTexts } from './texts/tasks.js';
 
 /** Takt von „läuft seit“ in zugeklappten Aufgaben (ms; wie die Seite des Fensters). */
 const LIVE_MS = 1000;
@@ -36,17 +38,16 @@ const FORM_LOOK = Object.freeze({
   buttonClass: 'wb-btn',
   chipClass: 'wb-chip',
   textButtonClass: 'wb-linkbtn',
-  keysText: Object.freeze({ save: 'Strg+Eingabe speichert · Esc bricht ab', allow: 'Strg+Eingabe übernimmt · Esc bricht ab' }),
-  lineHint: 'Eingabe beginnt eine neue Zeile.',
+  keysText: Object.freeze({ save: centralTasksTexts.form.keysSave, allow: centralTasksTexts.form.keysAllow }),
+  lineHint: centralTasksTexts.form.lineHint,
   // Pflicht des Aufrufers: derselbe Satz wie texts.reviewLock der Seite.
   reviewLock: CENTRAL_PAGE_TEXTS.reviewLock,
   confirmClass: 'wb-dialog wb-glass',
   texts: Object.freeze({
-    addRule: 'Weitere Regel',
-    folderLabel: 'Vorschläge:', // auch Ordner anderer Aufgaben, nicht nur Projekte
-    allowIntro: 'In diesem Lauf durfte Claude diese Werkzeuge nicht benutzen. Prüfe die vorgeschlagenen Regeln und passe sie an – '
-      + 'erst „Übernehmen und erneut starten“ trägt die gewählten unter „Erlaubte Werkzeuge“ der Aufgabe ein und reiht einen neuen Lauf ein.',
-    ruleFrom: item => `aus: ${[...new Set(item.from.map(from => String(from).split(' · ')[0]))].join(', ')}`,
+    addRule: centralTasksTexts.form.addRule,
+    folderLabel: centralTasksTexts.form.folderLabel, // auch Ordner anderer Aufgaben, nicht nur Projekte
+    allowIntro: centralTasksTexts.form.allowIntro,
+    ruleFrom: item => centralTasksTexts.form.ruleFrom({ list: [...new Set(item.from.map(from => String(from).split(' · ')[0]))].join(', ') }),
   }),
 });
 
@@ -365,7 +366,7 @@ export function createCentralTasks(root, {
       if (why === 'select' && lastSelect && lastSelect.taskId === taskId) page.selectRun(taskId, lastSelect.runId);
       else if (why === 'saved') page.select(taskKey(taskId), { focus: true });
     } catch (err) {
-      log(`Aufgaben: Umfang nicht gestellt: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`);
+      log(`Aufgaben: Umfang nicht gestellt: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`); // de: Protokoll
     } finally {
       revealing = false;
     }
@@ -521,7 +522,7 @@ export function createCentralTasks(root, {
     try {
       onBadge(badge);
     } catch (err) {
-      log(`Aufgaben: Reiter nicht gezeichnet: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`);
+      log(`Aufgaben: Reiter nicht gezeichnet: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`); // de: Protokoll
     }
   }
 
@@ -534,7 +535,7 @@ export function createCentralTasks(root, {
       try {
         chooseSelection('all');
       } catch (err) {
-        log(`Aufgaben: Umfang nicht gestellt: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`);
+        log(`Aufgaben: Umfang nicht gestellt: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`); // de: Protokoll
       }
       // der Knopf verschwindet – der Fokus geht in die Liste der Aufgaben, sonst ins Suchfeld.
       if (!focusRegion('tree')) focusRegion('search');
@@ -696,7 +697,7 @@ export function createCentralTasks(root, {
   /** „Weitere Aktionen“ im Detail der Aufgabe (4.6): „Löschen …“ mit „Entf“. */
   function openMoreMenu(button, ev) {
     const keyboard = !!ev && ev.type === 'keydown';
-    menu.open({ items: [{ id: 'remove', label: 'Löschen …', hint: 'Entf', shortcut: 'Delete' }], anchor: button, opener: button, point: null,
+    menu.open({ items: [{ id: 'remove', label: centralTasksTexts.detail.remove, hint: tasksTexts.keys.remove, shortcut: 'Delete' }], anchor: button, opener: button, point: null,
       via: keyboard ? 'keyboard' : 'pointer', key: keyboard ? ev : null, restore: button, onChoose: id => {
         if (id === 'remove') page.act.remove();
       } });
@@ -797,7 +798,7 @@ export function createCentralTasks(root, {
     try {
       onState(raw); // Kurzform auf den Projektseiten
     } catch (err) {
-      log(`Aufgaben: Kurzform nicht gezeichnet: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`);
+      log(`Aufgaben: Kurzform nicht gezeichnet: ${err && typeof err.name === 'string' ? err.name : 'Fehler'}.`); // de: Protokoll
     }
     if (shown) deliver();
   });
