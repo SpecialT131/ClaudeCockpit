@@ -1,5 +1,5 @@
 // FakeClaude.cs – Test-Helfer für picker-sequence.js und model-switch.js: Claudes Bildschirme und ein falsches Claude
-// Stand: 2026-12-10
+// Stand: 2026-12-20
 namespace ClaudeCockpit.App.JsTests;
 
 internal static class FakeClaude
@@ -35,6 +35,8 @@ internal static class FakeClaude
         const EFFORT_FOOTER_NO_S = '   ←/→ to adjust · Enter to confirm · Esc to cancel';
         // Fußzeile des Reglers in 2.1.335 (Messung des Leads am 2026-12-03): „s to use this session only“ wie die Modellwahl.
         const EFFORT_FOOTER_335 = '   ←/→ to adjust · s to use this session only · Enter to save · Esc to cancel';
+        // Fußzeile des Reglers in 2.1.353 (Messung M10 des Leads am 2026-12-20): Tastenhinweise klein.
+        const EFFORT_FOOTER_353 = '  ←/→ to adjust · s to use this session only · enter to save · esc to cancel';
         function effortMenu(level, { levels = EFFORT_LEVELS, markers = 1, head = true, plain = false, footer = EFFORT_FOOTER } = {}) {
           let scale = sp(3);
           const at = {};
@@ -52,6 +54,8 @@ internal static class FakeClaude
         // es weiter); Beschreibung ab Spalte 32; ✔ hinter dem aktuellen Modell. Beschriftung „Name  Beschreibung“.
         const V2_ITEMS = ['Default (recommended)  Opus 5.5 · Best for everyday, complex tasks', 'Opus 5.5', 'Fable 5.1', 'Sonnet 5.5'];
         const SESSION_FOOTER = '   Enter to set as default · s to use this session only · Esc to cancel';
+        // Fußzeile der Modellwahl in 2.1.353 (Messung M10 des Leads am 2026-12-20): Tastenhinweise klein.
+        const SESSION_FOOTER_353 = '  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel';
         function itemLine(n, label, { selected, current, up = false, down = false }) {
           const cut = label.indexOf('  ');
           const name = cut < 0 ? label : label.slice(0, cut), desc = cut < 0 ? '' : label.slice(cut).trim();
@@ -69,14 +73,18 @@ internal static class FakeClaude
         // Fußzeile der Rückfragen in Claude Code 2.1.335 (Messung des Leads am 2026-12-03, Abzug „Switch model?“); 2.1.310
         // und 2.1.309 zeigten keine.
         const CONFIRM_FOOTER_335 = '   Enter to confirm · Esc to cancel';
+        // 2.1.353: wie 2.1.335, nur klein (Programmtext: „Enter to confirm“ 0×; gemessen für „Switch model?“ in M10 des
+        // Leads am 2026-12-20, für „Change effort level?“ **Annahme** – 2.1.353 fragt dort mitten im Gespräch nicht mehr).
+        const CONFIRM_FOOTER_353 = '   enter to confirm · esc to cancel';
         const withFooter = footer => (footer ? ['', footer] : []);
 
         // Rückfrage „Change effort level?“ (S9c: ohne Fußzeile „Esc to cancel“); extra = weitere umbrochene Zeilen;
-        // footer = Fußzeile unter den Optionen (CONFIRM_FOOTER_335; für Effort angenommen wie beim Modell, nicht gemessen).
-        function confirm(level, { yes = true, oneLine = false, extra = 0, footer = null } = {}) {
+        // footer = Fußzeile unter den Optionen (CONFIRM_FOOTER_335; für Effort angenommen wie beim Modell, nicht gemessen);
+        // edge = Kante darüber (EDGE `▔`, seit 2.1.353 RULE `─`).
+        function confirm(level, { yes = true, oneLine = false, extra = 0, footer = null, edge = EDGE } = {}) {
           const options = oneLine ? ['   ❯ 1. Yes, switch to ' + level + ' · 2. No, go back']
             : [(yes ? '   ❯ ' : '     ') + '1. Yes, switch to ' + level, (yes ? '     ' : '   ❯ ') + '2. No, go back'];
-          return [EDGE, '   Change effort level?', '   Your next response will be slower and use more tokens', '',
+          return [edge, '   Change effort level?', '   Your next response will be slower and use more tokens', '',
             '   This conversation is cached for the current effort level. Switching to ' + level,
             '   means the full history gets re-read on your next message.', ...Array(extra).fill('   (umbrochen)'), '', ...options,
             ...withFooter(footer)];
@@ -85,14 +93,15 @@ internal static class FakeClaude
         // Rückfrage „Switch model?“ wie 2.1.310 (Abzug des Rauchtests; ohne Fußzeile, kein „Esc to cancel“). hook = Variante,
         // bei der ein PreModelSwitch-Hook des Nutzers fragt (Untertitel und Text des Hooks statt des Cache-Hinweises,
         // Programmtext 2.1.310); reason = Zeilen des Hook-Grunds (Claude kürzt ihn auf 7 Zeilen); wrap = Hinweis umbrochen
-        // wie bei 84 Spalten; oneLine = beide Optionen in einer Zeile; footer = Fußzeile unter den Optionen wie 2.1.335.
-        function modelConfirm(name, { yes = true, hook = false, reason = null, wrap = false, oneLine = false, footer = null } = {}) {
+        // wie bei 84 Spalten; oneLine = beide Optionen in einer Zeile; footer = Fußzeile unter den Optionen wie 2.1.335;
+        // edge = Kante darüber (EDGE `▔`, seit 2.1.353 RULE `─`, Messung M10 am 2026-12-20).
+        function modelConfirm(name, { yes = true, hook = false, reason = null, wrap = false, oneLine = false, footer = null, edge = EDGE } = {}) {
           const hint = hook ? (reason || ['   Der Hook des Projekts möchte eine Bestätigung.'])
             : wrap ? ['   This conversation is cached for the current model. Switching to', '   ' + name + ' means the full history gets re-read on your next message.']
             : ['   This conversation is cached for the current model. Switching to ' + name + ' means the full history gets re-read', '   on your next message.'];
           const options = oneLine ? ['   ❯ 1. Yes, switch to ' + name + ' · 2. No, go back']
             : [(yes ? '   ❯ ' : '     ') + '1. Yes, switch to ' + name, (yes ? '     ' : '   ❯ ') + '2. No, go back'];
-          return [EDGE, '   Switch model?', hook ? '   A PreModelSwitch hook asked you to confirm' : '   Your next response will be slower and use more tokens',
+          return [edge, '   Switch model?', hook ? '   A PreModelSwitch hook asked you to confirm' : '   Your next response will be slower and use more tokens',
             '', ...hint, '', ...options, ...withFooter(footer)];
         }
 
@@ -120,6 +129,8 @@ internal static class FakeClaude
           ' New-Item -ItemType File -Path "probe.txt"', '╌'.repeat(W), ' Do you want to proceed?', ' ❯ 1. Yes',
           '   2. Yes, and always allow access to C:\\Temp\\c-lauf-s from this project', '   3. No', '',
           ' Esc to cancel · Tab to amend'];
+        // **Annahme** für 2.1.353 (nicht gemessen): derselbe Dialog mit kleiner Fußzeile (Programmtext: „Esc to cancel“ 0×).
+        const PERMISSION_353 = [...PERMISSION.slice(0, -1), ' esc to cancel · tab to amend'];
 
         // ---- Falsches Claude: Eingabezeile, Vorschlagsliste, Regler, Modellwahl, Rückfrage; Ergebnisse im Gesprächsteil ----
         // Hauptbildschirm (alternate false): das Gespräch steht über der Box und schiebt sie nach unten. Vollbildmodus
@@ -146,9 +157,11 @@ internal static class FakeClaude
         // 2.1.310). Enter in der Rückfrage eines Hooks oder bei fremdem Namen ist ein Verstoß. confirmEscBack: Esc in der
         // Effort-Rückfrage führt zurück in den Regler (Programmtext 2.1.310) statt wie bisher angenommen mit „⎿  Cancelled“
         // zu schließen. menuEscResult 'stay': Esc in Regler und Modellwahl ohne Wirkung, Esc in der Rückfrage wirkt.
-        // confirmFooter: beide Rückfragen mit der Fußzeile „Enter to confirm · Esc to cancel“ wie 2.1.335.
-        // permission { on, place, delayMs } – nach der ersten Taste `on` erscheint der Freigabedialog
-        // (PERMISSION) statt des Bildschirms (place 'instead'), über ihm ('above') oder unter ihm ('below'); jede Taste
+        // confirmFooter: beide Rückfragen mit der Fußzeile „Enter to confirm · Esc to cancel“ wie 2.1.335 (true) bzw. mit
+        // dieser Fußzeile (Text, etwa CONFIRM_FOOTER_353). confirmEdge: Kante über beiden Rückfragen (Standard EDGE `▔`,
+        // RULE `─` wie 2.1.353).
+        // permission { on, place, delayMs, lines } – nach der ersten Taste `on` erscheint der Freigabedialog
+        // (lines, Standard PERMISSION) statt des Bildschirms (place 'instead'), über ihm ('above') oder unter ihm ('below'); jede Taste
         // danach ist ein Verstoß (der Dialog hat den Fokus). markers (Marker des Reglers, 0 = nicht erkennbar),
         // unknownAfterEnter 'prompt' (Enter öffnet kein Menü, die leere Eingabezeile ist wieder da).
         // violations: Enter/Tab/fremde Tasten in Regler, Modellwahl, Rückfrage, Freigabedialog oder fremdem Bildschirm;
@@ -158,6 +171,8 @@ internal static class FakeClaude
           const levels = o.levels || EFFORT_LEVELS, models = o.models || V2_MODELS, win = o.window || 9;
           const footer = o.footer || SESSION_FOOTER, commands = o.commands || ['/effort', '/model', '/code-review'];
           const effortFooter = o.effortFooter || EFFORT_FOOTER;
+          const confirmFooter = o.confirmFooter === true ? CONFIRM_FOOTER_335 : o.confirmFooter || null;
+          const confirmEdge = o.confirmEdge || EDGE;
           const st = { mode: 'prompt', input: '', effort: o.effort || 'high', at: 0, sel: 0, off: 0, cur: (o.current || 4) - 1,
             ask: null, conv: (o.history || []).slice(), listAt: 0 };
           if (o.oldResult) st.conv.push('', '❯ /effort', effortResult(o.oldResult));
@@ -317,15 +332,16 @@ internal static class FakeClaude
             else if (st.mode === 'model') {
               dyn = modelMenu({ items: models.slice(st.off, st.off + win), offset: st.off, selected: st.sel + 1, current: st.cur + 1,
                 hidden: Math.max(0, models.length - st.off - win), footer });
-            } else if (st.mode === 'confirm') dyn = confirm(st.ask, { yes: !o.confirmNo, footer: o.confirmFooter ? CONFIRM_FOOTER_335 : null });
+            } else if (st.mode === 'confirm') dyn = confirm(st.ask, { yes: !o.confirmNo, footer: confirmFooter, edge: confirmEdge });
             else if (st.mode === 'modelConfirm') {
               dyn = modelConfirm(st.askModel, { yes: !o.confirmNo, hook: !!o.confirmHook, reason: o.confirmReason || null, wrap: !!o.confirmWrap,
-                footer: o.confirmFooter ? CONFIRM_FOOTER_335 : null });
+                footer: confirmFooter, edge: confirmEdge });
             }
             else dyn = ['   Etwas ganz anderes', o.unknownAfterEnter === 'esc' ? '   Esc to cancel' : ''];
-            if (st.dialog === 'instead') dyn = PERMISSION;
-            else if (st.dialog === 'above') dyn = [...PERMISSION, ...dyn];
-            else if (st.dialog === 'below') dyn = [...dyn, ...PERMISSION];
+            const dialog = (o.permission && o.permission.lines) || PERMISSION;
+            if (st.dialog === 'instead') dyn = dialog;
+            else if (st.dialog === 'above') dyn = [...dialog, ...dyn];
+            else if (st.dialog === 'below') dyn = [...dyn, ...dialog];
             if (!o.alternate) return screen([...st.conv, ...dyn]);
             const room = H - dyn.length;
             const lines = room > 0 ? st.conv.slice(Math.max(0, st.conv.length - room)) : [];

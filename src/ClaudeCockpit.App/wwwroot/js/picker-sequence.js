@@ -4,7 +4,7 @@
 //        Schritt für Schritt bestimmen. Die DOM-Schicht (model-switch.js) sendet die Tasten über
 //        terminal.sendKeys und liest den Bildschirm über terminal.screenSnapshot. Kein DOM, keine Uhr:
 //        die Zeit kommt als Parameter (Millisekunden).
-// Stand: 2026-12-10
+// Stand: 2026-12-20
 
 import { notReadyText, sessionTexts } from './texts/session.js';
 import { modelTexts } from './texts/model.js';
@@ -254,9 +254,10 @@ function scaleOf(row) {
   return null;
 }
 
-// Fußzeile von Regler und Modellwahl: erste Zeile unter dem Inhalt mit „Enter to“ oder „Esc to“. Eine Linie (Rahmen
-// eines anderen Dialogs, etwa der Freigabe darunter) beendet die Suche: dessen Fußzeile gehört nicht zum Menü.
-const MENU_FOOT = /Enter to|Esc to/;
+// Fußzeile von Regler und Modellwahl: erste Zeile unter dem Inhalt mit „Enter to“ oder „Esc to“ (groß wie klein, 2.1.353
+// schreibt „enter to save · esc to cancel“). Eine Linie (Rahmen eines anderen Dialogs, etwa der Freigabe darunter) beendet
+// die Suche: dessen Fußzeile gehört nicht zum Menü.
+const MENU_FOOT = /enter to|esc to/i;
 function footRow(lines, from) {
   for (let k = from; k < lines.length; k++) {
     if (isRule(lines[k])) return -1;
@@ -270,8 +271,8 @@ function footRow(lines, from) {
  * Zeile direkt darüber mit genau einem `▲` (`─` und Text wie „Ultracode  off“ erlaubt); Kopf `Effort` in den
  * sechs Zeilen über dem Marker. `current` = Wort, in dessen Spalten der Marker steht, sonst das mit der nächsten Mitte
  * (höchstens 2 Spalten). `row` = Zeile der Skala. `sessionKey` = die Fußzeile (erste Zeile unter der Skala mit
- * „Enter to“ oder „Esc to“, vor jeder Linie) bietet „s for this session only“ (2.1.309) bzw. „s to use this session only“
- * (2.1.335, wie die Modellwahl) an.
+ * „Enter to“ oder „Esc to“, groß wie klein, vor jeder Linie) bietet „s for this session only“ (2.1.309) bzw. „s to use this
+ * session only“ (2.1.335 und 2.1.353, wie die Modellwahl) an.
  * → `{ levels, current, row, sessionKey }` oder `null`.
  */
 export function readEffortMenu(screen) {
@@ -314,20 +315,26 @@ function findEffortMenu(screen) {
 const CONFIRM_HEAD = /Change effort level\?/;
 const CONFIRM_YES = /(❯\s*)?1\.\s*Yes, switch to (low|medium|high|xhigh|max)\b/;
 const CONFIRM_ROWS = 10;
-// Kante über Claudes Rahmen (Regler, Modellwahl, Rückfrage): ab Spalte 0 mindestens 10 × `▔` (U+2594); weiter rechts
-// kann Text in ihr stehen (2.1.310 setzt die Effort-Anzeige in die Kante des Reglers). Claudes Gesprächstext ist
-// eingerückt, ein Zitat beginnt also nie in Spalte 0.
-const PANE_EDGE = /^▔{10}/;
+// Kante über Claudes Rahmen (Regler, Modellwahl, Rückfrage): ab Spalte 0 mindestens 10 × `▔` (U+2594) oder, seit
+// 2.1.353, `─`; weiter rechts kann
+// Text in ihr stehen (2.1.310 setzt die Effort-Anzeige in die Kante des Reglers). Claudes Gesprächstext ist
+// eingerückt, ein Zitat beginnt also nie in Spalte 0. `─` ist auch der Rand der Eingabebox (paneHead).
+const PANE_EDGE = /^(?:▔{10}|─{10})/;
 
 // Kopf einer Rückfrage an Claudes Stelle: direkt unter der Kante (höchstens Leerzeilen dazwischen) und keine Eingabebox
-// darunter (die Rückfrage ersetzt die Box; für den Hauptbildschirm eine Annahme). Ein Zitat im Gesprächstext steht
-// eingerückt und über der Box und zählt nie.
+// darunter (die Rückfrage ersetzt die Box; in 2.1.353 gemessen). Ein Zitat im Gesprächstext steht eingerückt und über
+// der Box und zählt nie. Die untere Linie der Eingabebox ist nie die Kante: Eine Zeile darunter (Fußzeile, Statuszeile
+// des Nutzers) ist kein Kopf, obwohl die Linie seit 2.1.353 wie die Kante aussieht.
 function paneHead(screen, lines, r) {
   let k = r - 1;
   while (k >= 0 && lines[k].trim() === '') k--;
   if (k < 0 || !PANE_EDGE.test(lines[k])) return false;
   const prompt = readPrompt(screen);
-  return !prompt.found || prompt.row < r;
+  if (!prompt.found) return true;
+  if (prompt.row >= r) return false;
+  let bottom = prompt.row + 1;
+  while (bottom < lines.length && !isRule(lines[bottom])) bottom++;
+  return k !== bottom;
 }
 
 /**
@@ -393,9 +400,10 @@ function findModelConfirm(screen) {
 
 // Fußzeile einer Rückfrage (2.1.335, gemessen für „Switch model?“; für „Change effort level?“ **Annahme**): genau
 // „Enter to confirm · Esc to cancel“ in der ersten Zeile nach den Optionen („1. Yes …“, darunter höchstens „2. No …“)
-// und höchstens einer Leerzeile. Jede andere Zeile – auch das „Esc to cancel“ eines Dialogs darunter, der nicht mit
-// einer Linie `─` beginnt – gehört nicht zur Rückfrage. → Zeile oder −1
-const CONFIRM_FOOT = /^\s*Enter to confirm · Esc to cancel\s*$/;
+// und höchstens einer Leerzeile; groß wie klein.
+// Jede andere Zeile – auch das „Esc to cancel“ eines Dialogs darunter, der nicht mit einer Linie `─` beginnt – gehört
+// nicht zur Rückfrage. → Zeile oder −1
+const CONFIRM_FOOT = /^\s*enter to confirm · esc to cancel\s*$/i;
 const CONFIRM_NO = /^\s*(?:❯\s*)?2\.\s*No\b/;
 function confirmFootRow(lines, yes) {
   if (yes < 0) return -1;
@@ -412,8 +420,8 @@ const MODEL_ITEM = /^\s*(?:([❯↑↓])\s*)?(\d+)\.\s+(.*?)\s*$/;
 const MODEL_MORE = /\+(\d+)\s+models?\b/;
 
 /**
- * Claudes Modellwahl: Kopf „Select model“, Fußzeile = erste Zeile darunter mit „Enter to“ oder „Esc to“ (vor jeder
- * Linie); Einträge dazwischen mit `❯` (Auswahl), `↑`/`↓` (Blätterzeichen) oder ohne Zeichen. Beschriftung bis vor die
+ * Claudes Modellwahl: Kopf „Select model“, Fußzeile = erste Zeile darunter mit „Enter to“ oder „Esc to“ (groß wie klein,
+ * vor jeder Linie); Einträge dazwischen mit `❯` (Auswahl), `↑`/`↓` (Blätterzeichen) oder ohne Zeichen. Beschriftung bis vor die
  * erste Folge von zwei Leerzeichen (Beschreibungsspalte), ohne `✔`; `current` = `✔`. `hidden` aus „… +N models“ (unten
  * verdeckt). Gültig mit mindestens einem Eintrag und genau einer Auswahl. → `{ items, hidden, sessionKey }` oder `null`.
  */
@@ -446,21 +454,22 @@ function findModelMenu(screen) {
     if (more) hidden = Number(more[1]);
   }
   if (items.length === 0 || items.filter(i => i.selected).length !== 1) return null;
-  return { menu: { items, hidden, sessionKey: lines[foot].includes('s to use this session only') }, foot };
+  return { menu: { items, hidden, sessionKey: SESSION_ONLY.test(lines[foot]) }, foot };
 }
 
 // ---- Eigenes Menü oder fremder Dialog ----
 
-const ESC_HINT = 'Esc to cancel';
-const SESSION_ONLY = /s for this session only|s to use this session only/;
+// „Esc to cancel“ und „nur diese Sitzung“ groß wie klein (2.1.353: „esc to cancel“); „esc to interrupt“ trifft nicht.
+const ESC_HINT = /esc to cancel/i;
+const SESSION_ONLY = /s for this session only|s to use this session only/i;
 
-/** Zeigt Claude „Esc to cancel“ (genau so; „esc to interrupt“ zählt nicht)? Allein nie ein Grund für Esc. */
+/** Zeigt Claude „Esc to cancel“ (groß wie klein; „esc to interrupt“ zählt nicht)? Allein nie ein Grund für Esc. */
 export function offersEsc(screen) {
-  return texts(screen).some(t => t.includes(ESC_HINT));
+  return texts(screen).some(t => ESC_HINT.test(t));
 }
 
 /**
- * Zeigt Claude einen fremden Dialog? Eine Zeile mit „Esc to cancel“, die weder „s for this session only“ bzw. „s to use
+ * Zeigt Claude einen fremden Dialog? Eine Zeile mit „Esc to cancel“ (groß wie klein), die weder „s for this session only“ bzw. „s to use
  * this session only“ trägt noch die Fußzeile eines erkannten Reglers, einer erkannten Modellwahl oder einer erkannten
  * Rückfrage an Claudes Stelle ist (2.1.335: genau „Enter to confirm · Esc to cancel“ direkt unter den Optionen,
  * confirmFootRow; gemessen für „Switch model?“, für „Change effort level?“ **Annahme**) – etwa Claudes Freigabedialog
@@ -474,13 +483,13 @@ export function foreignDialog(screen) {
   if (effort) own.add(effort.foot);
   if (model) own.add(model.foot);
   for (const asked of [findEffortConfirm(screen), findModelConfirm(screen)]) if (asked) own.add(confirmFootRow(lines, asked.yes));
-  return lines.some((t, k) => t.includes(ESC_HINT) && !SESSION_ONLY.test(t) && !own.has(k));
+  return lines.some((t, k) => ESC_HINT.test(t) && !SESSION_ONLY.test(t) && !own.has(k));
 }
 
 // Fußzeile eines offenen Reglers bzw. einer Modellwahl, auch wenn das Menü selbst nicht erkannt wird: „Esc to cancel“
 // und „nur diese Sitzung“ in einer Zeile.
 function sessionFooterVisible(screen) {
-  return texts(screen).some(t => t.includes(ESC_HINT) && SESSION_ONLY.test(t));
+  return texts(screen).some(t => ESC_HINT.test(t) && SESSION_ONLY.test(t));
 }
 
 // Eigenes Menü: Regler, Modellwahl oder Rückfrage erkannt oder eine Zeile mit „Esc to cancel“ und „nur diese Sitzung“.

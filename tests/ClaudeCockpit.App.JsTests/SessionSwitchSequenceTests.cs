@@ -1,5 +1,5 @@
 // SessionSwitchSequenceTests.cs – Tests für session-switch-sequence.js
-// Stand: 2026-12-10
+// Stand: 2026-12-20
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class SessionSwitchSequenceTests
@@ -155,6 +155,12 @@ public sealed class SessionSwitchSequenceTests
     public void Vorprüfung_Dialog_ist_menu_open() => Check("""
         eq(precheck(screen(PERMISSION)), 'menu-open', 'Dialog');
         eq(precheck(screen([...promptBox(''), ' Esc to cancel · Tab to amend'])), 'menu-open', 'fremde Zeile mit Esc to cancel');
+        // Claude Code 2.1.353 schreibt die Tastenhinweise klein (Freigabedialog **Annahme**, Regler gemessen).
+        eq(precheck(screen(PERMISSION_353)), 'menu-open', 'Dialog mit kleiner Fußzeile');
+        eq(precheck(screen([...promptBox(''), ' esc to cancel · tab to amend'])), 'menu-open', 'fremde Zeile mit esc to cancel');
+        eq(precheck(screen([...promptBox(''), ...effortMenu('high', { footer: EFFORT_FOOTER_353 })])), 'menu-open', 'Regler mit kleiner Fußzeile');
+        // Nur die kleine Fußzeile zeigt das Menü (Regler ohne Marker nicht erkennbar): hängt allein an „groß wie klein“.
+        eq(precheck(screen([...promptBox(''), ...effortMenu('high', { footer: EFFORT_FOOTER_353, markers: 0 })])), 'menu-open', 'nur die kleine Fußzeile des Reglers');
         """);
 
     // ---- verborgene Seite, verspäteter Takt ----

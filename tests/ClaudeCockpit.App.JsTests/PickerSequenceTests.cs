@@ -1,5 +1,5 @@
 // PickerSequenceTests.cs – Tests für picker-sequence.js
-// Stand: 2026-12-09
+// Stand: 2026-12-20
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class PickerSequenceTests
@@ -1264,6 +1264,135 @@ public sealed class PickerSequenceTests
           const { keys, run } = drive({ kind: 'effort', target: 'max' }, fakeClaude({ effort: 'high', effortFooter: EFFORT_FOOTER_335, alternate }));
           eq([keys.slice(-2), run.status, run.resultValue], [['ArrowRight', 's'], 'done', 'max'], 'Effort mit der Fußzeile von 2.1.335 (alternate ' + alternate + ')');
         }
+        """);
+
+    // ---- Kleine Fußzeilen (Claude Code 2.1.353) ----
+
+    [Fact]
+    public void Regler_von_2_1_353_mit_kleiner_Fußzeile() => Check("""
+        // Messung M10 des Leads am 2026-12-20 (Claude Code 2.1.353, Haiku 5.5, 236 Spalten; m10-bilder.txt, Bild 3): Claude
+        // schreibt die Tastenhinweise klein („enter to save · esc to cancel“), über dem Regler steht eine Linie „─“ statt
+        // der Kante „▔“. Bis dahin fand die Folge die Fußzeile nicht, `sessionKey` war false, und sie endete 208 ms nach
+        // dem Klick mit Esc und „Claudes Effort-Regler bietet „nur diese Sitzung“ nicht an.“
+        const C = 236, pad = ' '.repeat(87);
+        const r353 = screen(['❯ /effort', '', '─'.repeat(C), '  Effort', '', pad + 'Faster' + ' '.repeat(29) + 'Smarter',   // Zeichen: Claude-Daten
+          pad + '──────────▲───────────────────────────────      Ultracode  off',   // Zeichen: Claude-Daten
+          pad + 'low     medium     high     xhigh      max      tab to toggle', '',
+          ' '.repeat(102) + 'The default effort for this model', '', '', EFFORT_FOOTER_353], { cols: C });
+        eq(readEffortMenu(r353), { levels: ['low', 'medium', 'high', 'xhigh', 'max'], current: 'medium', row: 7, sessionKey: true },
+           'Regler erkannt, Sitzungstaste da');
+        eq([foreignDialog(r353), ownMenu(r353), offersEsc(r353)], [false, true, true], 'eigenes Menü, kein fremder Dialog');
+        for (const alternate of [false, true]) {
+          const { keys, run } = drive({ kind: 'effort', target: 'low' }, fakeClaude({ effort: 'medium', effortFooter: EFFORT_FOOTER_353, alternate }));
+          eq([keys.slice(-2), run.status, run.resultValue], [['ArrowLeft', 's'], 'done', 'low'], 'Effort mit der Fußzeile von 2.1.353 (alternate ' + alternate + ')');
+        }
+        """);
+
+    [Fact]
+    public void Modellwahl_von_2_1_353_mit_kleiner_Fußzeile() => Check("""
+        // Messung M10 des Leads am 2026-12-20 (Claude Code 2.1.353, Haiku 5.5, 236 Spalten; m10-bilder.txt, Bild 3):
+        // Fußzeile klein, „▸ More models“ statt „… +N models“, die Effort-Zeile steht in der Modellwahl. Bis dahin erkannte
+        // die Folge die Modellwahl nicht und endete nach 3 s ohne eigenes Menü („Claude zeigt einen anderen Dialog“); die
+        // Modellwahl blieb offen.
+        const C = 236;
+        const m353 = screen(['❯ /model', '', '─'.repeat(C), '  Select model',   // Zeichen: Claude-Daten
+          '  Your pick is the default for new sessions. For other models, use --model.', '',
+          '    1.  Default (recommended)  Opus 5.5 · For complex work and everyday tasks',
+          '    2.  Opus 5.5               For complex work and everyday tasks',
+          '    3.  Fable 5.2              For your toughest challenges',
+          '    4.  Sonnet 5.5             Most efficient for simpler tasks',
+          '  ❯ 5.  Haiku 5.5 ✔            Fastest for quick answers',
+          '    ▸   More models', '', '  ◐ Medium effort (default) ←/→ to adjust', '', SESSION_FOOTER_353], { cols: C });   // Zeichen: Claude-Daten
+        const menu = readModelMenu(m353);
+        eq(menu && [menu.items.map(i => i.label), menu.items.filter(i => i.current).map(i => i.number),
+          menu.items.filter(i => i.selected).map(i => i.number), menu.hidden, menu.sessionKey],
+           [['Default (recommended)', 'Opus 5.5', 'Fable 5.2', 'Sonnet 5.5', 'Haiku 5.5'], [5], [5], 0, true], 'Modellwahl erkannt, Sitzungstaste da');
+        eq([foreignDialog(m353), ownMenu(m353)], [false, true], 'eigenes Menü, kein fremder Dialog');
+        for (const alternate of [false, true]) {
+          const claude = fakeClaude({ current: 5, footer: SESSION_FOOTER_353, alternate });
+          const { keys, run } = drive({ kind: 'model', target: 'sonnet' }, claude);
+          eq([keys.slice(-2), run.status, run.resultValue, claude.state().model], [['ArrowUp', 's'], 'done', 'Sonnet 5.5', 'Sonnet 5.5'],
+             'Modell mit der Fußzeile von 2.1.353 (alternate ' + alternate + ')');
+        }
+        """);
+
+    [Fact]
+    public void Kleine_Fußzeilen_fremder_Dialoge_bleiben_fremd() => Check("""
+        // Claude Code 2.1.353 baut alle Tastenhinweise klein (Programmtext: „Esc to cancel“ 0×, „esc to cancel“ ja). Freigabedialog
+        // und „Change effort level?“ sind in 2.1.353 nicht gemessen (**Annahme**: wie bisher, nur klein; „Switch model?“ gemessen
+        // in M10 am 2026-12-20). Ein fremder Dialog mit kleiner
+        // Fußzeile bleibt fremd, sonst ginge eine Taste hinein; die Rückfrage mit kleiner Fußzeile gehört zum eigenen Menü.
+        eq([foreignDialog(screen(PERMISSION_353)), offersEsc(screen(PERMISSION_353))], [true, true], 'Freigabedialog klein');
+        eq(foreignDialog(screen([...promptBox(''), ' esc to cancel · tab to amend'])), true, 'fremde Zeile unter der Box');
+        eq(foreignDialog(screen([...effortMenu('high', { footer: EFFORT_FOOTER_353 }), ...PERMISSION_353])), true, 'Freigabedialog unter dem Regler');
+        eq(foreignDialog(screen([...modelMenu({ footer: SESSION_FOOTER_353 }), ...PERMISSION_353])), true, 'Freigabedialog unter der Modellwahl');
+        eq([offersEsc(screen(['✻ Thinking… (esc to interrupt)', ...promptBox('')])),   // Zeichen: Claude-Daten
+          foreignDialog(screen(['✻ Thinking… (esc to interrupt)', ...promptBox('')]))], [false, false], '„esc to interrupt“ ist kein Dialog');   // Zeichen: Claude-Daten
+        const apply = { ...startSwitch({ kind: 'effort', target: 'low' }, screen(promptBox('')), 0).run, phase: 'apply', phaseAt: 0 };
+        eq(stepSwitch(apply, screen(PERMISSION_353), 100).keys, [], 'keine Taste in den Freigabedialog');
+        for (const place of ['above', 'below']) {
+          const moving = drive({ kind: 'effort', target: 'max' },
+            fakeClaude({ effort: 'high', effortFooter: EFFORT_FOOTER_353, permission: { on: 'ArrowRight', place, lines: PERMISSION_353 } }));
+          eq([moving.keys.slice(7), moving.run.status], [['Enter', 'ArrowRight'], 'unknown'], 'Dialog nach dem Pfeil: kein s, kein Esc (' + place + ')');
+        }
+        eq([foreignDialog(screen(confirm('high', { footer: CONFIRM_FOOTER_353 }))),
+          foreignDialog(screen(modelConfirm('Sonnet 5.5', { footer: CONFIRM_FOOTER_353 })))], [false, false], 'Rückfragen mit kleiner Fußzeile');
+        eq(foreignDialog(screen([...modelConfirm('Sonnet 5.5', { footer: CONFIRM_FOOTER_353 }), ...PERMISSION_353])), true, 'Freigabedialog unter der Rückfrage');
+        for (const alternate of [false, true]) {
+          const effort = drive({ kind: 'effort', target: 'max' },
+            fakeClaude({ effort: 'high', effortFooter: EFFORT_FOOTER_353, midConversation: true, confirmFooter: CONFIRM_FOOTER_353, alternate }));
+          eq([effort.keys.slice(-2), effort.run.status, effort.run.resultValue], [['s', 'Enter'], 'done', 'max'], 'Effort mitten im Gespräch (alternate ' + alternate + ')');
+          const claude = fakeClaude({ current: 5, footer: SESSION_FOOTER_353, midConversation: true, confirmFooter: CONFIRM_FOOTER_353, alternate });
+          const model = drive({ kind: 'model', target: 'sonnet' }, claude);
+          eq([model.keys.slice(-3), model.run.status, claude.state().model], [['ArrowUp', 's', 'Enter'], 'done', 'Sonnet 5.5'], 'Modell mitten im Gespräch (alternate ' + alternate + ')');
+        }
+        """);
+
+    [Fact]
+    public void Rückfrage_von_2_1_353_unter_einer_Linie() => Check("""
+        // Abzug des Leads am 2026-12-20 (Claude Code 2.1.353, Haiku → Sonnet mitten im Gespräch, M10 mit -M10Gespraech;
+        // 316 Spalten, hier 120): Über der Rückfrage steht eine Linie `─` (U+2500) wie der Rand der Eingabebox statt der
+        // Kante `▔`, die Fußzeile ist klein. Bis dahin galt die Rückfrage als fremder Dialog, die Folge endete nach s ohne
+        // Taste mit „Claude zeigt einen anderen Dialog“.
+        const C = 120, line = '─'.repeat(C);
+        const r353 = screen(['❯ Sag nur ok.', '', '● ok', '', '✻ Sautéed for 1s · done 15:42', '', '❯ /model', '', line,   // Zeichen: Claude-Daten
+          '  Switch model?', '  Your next response will be slower and use more tokens', '',
+          '  This conversation is cached for the current model. Switching to Sonnet 5.5 means the full history gets re-read.', '',
+          '  ❯ 1. Yes, switch to Sonnet 5.5', '    2. No, go back', '', '  enter to confirm · esc to cancel'], { cols: C, rows: 40 });
+        eq(readModelConfirm(r353), { name: 'Sonnet 5.5', yesSelected: true, cache: true }, 'Rückfrage erkannt');
+        eq(foreignDialog(r353), false, 'kein fremder Dialog');
+        const apply = { ...startSwitch({ kind: 'model', target: 'sonnet' }, screen(promptBox('')), 0).run, phase: 'apply', phaseAt: 0 };
+        const step = stepSwitch(apply, r353, 100);
+        eq([step.keys.map(k => k.key), step.run.phase], [['Enter'], 'confirm'], 'Enter in der Rückfrage');
+        // Beim Effort fragt 2.1.353 mitten im Gespräch nicht mehr (M10); käme die Rückfrage, dann wohl ebenso (**Annahme**).
+        eq(readEffortConfirm(screen(confirm('high', { edge: RULE, footer: CONFIRM_FOOTER_353 }))), { level: 'high', yesSelected: true },
+          'Effort-Rückfrage unter einer Linie');
+        for (const alternate of [false, true]) {
+          const claude = fakeClaude({ current: 5, footer: SESSION_FOOTER_353, midConversation: true, confirmFooter: CONFIRM_FOOTER_353,
+            confirmEdge: RULE, alternate });
+          const model = drive({ kind: 'model', target: 'sonnet' }, claude);
+          eq([model.keys.slice(-3), model.run.status, claude.state().model], [['ArrowUp', 's', 'Enter'], 'done', 'Sonnet 5.5'],
+            'Modell mitten im Gespräch (alternate ' + alternate + ')');
+          const effort = drive({ kind: 'effort', target: 'max' }, fakeClaude({ effort: 'high', effortFooter: EFFORT_FOOTER_353,
+            midConversation: true, confirmFooter: CONFIRM_FOOTER_353, confirmEdge: RULE, alternate }));
+          eq([effort.keys.slice(-2), effort.run.status, effort.run.resultValue], [['s', 'Enter'], 'done', 'max'],
+            'Effort mitten im Gespräch (alternate ' + alternate + ')');
+        }
+        """);
+
+    [Fact]
+    public void Linie_unter_der_Eingabebox_ist_keine_Kante() => Check("""
+        // Seit 2.1.353 sieht die Kante aus wie der Rand der Eingabebox (`─` ab Spalte 0). Eine Zeile unter der Box (Fußzeile,
+        // Statuszeile des Nutzers) ist nie der Kopf einer Rückfrage, auch wenn darunter „1. Yes …“ steht.
+        const inputBox = promptBox('').slice(0, 3);
+        const modelBelow = screen([...inputBox, '  Switch model?', '  Your next response will be slower and use more tokens', '',
+          '  ❯ 1. Yes, switch to Sonnet 5.5']);
+        eq(readModelConfirm(modelBelow), null, 'Modell: unter der Box');
+        eq(readEffortConfirm(screen([...inputBox, '', '  Change effort level?', '  ❯ 1. Yes, switch to high'])), null,
+          'Effort: unter der Box, Leerzeile dazwischen');
+        eq(readModelConfirm(screen([RULE, ...QUOTE_MODEL_EDGE.slice(1), ...promptBox()])), null, 'Zitat unter einer Linie, Box darunter');
+        const apply = { ...startSwitch({ kind: 'model', target: 'sonnet' }, screen(promptBox('')), 0).run, phase: 'apply', phaseAt: 0 };
+        eq(stepSwitch(apply, modelBelow, 100).keys.map(k => k.key).includes('Enter'), false, 'kein Enter');
         """);
 
     [Fact]
