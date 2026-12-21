@@ -1,5 +1,5 @@
 // HookSettingsBuilder.cs – erzeugt die Sitzungs-Einstellungen für `claude --settings <datei>`
-// Stand: 2026-12-15
+// Stand: 2026-12-21
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -34,7 +34,13 @@ public sealed record HookSettingsOptions
     /// <summary>Fokus-Ansicht des Terminals: dann steht auf oberster
     /// Ebene <c>"viewMode": "focus"</c>; ein <c>viewMode</c> des Nutzers gewinnt beim Zusammenführen. Standard false.</summary>
     public bool FocusView { get; init; }
+
+    /// <summary>Programm der Übergabe-Routine: mit Wert je eine letzte Gruppe in <c>SessionStart</c>,
+    /// <c>UserPromptSubmit</c> und <c>PostToolUse</c>; null (Standard) = Datei byte-gleich wie ohne Routine.</summary>
+    public HandoverHook? Handover { get; init; }
 }
+
+public sealed record HandoverHook(string Command, string RoutinePath);
 
 public static class HookSettingsBuilder
 {
@@ -111,6 +117,16 @@ public static class HookSettingsBuilder
         if (o.TasksTools)
             ((JsonArray)hooks[TasksToolsEvent]!).Add(Group(Mcp.McpProtocol.HookMatcher, HttpHook(o, TasksToolsEvent)));
 
+        if (o.Handover is { } handover)
+        {
+            foreach (var (evt, matcher) in HandoverEvents)
+            {
+                var group = Group(matcher, HandoverCommandHook(handover));
+                if (hooks[evt] is JsonArray array) array.Add(group);
+                else hooks[evt] = new JsonArray(group);
+            }
+        }
+
         var settings = new JsonObject();
         if (!string.IsNullOrEmpty(o.StatusLineCommand))
         {
@@ -120,6 +136,23 @@ public static class HookSettingsBuilder
         if (o.FocusView) settings["viewMode"] = "focus";
         return settings;
     }
+
+    /// <summary>Ereignisse und Matcher der Gruppen des Programms der Übergabe-Routine.</summary>
+    private static readonly (string Event, string? Matcher)[] HandoverEvents =
+    [
+        ("SessionStart", "startup|clear|compact"),
+        ("UserPromptSubmit", null),
+        ("PostToolUse", null),
+    ];
+
+    /// <summary>Hook im Exec-Format: Programm als <c>command</c>, <c>routine.json</c> als einziges Argument, Zeitlimit 5 s.</summary>
+    private static JsonObject HandoverCommandHook(HandoverHook handover) => new()
+    {
+        ["type"] = "command",
+        ["command"] = handover.Command,
+        ["args"] = new JsonArray(handover.RoutinePath),
+        ["timeout"] = 5,
+    };
 
     /// <summary>Ereignis der vierten Gruppe.</summary>
     private const string TasksToolsEvent = "PostToolUse";

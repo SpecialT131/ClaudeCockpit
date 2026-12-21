@@ -1,5 +1,5 @@
 // HookSession.cs – Cockpit-Hooks einer Sitzung: HookServer mit Token, Sitzungsdatei, AgentTracker
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -13,6 +13,7 @@ using ClaudeCockpit.Core.AutoTasks;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Central;
 using ClaudeCockpit.Core.Config;
+using ClaudeCockpit.Core.Handover;
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Logging;
 using ClaudeCockpit.Core.Mcp;
@@ -78,6 +79,22 @@ internal sealed class HookSession : IAsyncDisposable
     /// <c>--mcp-config ‹mcp.json›</c> unmittelbar vor dem <c>--settings</c> des Cockpits, und die Datei ist geschrieben.
     /// Gilt für alle Starts dieses Terminals.</summary>
     public bool McpAttached { get; private set; }
+
+    public bool RoutineHooksActive { get; private set; }
+
+    /// <summary>Pfad der <c>routine.json</c> im Sitzungsordner; nur bei <see cref="RoutineHooksActive"/>.</summary>
+    public string? RoutineFilePath => RoutineIdentity?.Path;
+
+    /// <summary>Schreiber der <c>routine.json</c>; nur bei <see cref="RoutineHooksActive"/>.</summary>
+    public RoutineFileWriter? RoutineWriter { get; private set; }
+
+    /// <summary>Wer schreibt wohin: einmal beim Start gebildet, Grundlage jeder späteren Schreibung; nur bei
+    /// <see cref="RoutineHooksActive"/>.</summary>
+    public RoutineIdentity? RoutineIdentity { get; private set; }
+
+    /// <summary>Die Routine war beim Start gewollt und wirksam: Die
+    /// Statuszeile <c>auto</c> wirkt dann wie <c>on</c>. Gleichbedeutend mit <see cref="RoutineHooksActive"/>.</summary>
+    internal bool RoutineWantedAtStart => RoutineHooksActive;
 
     /// <summary>Ein Werkzeug von <c>cockpit-aufgaben</c> wurde benutzt.
     /// Kommt auf einem Threadpool-Thread des HookServers, nie nach dem Freigeben; Empfänger gehen selbst auf ihren
@@ -148,9 +165,16 @@ internal sealed class HookSession : IAsyncDisposable
         // Nutzung: Weiterleitung der Statuszeile vorbereiten. Derselbe
         // Sitzungsordner für statusline.json und hooks.json.
         var sessionFolder = Guid.NewGuid();
+        var routineEntry = SessionSwitchSettings.From(config, workingDirectory, "");
+        var routineExe = Path.Combine(AppContext.BaseDirectory, HandoverDefaults.ExeName);
+        var routineExeExists = routineEntry.Routine && File.Exists(routineExe);
+        var routineAtStart = routineExeExists;   // routineExeExists ist nur bei routine true wahr
+        var routinePath = foldersUsable
+            ? Path.Combine(Path.GetDirectoryName(SessionFolders.SettingsPath(localAppData, sessionFolder))!, HandoverDefaults.RoutineFileName)
+            : null;
         var statusLine = serverStarted && foldersUsable
             ? PrepareStatusLine(config, workingDirectory, claudeArgs, server.BaseUrl, token,
-                                SessionFolders.StatusLinePath(localAppData, sessionFolder), log)
+                                SessionFolders.StatusLinePath(localAppData, sessionFolder), routineAtStart, log)
             : new StatusLinePrepared(null, null, StatusLineSetup.HooksOff);
 
         // Aufgaben für Claude: Schalter einmal beim Start, dann Strict,
@@ -172,6 +196,7 @@ internal sealed class HookSession : IAsyncDisposable
                     BaseUrl = server.BaseUrl, Token = token, CurlPath = curl, CurlSupportsVariables = curlVariables,
                     StatusLineCommand = statusLine.Command, TasksTools = tasksReason is null,
                     FocusView = config.TerminalFocusView,   // gilt ab dem nächsten Start von Claude
+                    Handover = routineAtStart && routinePath is not null ? new HandoverHook(routineExe, routinePath) : null,
                 };
                 plan = SettingsMerge.Plan(claudeArgs, HookSettingsBuilder.Build(hookOptions), workingDirectory, SettingsMerge.ReadFile);
                 // „Neu starten“ plant mit dem dann gültigen Schalter neu (RewriteSettingsForRestart); dieselben Optionen.
@@ -247,6 +272,7 @@ internal sealed class HookSession : IAsyncDisposable
             session._server = null;
             _ = DisposeServerAsync(server, log); // ohne Warten: es kommen keine Ereignisse
         }
+        session.StartRoutine(config, routineEntry, routineExeExists, routinePath, result.HooksActive, workingDirectory);
         // Je Server eine Zeile aus seinem eigenen Grund: angehängt nur, wenn die mcp.json an Claude
         // geht und der eigene Grund null ist; sonst der von Check bzw. CheckStats, dann der Schreibfehler,
         // sonst fehlte die Sitzungsdatei. Nur Aufgaben an: dieselbe Zeile wie bisher.
@@ -329,6 +355,58 @@ internal sealed class HookSession : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Übergabe-Routine nach <see cref="HookSetup.Decide"/>: Ohne Eintrag
+    /// <c>routine</c> tut es nichts (Standard aus, keine Datei, keine Zeile). Mit Eintrag: Protokollzeile; sind Programm da und
+    /// Hooks aktiv, die Identität bilden und die erste <c>routine.json</c> neben der Sitzungsdatei schreiben – das
+    /// einzige Schreiben außerhalb des Worker-Threads; <see cref="RoutineFileWriter"/> prüft Netzlaufwerk und UNC vor jedem
+    /// Zugriff auf den Berichtsordner. Ein Fehler beim Schreiben (nur Typname ins Protokoll) lässt die Hooks stehen: Das
+    /// Programm bleibt stumm, bis der Host-Takt die Datei schreibt. Wirft nie.
+    /// </summary>
+    private void StartRoutine(CockpitConfig config, SessionSwitchSettings entry, bool exeExists, string? routinePath, bool hooksActive,
+                              string workingDirectory)
+    {
+        try
+        {
+            if (!entry.Routine) return;
+            if (!exeExists)
+            {
+                _log.Info("Übergabe-Routine aus (Programm fehlt).");   // de: Protokoll
+                return;
+            }
+            if (!hooksActive || routinePath is null)
+            {
+                _log.Info("Übergabe-Routine aus (Hooks aus).");   // de: Protokoll
+                return;
+            }
+            _log.Info("Übergabe-Routine an.");   // de: Protokoll
+            RoutineIdentity = new RoutineIdentity(routinePath, Environment.ProcessId, CockpitStartedMs(), workingDirectory, FileLog.DefaultFolder);
+            RoutineWriter = new RoutineFileWriter(ArchiveFolderChoice.IsNetworkDrive);
+            RoutineHooksActive = true;
+            try
+            {
+                var request = RoutineRequestBuilder.Build(config, entry, RoutineIdentity, UiText.Language, null);
+                RoutineWriter.WriteIfNeeded(request);
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"routine.json nicht geschrieben ({ex.GetType().Name}).");   // de: Protokoll
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Error($"Übergabe-Routine nicht eingerichtet ({ex.GetType().Name}).");   // de: Protokoll
+        }
+    }
+
+    /// <summary>Startzeit dieses Prozesses in Unix-Millisekunden (wie <c>CockpitStatusStore.ProcessStartUtc</c>); fällt sie
+    /// nicht lesbar aus, wirft die Methode, und <see cref="StartRoutine"/> richtet die Routine nicht ein.</summary>
+    private static long CockpitStartedMs()
+    {
+        using var process = Process.GetCurrentProcess();
+        return new DateTimeOffset(process.StartTime.ToUniversalTime(), TimeSpan.Zero).ToUnixTimeMilliseconds();
+    }
+
     /// <summary>Zeile eines MCP-Servers nach dem Start: Warnung nur, wenn die <c>mcp.json</c> sich nicht schreiben ließ
     /// (<see cref="McpServerOutcome.Warning"/>), sonst Info.</summary>
     private static void LogMcpLine(FileLog log, string line, bool warning)
@@ -360,7 +438,7 @@ internal sealed class HookSession : IAsyncDisposable
     private sealed record StatusLinePrepared(string? Command, string? ConfigPath, StatusLineDecision Decision);
 
     private static StatusLinePrepared PrepareStatusLine(CockpitConfig config, string workingDirectory, IReadOnlyList<string> claudeArgs,
-                                                        string baseUrl, string token, string configPath, FileLog log)
+                                                        string baseUrl, string token, string configPath, bool routineAtStart, FileLog log)
     {
         try
         {
@@ -372,7 +450,7 @@ internal sealed class HookSession : IAsyncDisposable
             var managed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ClaudeCode", "managed-settings.json");
             var user = StatusLineSetup.FindUser(claudeArgs, workingDirectory, claudeHome, managed, SettingsMerge.ReadFile);
             var forwarder = Path.Combine(AppContext.BaseDirectory, StatusLineForwarding.ExeName);
-            var decision = StatusLineSetup.Decide(config.UsageStatusLine, user, File.Exists(forwarder));
+            var decision = StatusLineSetup.Decide(StatusLineSetup.EffectiveMode(config.UsageStatusLine, routineAtStart), user, File.Exists(forwarder));
             if (!decision.Forward) return new StatusLinePrepared(null, null, decision);
 
             try

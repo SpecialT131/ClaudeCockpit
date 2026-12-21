@@ -1,5 +1,5 @@
 // StatusLineReportTests.cs – Tests des fehlertoleranten Lesers der Statuszeilen-Eingabe
-// Stand: 2026-11-10
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Usage;
 
@@ -100,5 +100,16 @@ public sealed class StatusLineReportTests
     {
         var r = StatusLineReport.TryParse("{\"rate_limits\":{}}"u8, Now, HookOrigin.Own)!;
         Assert.Empty(r.RateLimits!);
+    }
+
+    [Fact]   // Feld version der obersten Ebene, nur als Zeichenkette
+    public void CliVersion_streng()
+    {
+        Assert.Equal("2.1.353", StatusLineReport.TryParse("{\"session_id\":\"s1\",\"version\":\"2.1.353\"}"u8, Now, HookOrigin.Own)!.CliVersion);
+        Assert.Null(StatusLineReport.TryParse("{\"version\":2.1}"u8, Now, HookOrigin.Own)!.CliVersion);
+        Assert.Null(StatusLineReport.TryParse("{\"version\":null}"u8, Now, HookOrigin.Own)!.CliVersion);
+        Assert.Null(StatusLineReport.TryParse("{\"session_id\":\"s1\"}"u8, Now, HookOrigin.Own)!.CliVersion);
+        Assert.Null(StatusLineReport.TryParse("{\"model\":{\"version\":\"2.1.353\"}}"u8, Now, HookOrigin.Own)!.CliVersion);
+        Assert.Null(Parse("nach-antwort.json")!.CliVersion);   // Fixture ohne version
     }
 }

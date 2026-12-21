@@ -1,5 +1,5 @@
 // UsageStateTests.cs – Werte der Balken „Woche“ und „Kontext“
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Usage;
 using TokenUsage = ClaudeCockpit.Core.Transcripts.Usage;
@@ -187,6 +187,16 @@ public sealed class UsageStateTests
         Assert.Null(_state.Snapshot().Context.Tokens);
     }
 
+    [Fact]   // Getter ohne Listen
+    public void Forwarding_Getter_folgt_SetForwarding()
+    {
+        Assert.False(_state.Forwarding);
+        _state.SetForwarding(true, "Quelle");
+        Assert.True(_state.Forwarding);
+        _state.SetForwarding(false, null);
+        Assert.False(_state.Forwarding);
+    }
+
     [Fact]
     public void Version_steigt_nur_bei_Aenderung()
     {
@@ -219,5 +229,25 @@ public sealed class UsageStateTests
         Assert.Equal(41, _state.MainUsedPercent);
         _state.SetMainSession("s2");
         Assert.Null(_state.MainUsedPercent);
+    }
+
+    [Fact]
+    public void MainCliVersion_aus_eigenen_Berichten()
+    {
+        Assert.Null(_state.MainCliVersion);
+        var v0 = _state.Version;
+        _state.ApplyStatusLine(Report(T0) with { CliVersion = "2.1.353" });
+        Assert.Equal("2.1.353", _state.MainCliVersion);
+        Assert.Equal(v0, _state.Version);   // kein angezeigter Wert: die Version des Zustands steigt nicht
+        _state.ApplyStatusLine(Report(T0.AddSeconds(1), origin: Foreign) with { CliVersion = "2.1.300" });
+        Assert.Equal("2.1.353", _state.MainCliVersion);   // fremde Herkunft: unverändert
+        _state.ApplyStatusLine(Report(T0.AddSeconds(2)));
+        Assert.Equal("2.1.353", _state.MainCliVersion);   // Bericht ohne version: unverändert
+        _state.SetMainSession("s2");
+        Assert.Equal("2.1.353", _state.MainCliVersion);   // SetMainSession setzt nicht zurück
+        var v1 = _state.Version;
+        _state.ApplyStatusLine(Report(T0.AddSeconds(3), session: "s2") with { CliVersion = "2.1.354" });
+        Assert.Equal("2.1.354", _state.MainCliVersion);
+        Assert.Equal(v1, _state.Version);
     }
 }

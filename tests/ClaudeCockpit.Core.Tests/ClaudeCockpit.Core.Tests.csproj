@@ -1,6 +1,6 @@
 <!--
   ClaudeCockpit.Core.Tests – Unit-Tests für den plattformunabhängigen Kern
-  Stand: 2026-12-07
+  Stand: 2026-12-21
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -31,6 +31,7 @@
          Ort ihrer Build-Ausgabe (src\ClaudeCockpit.Mcp\bin\<Konfiguration>\net10.0\win-x64), weil die exe im Build ihren
          ganzen Ausgabeordner braucht (Core, Sqlite). -->
     <ProjectReference Include="..\..\src\ClaudeCockpit.Mcp\ClaudeCockpit.Mcp.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\src\ClaudeCockpit.Handover\ClaudeCockpit.Handover.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

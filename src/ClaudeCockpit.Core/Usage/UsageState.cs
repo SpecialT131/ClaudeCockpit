@@ -1,7 +1,7 @@
 // UsageState.cs – Werte der Balken „Woche“ und „Kontext“
 // Zweck: Führt drei Quellen zusammen: die Statuszeilen-Eingabe (Ratenfenster aus jeder Herkunft, Kontext nur aus der
 //        Hauptsitzung), die Antworten im Hauptprotokoll (Kontext ohne Weiterleitung) und die Ausgabe von /context.
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using TokenUsage = ClaudeCockpit.Core.Transcripts.Usage;
 
 namespace ClaudeCockpit.Core.Usage;
@@ -19,6 +19,7 @@ public sealed class UsageState
     private DateTimeOffset? _statusLineAt;   // Received der zuletzt übernommenen Statuszeile mit Kontext
     private double? _mainUsedPercent;
     private DateTimeOffset? _percentAt;
+    private string? _cliVersion;   // nur eigene Eingaben; kein _version++
     private bool _forwarding;
     private string? _note;
     private long _version;
@@ -30,6 +31,15 @@ public sealed class UsageState
     /// <summary>Kontext der Hauptsitzung in Prozent, wie Claude ihn der Statuszeile meldet (<c>ContextPercent</c>; nur eigene
     /// Eingaben der Hauptsitzung); null = unbekannt, auch nach einem Wechsel der Hauptsitzung.</summary>
     public double? MainUsedPercent { get { lock (_gate) return _mainUsedPercent; } }
+
+    /// <summary>Version von Claude Code aus der jüngsten eigenen Statuszeilen-Eingabe mit <c>version</c>;
+    /// null, solange keine kam. Ändert <see cref="Version"/> nicht und bleibt bei <see cref="SetMainSession"/> stehen
+    /// (dasselbe <c>claude.exe</c>).</summary>
+    /// <summary>Die Statuszeile wird weitergeleitet (gesetzt über <see cref="SetForwarding"/>); ohne Listen, für den Takt des
+    /// Hosts.</summary>
+    public bool Forwarding { get { lock (_gate) return _forwarding; } }
+
+    public string? MainCliVersion { get { lock (_gate) return _cliVersion; } }
 
     /// <summary>Kennung der Hauptsitzung; ein Wechsel setzt den Kontext zurück, nicht die Fenster.</summary>
     public void SetMainSession(string? sessionId)
@@ -59,6 +69,7 @@ public sealed class UsageState
         lock (_gate)
         {
             var changed = ApplyWindows(report);
+            if (!report.Origin.IsForeign && report.CliVersion is { } cli) _cliVersion = cli;   // nicht angezeigt: Version bleibt
             // Vor der ersten Hauptsitzung nennt die erste eigene Eingabe sie: Das SetMainSession
             // derselben Sitzung danach verwirft ihren Kontext dann nicht.
             if (!report.Origin.IsForeign && _mainSession is null && report.SessionId is { } first) _mainSession = first;

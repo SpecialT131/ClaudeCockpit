@@ -1,5 +1,5 @@
 // SessionSwitchViewTests.cs – Tests für session-switch.js
-// Stand: 2026-12-11
+// Stand: 2026-12-21
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -367,6 +367,148 @@ public sealed class SessionSwitchViewTests
         ss.applyState(msg({ prompt: null, maxInRow: 3 }));
         eq(part('info').textContent.includes(T.defaultPrompt), true, 'ohne Prompt: der Standard der Sprache');
         eq(T.defaultPrompt, LANG === 'de' ? 'weiter' : 'continue', 'Standard je Sprache');
+        """);
+
+    // ---- Übergabe-Routine: Schalter, Hinweise, sichtbare Tipp-Sperre ----
+
+    [Fact]
+    public void Schalter_Routine_sendet_set_mit_routine() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        ss.applyState(msg({ routine: false }));
+        click(ui.button);
+        eq([control('routine').getAttribute('aria-checked'), control('routine').getAttribute('role'), control('routine').childNodes[1].textContent],
+          ['false', 'switch', T.toggle.routine], 'Schalter aus, mit Beschriftung');
+        click(control('routine'));
+        eq(actions().slice(-1), [{ action: 'set', auto: false, ownRoutine: false, routine: true }], 'Routine an');
+        ss.applyState(msg({ auto: true, routine: true }));
+        eq(control('routine').getAttribute('aria-checked'), 'true', 'Stellung aus dem Zustand');
+        click(control('auto'));
+        eq(actions().slice(-1), [{ action: 'set', auto: false, ownRoutine: false, routine: true }], 'auto sendet routine mit dem aktuellen Wert');
+        click(control('own'));
+        eq(actions().slice(-1), [{ action: 'set', auto: true, ownRoutine: true, routine: true }], 'own sendet routine mit dem aktuellen Wert');
+        click(control('routine'));
+        eq(actions().slice(-1), [{ action: 'set', auto: true, ownRoutine: false, routine: false }], 'Routine aus');
+        ss.applyState(msg({ projectsValid: false, routine: true }));
+        eq(control('routine').disabled, true, 'bei ungültiger Liste gesperrt');
+        """);
+
+    [Fact]
+    public void Hinweis_ab_nächstem_Start() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        const notes = () => ui.popup.querySelectorAll('.session-switch__note').map(n => n.textContent);
+        ss.applyState(msg({ routine: true, notes: [] }));
+        click(ui.button);
+        eq(notes(), [], 'ohne Code kein Hinweis');
+        ss.applyState(msg({ routine: true, notes: ['routine-pending'] }));
+        eq(notes(), [T.note['routine-pending']], 'Hinweis „ab dem nächsten Start“');
+        ss.applyState(msg({ routine: true, notes: [] }));
+        eq(notes(), [], 'wieder weg');
+        """);
+
+    [Fact]
+    public void Hinweise_doppelt_ohne_Prozent_alte_CLI() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        const notes = () => ui.popup.querySelectorAll('.session-switch__note').map(n => n.textContent);
+        click(ui.button);
+        for (const code of ['routine-double', 'routine-no-percent', 'cli-old']) {
+          ss.applyState(msg({ routine: true, notes: [code] }));
+          eq([code, notes()], [code, [T.note[code]]], 'Text je Code');
+        }
+        ss.applyState(msg({ routine: true, notes: ['routine-pending', 'cli-old'] }));
+        eq(notes(), [T.note['routine-pending'], T.note['cli-old']], 'mehrere in der Reihenfolge des Hosts');
+        ss.applyState(msg({ routine: true, notes: ['gibt-es-nicht', 'toString', 'cli-old'] }));
+        eq(notes(), [T.note['cli-old']], 'unbekannter Code: nichts, kein Fehler');
+        ss.applyState(msg({ routine: true, notes: 'kein-array' }));
+        eq(notes(), [], 'kein Array: nichts');
+        """);
+
+    [Fact]
+    public void Ältere_Nachricht_ohne_neue_Felder() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        ss.applyState(msg());
+        click(ui.button);
+        eq(control('routine').getAttribute('aria-checked'), 'false', 'Routine aus');
+        eq(ui.popup.querySelectorAll('.session-switch__note').length, 0, 'keine Hinweise');
+        eq(part('routine-info').hidden, true, 'kein Satz zur Statuszeile');
+        click(control('auto'));
+        eq(actions().slice(-1), [{ action: 'set', auto: true, ownRoutine: false }], 'ohne bekannten Wert kein routine im set');
+        eq(Object.keys(T.note).sort(), ['cli-old', 'routine-double', 'routine-no-percent', 'routine-pending'], 'Codes der Hinweise');
+        """);
+
+    [Fact]
+    public void Satz_zur_Statuszeile_nur_bei_eingeschalteter_Routine() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        click(ui.button);
+        ss.applyState(msg({ routine: true }));
+        eq([part('routine-info').hidden, part('routine-info').textContent], [false, T.routineInfo], 'an: sichtbar');
+        eq(T.routineInfo.includes('? for shortcuts'), true, 'nennt Claudes Hinweis');
+        ss.applyState(msg({ routine: false }));
+        eq(part('routine-info').hidden, true, 'aus: verborgen');
+        ss.applyState(msg({ routine: true }));
+        ss.applyState(msg());
+        eq(part('routine-info').hidden, true, 'Feld fehlt: verborgen');
+        """);
+
+    [Fact]
+    public void Jetzt_wechseln_gesperrt_während_Tippen_mit_sichtbarem_Grund() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        ss.applyState(msg({ state: 'waiting', auto: true, now: [] }));
+        userInput();
+        advance(5000);
+        click(ui.button);
+        const now = control('now');
+        const line = part('now-reason');
+        eq([now.getAttribute('aria-disabled'), line.hidden, line.textContent], ['true', false, T.reason['user-typing']], 'bei 5 s gesperrt, Grund sichtbar');
+        eq(now.getAttribute('title'), T.reason['user-typing'], 'auch als Tooltip');
+        advance(4999);
+        eq(now.getAttribute('aria-disabled'), 'true', 'bei 9999 ms noch gesperrt');
+        advance(1);
+        eq([now.getAttribute('aria-disabled'), now.getAttribute('title'), line.hidden], [null, null, true], 'bei 10 000 ms frei, Zeile verborgen');
+        """);
+
+    [Fact]
+    public void Klick_bei_Sperre_sendet_nichts_und_lässt_Popup_offen() => Check("""
+        ss.applyState(msg({ state: 'waiting', auto: true, now: [] }));
+        userInput();
+        click(ui.button);
+        const before = actions().length;
+        click(control('now'));
+        eq([actions().length, ui.popup.hidden], [before, false], 'kein Befehl, Popup bleibt offen');
+        advance(10000);
+        click(control('now'));
+        eq(actions().slice(before), [{ action: 'now' }, { action: 'popup', open: false }], 'danach frei');
+        """);
+
+    [Fact]
+    public void Sichtbarer_Grund_auch_für_Host_Gründe() => CheckBoth("""
+        const T = sessionSwitchTexts;
+        ss.applyState(msg({ state: 'waiting', auto: true, now: [{ code: 'no-mark' }] }));
+        click(ui.button);
+        eq(part('now-reason').hidden, false, 'Zeile sichtbar');
+        eq(part('now-reason').textContent, T.reason['no-mark'], 'Text des Host-Grundes, nicht nur title');
+        userInput();
+        eq(part('now-reason').textContent, T.reason['no-mark'] + T.separator + T.reason['user-typing'], 'plus Tipp-Sperre');
+        ss.applyState(msg({ state: 'waiting', auto: true, now: [{ code: 'user-typing' }] }));
+        eq(part('now-reason').textContent, T.reason['user-typing'], 'derselbe Grund nur einmal');
+        """);
+
+    [Fact]
+    public void Takt_nur_bei_offenem_Popup_und_Tippsperre() => Check("""
+        ss.applyState(msg({ state: 'waiting', auto: true }));
+        userInput();
+        eq(timers.size, 0, 'Popup zu: kein Takt');
+        click(ui.button);
+        eq([timers.size, [...timers.values()].map(t => t.every)], [1, [1000]], 'offen in der Sperre: ein Takt von 1000 ms');
+        click(ui.button);
+        eq(timers.size, 0, 'Schließen beendet den Takt');
+        click(ui.button);
+        eq(timers.size, 1, 'erneut offen: wieder einer');
+        advance(10000);
+        eq(timers.size, 0, 'nach Ende der Sperre beendet');
+        eq([ui.popup.hidden, timers.size], [false, 0], 'offen ohne Sperre: kein Takt');
+        userInput();
+        eq(timers.size, 1, 'Eingabe bei offenem Popup startet den Takt');
+        eq(part('now-reason').hidden, false, 'und zeigt den Grund');
         """);
 
     // ---- Ankündigung ----

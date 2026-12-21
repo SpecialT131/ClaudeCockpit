@@ -1,5 +1,5 @@
 // UiTextTests.cs – Sprache und Formatkultur je Prozess und je Ablauf (UiText, UiLanguageSlot)
-// Stand: 2026-12-05
+// Stand: 2026-12-21
 using System.Globalization;
 using ClaudeCockpit.Core.Texts;
 using Xunit;
@@ -75,7 +75,7 @@ public class UiTextTests
     }
 
     [Fact]
-    public void SetProcess_nur_in_StartupState_und_Mcp_Program()
+    public void SetProcess_nur_in_StartupState_und_den_Programmen()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src"));
         Assert.True(Directory.Exists(root), root);
@@ -87,7 +87,7 @@ public class UiTextTests
             if (!File.ReadAllText(file).Contains("UiText.SetProcess(", StringComparison.Ordinal)) continue;
             found.Add(rel);
         }
-        // genau diese zwei Stellen rufen es auf.
-        Assert.Equal(["ClaudeCockpit.App/Hosting/StartupState.cs", "ClaudeCockpit.Mcp/Program.cs"], found.Order(StringComparer.Ordinal));
+        Assert.Equal(["ClaudeCockpit.App/Hosting/StartupState.cs", "ClaudeCockpit.Handover/Program.cs", "ClaudeCockpit.Mcp/Program.cs"],
+                     found.Order(StringComparer.Ordinal));
     }
 }

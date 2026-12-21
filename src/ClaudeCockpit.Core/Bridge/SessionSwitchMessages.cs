@@ -1,5 +1,5 @@
 // SessionSwitchMessages.cs – Bridge-Nachrichten des Sitzungswechsels (Host ↔ Hauptseite)
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using System.Text.Json;
 using ClaudeCockpit.Core.SessionSwitch;
 using ClaudeCockpit.Core.Text;
@@ -22,8 +22,9 @@ public static class SessionSwitchResults
 public sealed record SessionSwitchReportMessage(long Id, string Result) : WebMessage;
 
 /// <summary>Handlung des Nutzers am Wechsel: <c>Action</c> <c>now</c>, <c>cancel</c>, <c>resume</c>, <c>set</c> (dann
-/// <c>Auto</c> und <c>OwnRoutine</c>) oder <c>popup</c> (dann <c>Open</c>); die übrigen Felder sind null.</summary>
-public sealed record SessionSwitchActionMessage(string Action, bool? Auto, bool? OwnRoutine, bool? Open) : WebMessage;
+/// <c>Auto</c> und <c>OwnRoutine</c>, dazu optional <c>Routine</c>; null = unverändert) oder <c>popup</c> (dann <c>Open</c>);
+/// die übrigen Felder sind null.</summary>
+public sealed record SessionSwitchActionMessage(string Action, bool? Auto, bool? OwnRoutine, bool? Open, bool? Routine = null) : WebMessage;
 
 public static partial class WebMessageParser
 {
@@ -39,8 +40,9 @@ public static partial class WebMessageParser
             "now" => new SessionSwitchActionMessage("now", null, null, null),
             "cancel" => new SessionSwitchActionMessage("cancel", null, null, null),
             "resume" => new SessionSwitchActionMessage("resume", null, null, null),
-            "set" when ReadStrictBool(m, "auto") is { } auto && ReadStrictBool(m, "ownRoutine") is { } own =>
-                new SessionSwitchActionMessage("set", auto, own, null),
+            "set" when ReadStrictBool(m, "auto") is { } auto && ReadStrictBool(m, "ownRoutine") is { } own
+                       && (!m.TryGet("routine", out _) || ReadStrictBool(m, "routine") is not null) =>   // vorhanden, aber kein Bool = ungültig
+                new SessionSwitchActionMessage("set", auto, own, null, ReadStrictBool(m, "routine")),
             "popup" when ReadStrictBool(m, "open") is { } open => new SessionSwitchActionMessage("popup", null, null, open),
             _ => null,
         };
@@ -52,11 +54,13 @@ public static partial class WebMessageParser
 public static partial class HostMessages
 {
     /// <summary><c>session-switch</c>: Zustand der Wechsel-Automatik für die Seite.
-    /// <paramref name="loader"/> = <c>none</c>, <c>user</c>, <c>project</c>, <c>local</c> oder null (nicht geprüft).</summary>
-    public static string SessionSwitch(SessionSwitchView view, SessionSwitchSettings settings, string? loader)
+    /// <paramref name="loader"/> = <c>none</c>, <c>user</c>, <c>project</c>, <c>local</c> oder null (nicht geprüft);
+    /// <paramref name="notes"/> Hinweis-Codes (<see cref="SessionSwitchNotes"/>), nie Text.</summary>
+    public static string SessionSwitch(SessionSwitchView view, SessionSwitchSettings settings, string? loader, IReadOnlyList<string> notes)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(notes);
         return Serialize(new
         {
             type = "session-switch",
@@ -77,6 +81,9 @@ public static partial class HostMessages
             pause = view.PauseCode is null ? null : SwitchPauseDto(view.PauseCode, view.PauseStep),
             prompt = settings.Prompt,
             loader,
+            routine = settings.Routine,
+            routineActive = settings.RoutineActive,
+            notes,
         });
     }
 

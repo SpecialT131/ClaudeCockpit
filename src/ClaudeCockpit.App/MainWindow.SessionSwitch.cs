@@ -4,12 +4,14 @@
 //   session-switch-run, session-switch-report, session-switch-action). Alles auf dem UI-Thread; Datei- und Ordnerzugriff
 //   nie hier (Quelltext-Test Host_ohne_File_und_Directory), sondern im Worker. Der Host tippt nie selbst: Tasten kommen nur
 //   aus der Seite.
-// Stand: 2026-12-11
+// Stand: 2026-12-21
 using System.Windows;
 using ClaudeCockpit.App.Hosting;
 using ClaudeCockpit.Core.Archive;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Config;
+using ClaudeCockpit.Core.Handover;
+using ClaudeCockpit.Core.Logging;
 using ClaudeCockpit.Core.Notifications;
 using ClaudeCockpit.Core.SessionSwitch;
 using ClaudeCockpit.Core.Texts;
@@ -26,6 +28,9 @@ public partial class MainWindow
     private bool _switchPopupOpen;          // Popup der Seite offen
     private long _switchSentVersion = -1;   // zuletzt gesendete View.Version
     private string? _switchSentLoader;      // zuletzt gesendete LoaderSource
+    private string? _switchSentNotes;       // zuletzt gesendete Hinweis-Codes
+    private readonly RoutineSchedule _routineSchedule = new();      // Takt der routine.json
+    private readonly FailureLogGate _routineFailures = new();       // Fehler des Host-Schritts: die ersten drei, dann jeder hundertste
 
     /// <summary>Legt Automat, Worker und Schlange an (Konstruktor); die erste Konfiguration schreibt „Automatik an/aus“ nur
     /// für einen Eintrag ins Protokoll.</summary>
@@ -40,7 +45,8 @@ public partial class MainWindow
     }
 
     private SessionSwitchSettings CurrentSwitchSettings() =>
-        SessionSwitchSettings.From(_config, _startup.WorkingDirectory, SessionSwitchTexts.Current.DefaultPrompt);
+        SessionSwitchSettings.From(_config, _startup.WorkingDirectory, SessionSwitchTexts.Current.DefaultPrompt,
+            routineActive: _startup.Hooks?.RoutineHooksActive == true);
 
     private SessionSwitchInputs BuildSwitchInputs(DateTimeOffset now) =>
         SessionSwitchInputsBuilder.Build(now, _startup.Hooks, ClaudeRunning, _lastStatus?.State ?? Core.Session.MainState.Idle,
@@ -75,6 +81,35 @@ public partial class MainWindow
         catch (Exception ex)
         {
             LogTrackerFailure("Sitzungswechsel", ex);
+        }
+    }
+
+    /// <summary>Host-Schritt der Übergabe-Routine: Aufruf aus <c>OnTrackerTick</c> nach dem if/else, auch
+    /// ohne geladene Seite, eigener try. Nur mit wirksamen Routine-Hooks: Auftrag aus der Identität des Starts, den aktuellen Einstellungen des Projekts (<c>_switchSettings</c>: routine, auto, Ordner), der Konfiguration
+    /// (Stufen, Tage), der Sprache des Prozesses und dem Kontext der Hauptsitzung; geht nach <see cref="RoutineSchedule"/> an den
+    /// Worker (Dateizugriff nur dort). Fehler nur mit Typname, gedrosselt.</summary>
+    private void RunHandoverRoutine()
+    {
+        if (_closed || _closeState != CloseState.Open) return;
+        if (_startup.Hooks is not { RoutineHooksActive: true, RoutineWriter: { } writer, RoutineIdentity: { } identity } hooks
+            || _switchSettings is not { } settings || _switchWorker is not { } worker)
+            return;
+        try
+        {
+            // SessionId zuerst: Der Tracker setzt beim Wechsel unter seiner Sperre auch das Prozent zurück (Usage.SetMainSession),
+            // so trägt eine neue Sitzung nie das Prozent der alten.
+            var context = RoutineSchedule.ContextOf(hooks.Tracker.SessionId, hooks.Tracker.Usage.MainUsedPercent);
+            var request = RoutineRequestBuilder.Build(_config, settings, identity, UiText.Language, context);
+            if (_routineSchedule.ShouldSend(request, DateTimeOffset.Now))
+                worker.RequestRoutineWrite(writer, request);
+        }
+        catch (Exception ex)
+        {
+            if (_routineFailures.ShouldLog())
+            {
+                var line = $"Übergabe-Routine: Auftrag nicht gestellt ({ex.GetType().Name}, {_routineFailures.Count}. Fehler)."; // de: Protokoll
+                _log.Warn(line);
+            }
         }
     }
 
@@ -132,10 +167,16 @@ public partial class MainWindow
         if (!SwitchPageReady || _sink is not { } sink || _switchMachine is not { } machine || _switchSettings is not { } settings) return;
         var loader = _switchWorker?.LoaderSource;
         var version = machine.View.Version;
-        if (!force && version == _switchSentVersion && string.Equals(loader, _switchSentLoader, StringComparison.Ordinal)) return;
-        sink.Send(HostMessages.SessionSwitch(machine.View, settings, loader));
+        // Hinweis-Codes bei jedem Aufruf rechnen: die Version der CLI ändert die Ansicht nicht, der Getter hat keine Listen
+        var usage = _startup.Hooks?.Tracker.Usage;
+        var notes = SessionSwitchNotes.For(settings, usage?.Forwarding == true, usage?.MainCliVersion);
+        var notesKey = string.Join(',', notes);
+        if (!force && version == _switchSentVersion && string.Equals(loader, _switchSentLoader, StringComparison.Ordinal)
+            && string.Equals(notesKey, _switchSentNotes, StringComparison.Ordinal)) return;
+        sink.Send(HostMessages.SessionSwitch(machine.View, settings, loader, notes));
         _switchSentVersion = version;
         _switchSentLoader = loader;
+        _switchSentNotes = notesKey;
     }
 
     /// <summary>Handschlag der Seite (<c>MainWindow.xaml.cs</c>, nach den Nachrichten des Publishers): „Popup offen“ endet,
@@ -212,7 +253,7 @@ public partial class MainWindow
                     SendSwitchState(force: false);
                     break;
                 case "set":
-                    SetSwitchProject(m.Auto == true, m.OwnRoutine == true);
+                    SetSwitchProject(m.Auto == true, m.OwnRoutine == true, m.Routine);
                     if (_switchPopupOpen && m.OwnRoutine == true)
                         if (SwitchLoaderInputs() is { } loaderInputs) _switchWorker?.RequestLoaderSearch(loaderInputs);
                     break;
@@ -238,14 +279,17 @@ public partial class MainWindow
 
     /// <summary><c>set</c>: Eintrag des Projekts in <c>_config</c> sofort, config an die Seite, Speichern im Hintergrund.
     /// Eine ungültige Liste in der Datei schreibt das Popup nicht.</summary>
-    private void SetSwitchProject(bool auto, bool ownRoutine)
+    private void SetSwitchProject(bool auto, bool ownRoutine, bool? routine)
     {
         if (!_config.SessionSwitchProjectsValid)
         {
             SendSwitchState(force: true);   // die Seite kennt projectsValid sonst veraltet
             return;
         }
-        _config = SessionSwitchConfigEdit.Apply(_config, _startup.WorkingDirectory, auto, ownRoutine);
+        var routineBefore = SessionSwitchSettings.From(_config, _startup.WorkingDirectory, "").Routine;
+        _config = SessionSwitchConfigEdit.Apply(_config, _startup.WorkingDirectory, auto, ownRoutine, routine);   // routine null = unverändert
+        if (routine is { } routineNow && routineNow != routineBefore)
+            _log.Info(SessionSwitchLog.RoutineChanged(routineNow));   // Einschalten wirkt ab dem nächsten Start, Ausschalten sofort
         if (_sink is { } sink && _host.IsPageLoaded)
             sink.Send(HostMessages.Config(_config));
         _switchSaves?.Request("set");   // auch bei gleichem Wert: eine gescheiterte Wahl lässt sich wiederholen
@@ -258,7 +302,7 @@ public partial class MainWindow
     {
         var config = _config;
         var settings = SessionSwitchSettings.From(config, _startup.WorkingDirectory, "");
-        var values = SessionSwitchConfigEdit.SetProject(config, _startup.WorkingDirectory, settings.Auto, settings.OwnRoutine);
+        var values = SessionSwitchConfigEdit.SetProject(config, _startup.WorkingDirectory, settings.Auto, settings.OwnRoutine, settings.Routine);   // routine ausdrücklich, nie null
         if (values is null) return "Liste der Projekte in der Datei ungültig";   // de: Protokoll
         return ConfigStore.SaveJsonValues(StartupState.ConfigPath, values);
     }

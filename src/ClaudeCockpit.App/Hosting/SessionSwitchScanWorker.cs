@@ -1,6 +1,8 @@
-// SessionSwitchScanWorker.cs – Ordnerprüfung und Suche nach dem Lader der Wechsel-Automatik im Hintergrund
-// Stand: 2026-12-11
+// SessionSwitchScanWorker.cs – Ordnerprüfung, Suche nach dem Lader und routine.json der Wechsel-Automatik im Hintergrund
+// Stand: 2026-12-21
 using System.IO;
+using ClaudeCockpit.Core.Handover;
+using ClaudeCockpit.Core.Logging;
 using ClaudeCockpit.Core.SessionSwitch;
 
 namespace ClaudeCockpit.App.Hosting;
@@ -10,8 +12,10 @@ internal sealed class SessionSwitchScanWorker : IDisposable
     private readonly object _gate = new();
     private readonly SemaphoreSlim _wake = new(0);
     private readonly Action<string>? _warn;
+    private readonly FailureLogGate _routineFailures = new();   // nur der Thread (Run)
     private (string Project, string Folder)? _pendingScan;
     private ClearLoaderInputs? _pendingLoader;
+    private (RoutineFileWriter Writer, RoutineRequest Request)? _pendingRoutine;
     private bool _disposed;
     private Thread? _thread;
     private HandoverScanResult? _latestScan;
@@ -51,6 +55,21 @@ internal sealed class SessionSwitchScanWorker : IDisposable
         _wake.Release();
     }
 
+    /// <summary>Beauftragt das Schreiben der <c>routine.json</c>: Der Thread ruft
+    /// <see cref="RoutineFileWriter.WriteIfNeeded"/>; ein wartender Auftrag wird ersetzt (der neueste gewinnt).</summary>
+    public void RequestRoutineWrite(RoutineFileWriter writer, RoutineRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(request);
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _pendingRoutine = (writer, request);
+            EnsureThread();
+        }
+        _wake.Release();
+    }
+
     private void EnsureThread() =>
         _thread ??= LowPriorityThread.Start("Sitzungswechsel-Prüfung", Run, text => _warn?.Invoke(text)); // de: Protokoll
 
@@ -62,13 +81,28 @@ internal sealed class SessionSwitchScanWorker : IDisposable
             catch (ObjectDisposedException) { return; }
             (string Project, string Folder)? scan;
             ClearLoaderInputs? loader;
+            (RoutineFileWriter Writer, RoutineRequest Request)? routine;
             lock (_gate)
             {
                 if (_disposed) return;
                 scan = _pendingScan;
                 loader = _pendingLoader;
+                routine = _pendingRoutine;
                 _pendingScan = null;
                 _pendingLoader = null;
+                _pendingRoutine = null;
+            }
+            if (routine is { } job)
+            {
+                try
+                {
+                    job.Writer.WriteIfNeeded(job.Request);
+                }
+                catch (Exception ex)
+                {
+                    if (_routineFailures.ShouldLog())
+                        _warn?.Invoke($"Übergabe-Routine: routine.json nicht geschrieben ({ex.GetType().Name}, {_routineFailures.Count}. Fehler)."); // de: Protokoll
+                }
             }
             try
             {

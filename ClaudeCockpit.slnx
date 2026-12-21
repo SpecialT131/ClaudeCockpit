@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/ClaudeCockpit.App/ClaudeCockpit.App.csproj" />
     <Project Path="src/ClaudeCockpit.Core/ClaudeCockpit.Core.csproj" />
+    <Project Path="src/ClaudeCockpit.Handover/ClaudeCockpit.Handover.csproj" />
     <Project Path="src/ClaudeCockpit.Mcp/ClaudeCockpit.Mcp.csproj" />
     <Project Path="src/ClaudeCockpit.Pty/ClaudeCockpit.Pty.csproj" />
     <Project Path="src/ClaudeCockpit.Starter/ClaudeCockpit.Starter.csproj" />

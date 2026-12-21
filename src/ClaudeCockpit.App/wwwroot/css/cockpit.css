@@ -2,7 +2,7 @@
   cockpit.css – Aufbau und Gestaltung des Hauptfensters
   Zweck: Zeile .workspace über der Statusleiste;
          Hinweisleiste, Suchleiste und Ende-Anzeige überlagern den Terminalbereich und ändern seine Größe nie. Nur Variablen aus tokens.css, keine Farbwerte (PageMarkupTests).
-  Stand: 2026-12-17
+  Stand: 2026-12-21
 */
 
 [hidden] {
@@ -1729,6 +1729,23 @@ html:not([data-theme]) .app {
   display: flex;
   gap: var(--space-1);
   padding: var(--space-half) var(--space-1);
+}
+
+/* Hinweise zur Übergabe-Routine und Grund der Sperre von „Jetzt wechseln“ (Text, nie nur Farbe). */
+.session-switch .session-switch__notes {
+  display: flex;
+  flex-direction: column;
+}
+
+.session-switch .session-switch__note {
+  margin: 0;
+  padding: var(--space-half) var(--space-1);
+  color: var(--wb-warn);
+}
+
+.session-switch .session-switch__routine-info,
+.session-switch .session-switch__now-reason {
+  color: var(--wb-text-2);
 }
 
 .session-switch__actions [aria-disabled="true"] {

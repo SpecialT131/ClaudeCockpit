@@ -1,8 +1,9 @@
 // SettingsDefuse.cs – entfernt die Cockpit-Hooks aus einer Sitzungsdatei, ohne sie zu löschen (Entschärfen)
-// Stand: 2026-11-10
+// Stand: 2026-12-21
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClaudeCockpit.Core.Handover;
 
 namespace ClaudeCockpit.Core.Hooks;
 
@@ -81,7 +82,8 @@ public static class SettingsDefuse
     public static bool MentionsCockpit(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return text.Contains(HookServer.TokenHeader, StringComparison.OrdinalIgnoreCase);
+        return text.Contains(HookServer.TokenHeader, StringComparison.OrdinalIgnoreCase)
+            || text.Contains(HandoverDefaults.ExeName, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsCockpitHook(JsonNode? node)
@@ -89,6 +91,8 @@ public static class SettingsDefuse
         if (node is not JsonObject hook) return false;
         if (hook["headers"] is JsonObject headers &&
             headers.Any(p => string.Equals(p.Key, HookServer.TokenHeader, StringComparison.OrdinalIgnoreCase)))
+            return true;
+        if (hook["command"] is JsonValue command && command.GetValueKind() == JsonValueKind.String && IsHandoverProgram(command.GetValue<string>()))
             return true;
         if (hook["args"] is JsonArray args)
         {
@@ -99,6 +103,14 @@ public static class SettingsDefuse
             }
         }
         return false;
+    }
+
+    /// <summary>Der Dateiname des Befehls ist genau das Programm der Übergabe-Routine (ohne Groß-/Kleinschreibung).</summary>
+    private static bool IsHandoverProgram(string command)
+    {
+        var trimmed = command.Trim().Trim('"');
+        if (trimmed.Length == 0 || trimmed.IndexOfAny(Path.GetInvalidPathChars()) >= 0) return false;
+        return string.Equals(Path.GetFileName(trimmed), HandoverDefaults.ExeName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>„X-Cockpit-Token: …“ bzw. „X-Cockpit-Token;“ wie bei <c>curl -H</c> (Leerraum am Anfang und vor dem

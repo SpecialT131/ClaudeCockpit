@@ -1,5 +1,5 @@
 // session-switch.de.js – deutsche Texte des Sitzungswechsels (Knopf, Popup, Ankündigung)
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 
 export default Object.freeze({
   title: 'Sitzungswechsel',
@@ -91,7 +91,16 @@ export default Object.freeze({
   toggle: Object.freeze({
     auto: 'Automatik für dieses Projekt',
     own: 'Eigene Routine lädt den Bericht nach /clear',
+    routine: 'Übergabe-Routine des Cockpits',
   }),
+  // Hinweise zur Übergabe-Routine (Codes von `notes` des Hosts; ein unbekannter Code erscheint nicht).
+  note: Object.freeze({
+    'routine-pending': 'wirkt ab dem nächsten Start',
+    'routine-double': 'Eigene Routine und Übergabe-Routine sind beide an – Claude bekommt doppelte Hinweise',
+    'routine-no-percent': 'Ohne Statuszeile kein Kontext-Prozent – die Übergabe-Routine mahnt nicht nach Prozent',
+    'cli-old': 'Claude Code vor 2.1.336: Prozent zählen gegen das ganze Fenster, Mahnungen kommen später',
+  }),
+  routineInfo: 'Ist die Übergabe-Routine an, leitet das Cockpit die Statuszeile auch ohne eigene weiter; Claudes Hinweis „? for shortcuts“ fehlt dann.',
   listInvalid: 'Die Liste der Projekte in config.json ist ungültig – die Schalter sind gesperrt.',
   strip: Object.freeze({
     countdown: ({ seconds }) => `Sitzungswechsel in ${seconds} s`,

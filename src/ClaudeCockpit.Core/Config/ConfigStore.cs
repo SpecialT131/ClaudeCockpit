@@ -1,5 +1,5 @@
 // ConfigStore.cs – Pfad und Laden von config.json
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using System.Globalization;
 using System.Security;
 using System.Text;
@@ -80,6 +80,8 @@ public static class ConfigStore
             var r = new ValueReader(root, Path.GetFileName(path));
             var d = CockpitConfig.Default;
             var switchProjects = r.SessionSwitchProjectList("sessionSwitch.projects", out var switchProjectsValid);
+            var reportPercent = r.Int("sessionSwitch.reportPercent", d.SessionSwitchReportPercent, 1, 95);
+            r.SessionSwitchLevels(reportPercent, out var remindPercent, out var switchPercents);
             var config = new CockpitConfig
             {
                 ClaudePath = r.OptionalText("claudePath"),
@@ -148,7 +150,10 @@ public static class ConfigStore
                 SessionSwitchMinMinutes = r.Int("sessionSwitch.minMinutes", d.SessionSwitchMinMinutes, 1, 1440),
                 SessionSwitchCountdownSeconds = r.Int("sessionSwitch.countdownSeconds", d.SessionSwitchCountdownSeconds, 0, 60),
                 SessionSwitchQuietSeconds = r.Int("sessionSwitch.quietSeconds", d.SessionSwitchQuietSeconds, 2, 60),
-                SessionSwitchReportPercent = r.Int("sessionSwitch.reportPercent", d.SessionSwitchReportPercent, 1, 95),
+                SessionSwitchReportPercent = reportPercent,
+                SessionSwitchRemindPercent = remindPercent,
+                SessionSwitchSwitchPercents = switchPercents,
+                SessionSwitchOpenReportDays = r.Int("sessionSwitch.openReportDays", d.SessionSwitchOpenReportDays, 1, 90),
                 NotificationsSessionSwitch = r.Bool("notifications.sessionSwitch", d.NotificationsSessionSwitch),
                 UpdatesAutoCheck = r.Bool("updates.autoCheck", d.UpdatesAutoCheck),
                 TasksMcp = r.Bool("tasks.mcp", d.TasksMcp),
@@ -631,6 +636,66 @@ public static class ConfigStore
                 "die leere Liste");
             valid = false;
             return [];
+        }
+
+        /// <summary>
+        /// <c>sessionSwitch.switchPercents</c> und <c>sessionSwitch.remindPercent</c>. Reihenfolge: zuerst die
+        /// Wechselstufen (1–5 ganze Zahlen von <paramref name="report"/> bis 95, streng aufsteigend), dann die Erinnerung (ganze Zahl
+        /// von <paramref name="report"/> bis 95, ungültig: nur dieser Schlüssel Standard mit Warnung; liegt eine gültige Erinnerung nicht unter der ersten geltenden Stufe, beide Standard mit eigener Warnung). Standard bei
+        /// <paramref name="report"/> bis 35: 35 und 40, 45; darüber <paramref name="report"/> und <c>report+5</c>, <c>report+10</c> (höchstens 95,
+        /// ohne Doppelte). Der abgeleitete Wert der Erinnerung liegt nie hinter der ersten Stufe. Warnung nur für gesetzte ungültige Werte.
+        /// </summary>
+        public void SessionSwitchLevels(int report, out int remind, out IReadOnlyList<int> switches)
+        {
+            var defaultSwitches = report <= 35
+                ? new List<int> { 40, 45 }
+                : new[] { Math.Min(report + 5, 95), Math.Min(report + 10, 95) }.Distinct().ToList();
+            var defaultRemind = report <= 35 ? 35 : report;
+            var allowed = $"ganze Zahl von {Num(report)} bis 95";
+
+            const string switchKey = "sessionSwitch.switchPercents";
+            List<int>? setSwitches = null;
+            if (TryFind(switchKey, out var sv))
+            {
+                setSwitches = SwitchLevelList(sv, report);
+                if (setSwitches is null)
+                    Invalid(switchKey, sv, $"Liste von 1 bis 5 streng aufsteigenden Zahlen, je {allowed}", $"[{string.Join(", ", defaultSwitches)}]");
+            }
+            var actual = setSwitches ?? defaultSwitches;
+
+            const string remindKey = "sessionSwitch.remindPercent";
+            int? setRemind = null;
+            if (TryFind(remindKey, out var rv))
+            {
+                if (rv.ValueKind == JsonValueKind.Number && rv.TryGetInt32(out var n) && n >= report && n <= 95) setRemind = n;
+                else Invalid(remindKey, rv, allowed, Num(Math.Min(defaultRemind, actual[0])));
+            }
+
+            if (setRemind is { } sr && sr >= actual[0])
+            {
+                Warnings.Add($"{fileName}: „{remindKey}“ = {Num(sr)} liegt nicht unter der ersten Wechselstufe {Num(actual[0])} („{switchKey}“); "
+                             + $"es gelten die Standardwerte {Num(Math.Min(defaultRemind, defaultSwitches[0]))} und [{string.Join(", ", defaultSwitches)}].");
+                remind = Math.Min(defaultRemind, defaultSwitches[0]);
+                switches = defaultSwitches;
+                return;
+            }
+            remind = setRemind ?? Math.Min(defaultRemind, actual[0]);
+            switches = actual;
+        }
+
+        private static List<int>? SwitchLevelList(JsonElement v, int report)
+        {
+            if (v.ValueKind != JsonValueKind.Array) return null;
+            var count = v.GetArrayLength();
+            if (count is < 1 or > 5) return null;
+            var items = new List<int>(count);
+            foreach (var item in v.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var n) || n < report || n > 95) return null;
+                if (items.Count > 0 && n <= items[^1]) return null;
+                items.Add(n);
+            }
+            return items;
         }
 
         private static bool OptionalFlag(JsonElement item, string name, out bool value)

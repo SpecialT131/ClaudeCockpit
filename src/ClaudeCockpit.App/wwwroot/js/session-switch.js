@@ -5,19 +5,19 @@
 //        (`session-switch-run`) mit der Folge aus session-switch-sequence.js im Takt SWITCH_TICK_MS über die Terminal-API aus
 //        und meldet das Ergebnis (`session-switch-report`). Reine Helfer (reasonText, stateText, shortText) bilden Sätze aus
 //        Codes; alle Texte kommen aus texts/session-switch.*.js, nie ein Text als Bedeutung.
-// Stand: 2026-12-11
+// Stand: 2026-12-21
 
 import { dropAttr, el, setAttr, setData, setHidden, setText } from './dom.js';
 import { setIcon } from './icons.js';
 import { formatTime } from './format.js';
 import { SWITCH_TICK_MS } from './picker-sequence.js';
-import { runPhase, startRun, stepRun } from './session-switch-sequence.js';
+import { runPhase, SESSION_SWITCH_LIMITS, startRun, stepRun } from './session-switch-sequence.js';
 
 const COUNTDOWN_TICK_MS = 1000;
 const EMPTY_MESSAGE = Object.freeze({
   state: 'off', reasons: [], step: null, runId: null, auto: false, ownRoutine: false, projectsValid: true, report: 'none',
-  percent: null, count: 0, maxInRow: null, countdownEndsAt: null, now: [], pause: null, prompt: null, loader: null,
-});
+  percent: null, count: 0, maxInRow: null, countdownEndsAt: null, now: [], pause: null, prompt: null, loader: null, notes: [],
+}); // `routine` fehlt hier mit Absicht: unbekannt heißt „nicht mitsenden“
 // Symbol je Zustand (Zustände immer mit Symbol, Text und Farbe; nur „läuft“ dreht sich).
 const STATE_ICONS = Object.freeze({
   off: 'idle', unavailable: 'warn', 'waiting-report': 'waiting', waiting: 'waiting', countdown: 'waiting', switching: 'running',
@@ -113,6 +113,8 @@ export function createSessionSwitch(deps) {
   let cancelSent = false;
   let countdownTimer = null;
   let open = false;
+  let typingTimer = null; // Takt der Tipp-Sperre im offenen Popup (nur solange sie wirkt)
+  let notesKey = ''; // Codes der gezeigten Hinweise (Neuaufbau nur bei Änderung)
 
   const current = () => message ?? EMPTY_MESSAGE;
   /** ein aktiver Lauf nennt die Phase (1, 3 oder 4), sonst gilt der Schritt des Hosts. */
@@ -133,11 +135,15 @@ export function createSessionSwitch(deps) {
   const loader = part('loader');
   const invalid = part('invalid');
   const info = part('info');
+  const routineInfo = part('routine-info');
+  const notesBox = el('div', { className: 'session-switch__notes', dataset: { part: 'notes' } });
+  const nowReason = part('now-reason');
   const toggle = (action, label) => el('button', {
     className: 'session-switch__toggle', attrs: { type: 'button', role: 'switch', 'aria-checked': 'false' }, dataset: { action },
   }, el('span', { className: 'session-switch__check', attrs: { 'aria-hidden': 'true' } }), el('span', { text: label }));
   const autoToggle = toggle('auto', texts.toggle.auto);
   const ownToggle = toggle('own', texts.toggle.own);
+  const routineToggle = toggle('routine', texts.toggle.routine);
   const nowButton = el('button', {
     className: 'button button--primary', attrs: { type: 'button' }, dataset: { action: 'now' }, text: texts.button.now,
   });
@@ -147,11 +153,42 @@ export function createSessionSwitch(deps) {
   popup.append(
     el('p', { className: 'session-switch__title', text: texts.title }),
     el('p', { className: 'session-switch__state' }, symbol, stateLine),
-    context, report, count, loader, autoToggle, ownToggle, invalid,
-    el('div', { className: 'session-switch__actions' }, nowButton, resumeButton),
+    context, report, count, loader, autoToggle, ownToggle, routineToggle, notesBox, routineInfo, invalid,
+    el('div', { className: 'session-switch__actions' }, nowButton, resumeButton), nowReason,
     info);
   invalid.textContent = texts.listInvalid;
-  const controls = [autoToggle, ownToggle, nowButton, resumeButton];
+  routineInfo.textContent = texts.routineInfo;
+  const controls = [autoToggle, ownToggle, routineToggle, nowButton, resumeButton];
+
+  /** Wirkt die Tipp-Sperre (Eingabe des Nutzers vor weniger als `userQuietMs`)? */
+  const typingLocked = () => lastInputAt !== null && now() - lastInputAt < SESSION_SWITCH_LIMITS.userQuietMs;
+  /** Gründe, die „Jetzt wechseln“ sperren: die des Hosts, dazu die Tipp-Sperre der Seite (jeder Code einmal). */
+  function nowReasons() {
+    const list = Array.isArray(current().now) ? current().now : [];
+    return typingLocked() && !list.some(reason => reason && reason.code === 'user-typing') ? [...list, { code: 'user-typing' }] : list;
+  }
+
+  /** Ein Takt je Sekunde nur bei offenem Popup und wirkender Tipp-Sperre, damit sie sich von selbst löst. */
+  function syncTypingTimer() {
+    const want = open && typingLocked();
+    if (want && typingTimer === null) {
+      typingTimer = startTimer(renderPopup, COUNTDOWN_TICK_MS);
+    } else if (!want && typingTimer !== null) {
+      stopTimer(typingTimer);
+      typingTimer = null;
+    }
+  }
+
+  /** Hinweise zur Übergabe-Routine nach Codes des Hosts; ein unbekannter Code erscheint nicht. */
+  function renderNotes(m) {
+    const codes = (Array.isArray(m.notes) ? m.notes : []).filter(code => typeof code === 'string' && has(texts.note, code));
+    const key = codes.join(',');
+    if (key !== notesKey) {
+      notesKey = key;
+      notesBox.replaceChildren(...codes.map(code => el('p', { className: 'session-switch__note', dataset: { note: code }, text: texts.note[code] })));
+    }
+    setHidden(notesBox, codes.length === 0);
+  }
 
   function renderPopup() {
     const m = shown();
@@ -167,19 +204,24 @@ export function createSessionSwitch(deps) {
     if (hasLoader) setText(loader, m.loader === 'none' ? texts.loader.missing : texts.loader.found({ source: texts.source[m.loader] ?? m.loader }));
     const listBroken = m.projectsValid === false;
     setHidden(invalid, !listBroken);
-    for (const [node, on] of [[autoToggle, m.auto === true], [ownToggle, m.ownRoutine === true]]) {
+    for (const [node, on] of [[autoToggle, m.auto === true], [ownToggle, m.ownRoutine === true], [routineToggle, m.routine === true]]) {
       setAttr(node, 'aria-checked', on ? 'true' : 'false');
       setIcon(node.childNodes[0], on ? 'check' : null, { size: 'small' });
       if (node.disabled !== listBroken) node.disabled = listBroken;
     }
-    const locked = Array.isArray(m.now) && m.now.length > 0;
-    if (locked) {
+    renderNotes(m);
+    setHidden(routineInfo, m.routine !== true);
+    const reasons = nowReasons();
+    if (reasons.length > 0) {
       setAttr(nowButton, 'aria-disabled', 'true');
-      setAttr(nowButton, 'title', reasonList(m.now, texts));
+      setAttr(nowButton, 'title', reasonList(reasons, texts));
     } else {
       dropAttr(nowButton, 'aria-disabled');
       dropAttr(nowButton, 'title');
     }
+    setHidden(nowReason, reasons.length === 0);
+    setText(nowReason, reasonList(reasons, texts));
+    syncTypingTimer();
     setHidden(resumeButton, m.state !== 'paused');
     setText(info, texts.info({ prompt: m.prompt ?? texts.defaultPrompt, max: m.maxInRow ?? '?' }));
   }
@@ -208,6 +250,7 @@ export function createSessionSwitch(deps) {
     if (!open) return;
     const focusInside = popup.contains(doc.activeElement);
     open = false;
+    syncTypingTimer();
     setHidden(popup, true);
     setAttr(button, 'aria-expanded', 'false');
     send('popup', { open: false });
@@ -244,12 +287,16 @@ export function createSessionSwitch(deps) {
 
   const toggled = (next) => {
     if (current().projectsValid === false) return;
-    send('set', { auto: next.auto, ownRoutine: next.ownRoutine });
+    const fields = { auto: next.auto, ownRoutine: next.ownRoutine };
+    if (typeof next.routine === 'boolean') fields.routine = next.routine; // nur, wenn bekannt
+    send('set', fields);
   };
-  autoToggle.addEventListener('click', () => toggled({ auto: current().auto !== true, ownRoutine: current().ownRoutine === true }));
-  ownToggle.addEventListener('click', () => toggled({ auto: current().auto === true, ownRoutine: current().ownRoutine !== true }));
+  const known = () => (typeof current().routine === 'boolean' ? { routine: current().routine } : {});
+  autoToggle.addEventListener('click', () => toggled({ auto: current().auto !== true, ownRoutine: current().ownRoutine === true, ...known() }));
+  ownToggle.addEventListener('click', () => toggled({ auto: current().auto === true, ownRoutine: current().ownRoutine !== true, ...known() }));
+  routineToggle.addEventListener('click', () => toggled({ auto: current().auto === true, ownRoutine: current().ownRoutine === true, routine: current().routine !== true }));
   nowButton.addEventListener('click', ev => {
-    if (Array.isArray(current().now) && current().now.length > 0) return;
+    if (nowReasons().length > 0) return;
     send('now');
     closePopup();
     focusTerminal(ev);
@@ -315,6 +362,7 @@ export function createSessionSwitch(deps) {
     // Wie Windows Terminal (IsInputKey): reine Modifier und Loslassen erzeugen bei Claude keine Eingabe.
     if (info && info.press === false) return;
     lastInputAt = now();
+    if (open) renderPopup(); // die Tipp-Sperre wird sofort sichtbar
     const m = message;
     if (!m) return;
     if (m.state === 'countdown') {

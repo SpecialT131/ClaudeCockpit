@@ -1,5 +1,5 @@
 // CockpitConfig.cs
-// Stand: 2026-12-17
+// Stand: 2026-12-21
 using System.Collections.ObjectModel;
 
 namespace ClaudeCockpit.Core.Config;
@@ -279,6 +279,17 @@ public sealed record CockpitConfig
     public int SessionSwitchQuietSeconds { get; init; } = 5;
 
     public int SessionSwitchReportPercent { get; init; } = 30;
+
+    /// <summary>JSON <c>sessionSwitch.remindPercent</c>: Schwelle der Erinnerung an den Bericht, ganze Zahl von
+    /// <c>reportPercent</c> bis 95 und unter der ersten Wechselstufe; fehlt der Schlüssel, aus <c>reportPercent</c> abgeleitet (Standard 35).</summary>
+    public int SessionSwitchRemindPercent { get; init; } = 35;
+
+    /// <summary>JSON <c>sessionSwitch.switchPercents</c>: Stufen der Bitte um den Wechsel, 1 bis 5 ganze Zahlen von
+    /// <c>reportPercent</c> bis 95, streng aufsteigend (Standard 40 und 45). Als <see cref="ValueList{T}"/>, damit Neuladen gleich bleibt.</summary>
+    public IReadOnlyList<int> SessionSwitchSwitchPercents { get; init => field = new ValueList<int>(value); } = new ValueList<int>([40, 45]);
+
+    /// <summary>JSON <c>sessionSwitch.openReportDays</c>: so viele Tage zählt ein Bericht als offen, 1–90 (Standard 14).</summary>
+    public int SessionSwitchOpenReportDays { get; init; } = 14;
 
     /// <summary>JSON <c>notifications.sessionSwitch</c>: Toast bei Pause und Fehler des Sitzungswechsels.</summary>
     public bool NotificationsSessionSwitch { get; init; } = true;

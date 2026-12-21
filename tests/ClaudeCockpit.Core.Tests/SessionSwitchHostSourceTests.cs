@@ -1,5 +1,5 @@
 // SessionSwitchHostSourceTests.cs – Quelltext-Tests des Hosts der Wechsel-Automatik
-// Stand: 2026-12-11
+// Stand: 2026-12-21
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -106,6 +106,21 @@ public sealed partial class SessionSwitchHostSourceTests
     }
 
     [Fact]
+    public void Routine_Kette_set_Apply_Speichern_und_notes()
+    {
+        var host = Host();
+        // set reicht routine an Apply (null = unverändert); das Speichern übergibt den Wert ausdrücklich (nie null)
+        Assert.Matches(@"SessionSwitchConfigEdit\.Apply\([^;]*routine", host);
+        Assert.Matches(@"SessionSwitchConfigEdit\.SetProject\([^;]*settings\.Routine\)", host);
+        Assert.Contains("SessionSwitchLog.RoutineChanged(", host);
+        // notes bei jedem Aufruf gerechnet und mit dem zuletzt gesendeten Wert verglichen (nicht im Schlüssel der Version)
+        Assert.Contains("SessionSwitchNotes.For(", host);
+        Assert.Contains("usage?.Forwarding", host);
+        Assert.Contains("usage?.MainCliVersion", host);
+        Assert.Contains("_switchSentNotes", host);
+    }
+
+    [Fact]
     public void Eingaben_nach_P19_und_P6()
     {
         var builder = AppFile("Hosting", "SessionSwitchInputsBuilder.cs");
@@ -119,6 +134,119 @@ public sealed partial class SessionSwitchHostSourceTests
         Assert.Matches(@"windowMinimized\s*&&\s*SessionSwitchLocks\.LockWhenMinimized", builder);
         Assert.Contains("LastBusyAt", builder);
         Assert.Contains("MainState.Idle", builder);
+    }
+
+    private static IEnumerable<string> AppSources() =>
+        AllSources().Where(f => f.Contains($"{Path.DirectorySeparatorChar}ClaudeCockpit.App{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+
+    /// <summary>Block ab der geschweiften Klammer bei <paramref name="open"/> bis zur passenden schließenden (einschließlich).</summary>
+    private static string Block(string code, int open)
+    {
+        Assert.Equal('{', code[open]);
+        var depth = 0;
+        for (var i = open; i < code.Length; i++)
+        {
+            if (code[i] == '{') depth++;
+            else if (code[i] == '}' && --depth == 0) return code[open..(i + 1)];
+        }
+        throw new InvalidOperationException("Block ohne Ende");   // de: Testdaten
+    }
+
+    [Fact]
+    public void Host_liest_handover_state_nie()
+    {
+        var sources = AppSources().ToList();
+        Assert.NotEmpty(sources);
+        foreach (var file in sources)
+        {
+            var code = Code(File.ReadAllText(file));
+            Assert.False(code.Contains("StateFileName", StringComparison.Ordinal), $"StateFileName in {Path.GetFileName(file)}");
+            Assert.False(code.Contains("handover-state", StringComparison.OrdinalIgnoreCase), $"handover-state in {Path.GetFileName(file)}");
+        }
+    }
+
+    [Fact]   // routine.json schreiben nur der Worker und das erste Mal HookSession.Start
+    public void Routine_schreibt_nur_der_Worker_und_HookSession()
+    {
+        foreach (var needle in new[] { "WriteIfNeeded(", "WriteAtomic(" })
+        {
+            var users = AppSources().Where(f => Code(File.ReadAllText(f)).Contains(needle, StringComparison.Ordinal))
+                .Select(Path.GetFileName).ToList();
+            Assert.All(users, u => Assert.Contains(u, new[] { "SessionSwitchScanWorker.cs", "HookSession.cs" }));
+        }
+        var writers = AppSources().Where(f => Code(File.ReadAllText(f)).Contains("WriteIfNeeded(", StringComparison.Ordinal))
+            .Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["HookSession.cs", "SessionSwitchScanWorker.cs"], writers);
+    }
+
+    [Fact]   // eigener try nur für den Auftrag, Protokoll nur mit Typname
+    public void Routine_Auftrag_fängt_Ausnahmen()
+    {
+        var worker = AppFile("Hosting", "SessionSwitchScanWorker.cs");
+        Assert.Contains("public void RequestRoutineWrite(RoutineFileWriter writer, RoutineRequest request)", worker);
+        var call = worker.IndexOf("WriteIfNeeded(", StringComparison.Ordinal);
+        Assert.True(call >= 0, "WriteIfNeeded( fehlt im Worker");
+        Assert.Equal(call, worker.LastIndexOf("WriteIfNeeded(", StringComparison.Ordinal));
+        // engster try-Block um den Aufruf
+        var tries = Regex.Matches(worker, @"\btry\s*\{").Select(m => worker.IndexOf('{', m.Index)).ToList();
+        var enclosing = tries.Select(open => (Open: open, Body: Block(worker, open)))
+            .Where(t => t.Open < call && call < t.Open + t.Body.Length)
+            .OrderBy(t => t.Body.Length).ToList();
+        Assert.NotEmpty(enclosing);
+        var (tryOpen, tryBody) = enclosing[0];
+        Assert.DoesNotContain("HandoverFolderScan.Run(", tryBody);
+        Assert.DoesNotContain("ClearLoaderSearch.Find(", tryBody);
+        var after = worker[(tryOpen + tryBody.Length)..];
+        var handler = Regex.Match(after, @"^\s*catch\s*\(\s*Exception\s+(\w+)\s*\)\s*\{");
+        Assert.True(handler.Success, "auf den try des Auftrags folgt kein catch (Exception …)");
+        var name = handler.Groups[1].Value;
+        var catchBody = Block(after, handler.Index + handler.Length - 1);
+        Assert.Contains($"{name}.GetType().Name", catchBody);
+        Assert.DoesNotContain($"{name}.Message", catchBody);
+        Assert.DoesNotContain($"{name}.StackTrace", catchBody);
+        Assert.DoesNotContain($"{name}.ToString", catchBody);
+        Assert.DoesNotContain($"{{{name}}}", catchBody);
+        Assert.Contains("_warn", catchBody);
+        Assert.DoesNotContain("throw", catchBody);
+    }
+
+    [Fact]   // eigener Schritt nach dem if/else des Takts, auch ohne geladene Seite
+    public void Routine_Schritt_im_Takt_auch_ohne_Seite()
+    {
+        var main = AppFile("MainWindow.xaml.cs");
+        var tick = main.IndexOf("private void OnTrackerTick(", StringComparison.Ordinal);
+        Assert.True(tick >= 0);
+        var tickBody = Block(main, main.IndexOf('{', tick));
+        var step = tickBody.IndexOf("RunHandoverRoutine();", StringComparison.Ordinal);
+        Assert.True(step >= 0, "RunHandoverRoutine(); fehlt im Takt");
+        Assert.True(step > tickBody.LastIndexOf("RunSessionSwitch();", StringComparison.Ordinal), "der Schritt steht nicht nach dem if/else");
+        Assert.Matches(@"meter\.Enter\(AgentTickPart\.SessionSwitch\);\s*RunHandoverRoutine\(\);", tickBody);
+        var pageBranch = tickBody.IndexOf("if (_host.IsPageLoaded", StringComparison.Ordinal);
+        Assert.True(pageBranch >= 0);
+        var elseMatch = Regex.Match(tickBody[pageBranch..], @"\belse\s*\{");
+        Assert.True(elseMatch.Success, "else-Zweig des Takts fehlt");
+        var elseOpen = pageBranch + elseMatch.Index + elseMatch.Length - 1;
+        Assert.True(step > elseOpen + Block(tickBody, elseOpen).Length, "der Schritt steht im else-Zweig");
+
+        var host = Host();
+        var method = host.IndexOf("private void RunHandoverRoutine()", StringComparison.Ordinal);
+        Assert.True(method >= 0);
+        var body = Block(host, host.IndexOf('{', method));
+        var switchTick = host.IndexOf("private void RunSessionSwitch()", StringComparison.Ordinal);
+        Assert.True(switchTick >= 0);
+        Assert.DoesNotContain("RunHandoverRoutine", Block(host, host.IndexOf('{', switchTick)));
+        Assert.DoesNotContain("IsPageLoaded", body);
+        Assert.DoesNotContain("RunSessionSwitch(", body);
+        Assert.Contains("RoutineHooksActive", body);
+        Assert.Contains("RoutineIdentity", body);
+        Assert.Contains("RoutineRequestBuilder.Build(", body);
+        Assert.Contains("UiText.Language", body);
+        Assert.Contains("ShouldSend(", body);
+        Assert.Contains("RequestRoutineWrite(", body);
+        Assert.Matches(@"\btry\s*\{", body);
+        var settings = host.IndexOf("private SessionSwitchSettings CurrentSwitchSettings()", StringComparison.Ordinal);
+        Assert.True(settings >= 0);
+        Assert.Contains("routineActive:", host[settings..host.IndexOf(';', settings)]);
     }
 
     [Fact]

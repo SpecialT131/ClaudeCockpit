@@ -1,6 +1,6 @@
 // SessionSwitchLogTests.cs – Protokollzeilen der Wechsel-Automatik (SessionSwitchLog)
 // Zweck: deutsche Zeilen mit Codes, Zahlen mit Komma, nie Inhalte.
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.SessionSwitch;
 using Xunit;
 using static ClaudeCockpit.Core.Tests.SessionSwitchTestData;
@@ -22,6 +22,13 @@ public sealed class SessionSwitchLogTests
     public void Fertig_Zeile_ohne_Zähler_beim_manuellen_Wechsel()
     {
         Assert.Equal("Sitzungswechsel: fertig nach 4,1 s", SessionSwitchLog.Finished(TimeSpan.FromMilliseconds(4100), 0, 3, null));
+    }
+
+    [Fact]
+    public void Routine_Zeile()
+    {
+        Assert.Equal("Sitzungswechsel: Routine an (ab nächstem Start)", SessionSwitchLog.RoutineChanged(true));
+        Assert.Equal("Sitzungswechsel: Routine aus", SessionSwitchLog.RoutineChanged(false));
     }
 
     [Fact]

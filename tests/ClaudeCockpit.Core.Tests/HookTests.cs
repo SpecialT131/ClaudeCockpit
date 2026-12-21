@@ -1,5 +1,5 @@
 // HookTests.cs
-// Stand: 2026-12-15
+// Stand: 2026-12-21
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -1183,5 +1183,81 @@ public sealed class HookServerTests
         var keys = System.Text.RegularExpressions.Regex.Matches(text, @"\bsettings\[""(\w+)""\]")
             .Select(m => m.Groups[1].Value).Distinct().Order().ToList();
         Assert.Equal(["hooks", "statusLine", "viewMode"], keys);
+    }
+
+    // --- Hooks der Übergabe-Routine (Regel (7)) ---
+
+    private const string HandoverExe = @"C:\Cockpit\cockpit-handover.exe";
+    private const string HandoverRoutine = @"C:\S\0f\routine.json";
+
+    private static HookSettingsOptions GoldenOptions() => new()
+    {
+        BaseUrl = "http://127.0.0.1:5000", Token = "geheim", CurlPath = @"C:\Windows\System32\curl.exe", CurlSupportsVariables = true,
+        StatusLineCommand = @"C:\P\cockpit-statusline.exe", TasksTools = true, FocusView = true,
+    };
+
+    [Fact]
+    public void Ohne_Handover_byte_gleich()
+    {
+        var golden = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Daten", "hooks-ohne-routine.json"));
+        Assert.Null(GoldenOptions().Handover);
+        Assert.Equal(golden, HookSettingsBuilder.Build(GoldenOptions()).ToJsonString());
+    }
+
+    private static JsonObject BuildWithHandover(HookSettingsOptions? o = null) =>
+        HookSettingsBuilder.Build((o ?? GoldenOptions()) with { Handover = new HandoverHook(HandoverExe, HandoverRoutine) });
+
+    private static JsonObject LastGroup(JsonObject settings, string evt) =>
+        (JsonObject)((JsonArray)settings["hooks"]![evt]!).Last()!;
+
+    [Fact]
+    public void Handover_drei_Gruppen_Exec_Form()
+    {
+        var settings = BuildWithHandover();
+        var start = LastGroup(settings, "SessionStart");
+        Assert.Equal("startup|clear|compact", start["matcher"]!.GetValue<string>());
+        var hook = (JsonObject)Assert.Single((JsonArray)start["hooks"]!)!;
+        Assert.Equal("command", hook["type"]!.GetValue<string>());
+        Assert.Equal(HandoverExe, hook["command"]!.GetValue<string>());
+        Assert.Equal([HandoverRoutine], ((JsonArray)hook["args"]!).Select(a => a!.GetValue<string>()));
+        Assert.Equal(5, hook["timeout"]!.GetValue<int>());
+        foreach (var evt in new[] { "UserPromptSubmit", "PostToolUse" })
+        {
+            var group = LastGroup(settings, evt);
+            Assert.False(group.ContainsKey("matcher"), evt);
+            var h = (JsonObject)Assert.Single((JsonArray)group["hooks"]!)!;
+            Assert.Equal(HandoverExe, h["command"]!.GetValue<string>());
+        }
+        foreach (var (evt, value) in (JsonObject)settings["hooks"]!)
+        {
+            var mentions = value!.ToJsonString().Contains("cockpit-handover", StringComparison.Ordinal);
+            Assert.Equal(evt is "SessionStart" or "UserPromptSubmit" or "PostToolUse", mentions);
+        }
+    }
+
+    [Fact]
+    public void Handover_nach_allen_Cockpit_Gruppen()
+    {
+        var plain = HookSettingsBuilder.Build(GoldenOptions());
+        var with = BuildWithHandover();
+        foreach (var evt in new[] { "SessionStart", "UserPromptSubmit", "PostToolUse" })
+        {
+            var before = (JsonArray)plain["hooks"]![evt]!;
+            var after = (JsonArray)with["hooks"]![evt]!;
+            Assert.Equal(before.Count + 1, after.Count);
+            for (var i = 0; i < before.Count; i++)
+                Assert.Equal(before[i]!.ToJsonString(), after[i]!.ToJsonString());
+            Assert.Contains("cockpit-handover", after[^1]!.ToJsonString(), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Handover_ohne_curl_eigene_SessionStart_Gruppe()
+    {
+        var without = GoldenOptions() with { CurlPath = null };
+        var start = (JsonArray)BuildWithHandover(without)["hooks"]!["SessionStart"]!;
+        var group = (JsonObject)Assert.Single(start)!;
+        Assert.Equal("startup|clear|compact", group["matcher"]!.GetValue<string>());
+        Assert.False(((JsonObject)HookSettingsBuilder.Build(without)["hooks"]!).ContainsKey("SessionStart"));
     }
 }

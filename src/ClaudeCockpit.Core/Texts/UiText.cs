@@ -1,5 +1,5 @@
 // UiText.cs – die Sprache und die Formatkultur, die der laufende Code gerade benutzt
-// Stand: 2026-12-05
+// Stand: 2026-12-21
 using System.Globalization;
 
 namespace ClaudeCockpit.Core.Texts;

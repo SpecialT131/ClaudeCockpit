@@ -1,6 +1,6 @@
 // MainWindow.xaml.cs – Hauptfenster: verbindet WebView2 (WebViewHost), Bridge (WebViewBridgeSink, MessageRouter),
 //                      Sitzungssteuerung (TerminalSessionController über PtyLauncher) und die Plattformteile
-// Stand: 2026-12-17
+// Stand: 2026-12-21
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -766,6 +766,9 @@ public partial class MainWindow : Window, IRouterWindow
         {
             LogTrackerFailure("Takt", ex);
         }
+        // Übergabe-Routine: nach dem if/else, auch ohne geladene Seite; eigener try in der Methode.
+        meter.Enter(AgentTickPart.SessionSwitch);
+        RunHandoverRoutine();
         // editor.openOnEdit: eigener try, damit ein Fehler dort weder den Takt noch das Agentenfenster aufhält.
         meter.Enter(AgentTickPart.Editor);
         try

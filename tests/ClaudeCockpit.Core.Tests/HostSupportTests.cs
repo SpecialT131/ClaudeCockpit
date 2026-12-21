@@ -1,5 +1,5 @@
 // HostSupportTests.cs
-// Stand: 2026-12-17
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Logging;
@@ -156,6 +156,29 @@ public sealed class LogFilesTests
                  })
             Assert.False(LogFiles.IsExpired(foreign, day.AddDays(3650)), foreign);
     }
+
+    [Fact]
+    public void Protokoll_des_Uebergabe_Programms_wird_aufgeraeumt()
+    {
+        var day = new DateOnly(2026, 12, 21);
+        var name = LogFiles.HandoverFileName(day);
+        Assert.Equal("cockpit-handover-2026-12-21.log", name);
+        Assert.Equal("cockpit-handover-2026-01-05.log", LogFiles.HandoverFileName(new DateOnly(2026, 1, 5)));
+        Assert.True(System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(LogFiles.SearchPattern, name, true));
+
+        Assert.False(LogFiles.IsExpired(name, day));
+        Assert.False(LogFiles.IsExpired(name, day.AddDays(14)));   // genau 14 Tage alt: bleibt
+        Assert.True(LogFiles.IsExpired(name, day.AddDays(15)));
+        Assert.True(LogFiles.IsExpired("COCKPIT-HANDOVER-2026-12-21.LOG", day.AddDays(15)));
+        Assert.False(LogFiles.IsExpired("cockpit-handover-2026-12-22.log", day));   // Zukunft: bleibt
+
+        foreach (var foreign in new[]
+                 {
+                     "cockpit-handover-2020-01-01-x.log", "cockpit-handoverx-2020-01-01.log", "cockpit-handover-mcp-2020-01-01.log",
+                     "cockpit-handover2020-01-01.log", "cockpit-handover-2020-13-01.log", "handover-2020-01-01.log",
+                 })
+            Assert.False(LogFiles.IsExpired(foreign, day.AddDays(3650)), foreign);
+    }
 }
 
 public sealed class SessionFoldersTests
@@ -189,6 +212,14 @@ public sealed class SessionFoldersTests
     public void Nur_GUID_Ordner_älter_als_zwei_Tage_sind_abgelaufen(string? folderName, double ageDays, bool expected)
     {
         Assert.Equal(expected, SessionFolders.IsExpired(folderName, Now.AddDays(-ageDays), Now));
+    }
+
+    [Fact]   // die neuen Dateien gehen beim Aufräumen weg, die Sitzungsdateien bleiben
+    public void Routine_und_Zustand_werden_aufgeräumt()
+    {
+        var plan = SessionFolders.PlanCleanup(Guid.NewGuid().ToString("D"), Now.AddDays(-3), Now,
+            ["hooks.json", "statusline.json", "mcp.json", "routine.json", "handover-state.json"], false);
+        Assert.Equal(["routine.json", "handover-state.json"], plan.DeleteEntries);
     }
 
     [Fact]

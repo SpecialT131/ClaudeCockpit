@@ -1,5 +1,5 @@
 // SettingsMergeTests.cs
-// Stand: 2026-12-15
+// Stand: 2026-12-21
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -721,6 +721,26 @@ public sealed class SettingsMergeTests
         Assert.False(JsonNode.Parse(none.SettingsJson!)!.AsObject().ContainsKey("viewMode"));
         var kept = SettingsMerge.Plan(["--settings", """{"viewMode":"verbose"}"""], Cockpit(), Wd, NeverRead);
         Assert.Equal("verbose", ViewModeOf(kept));
+    }
+
+    // --- Gruppen der Übergabe-Routine neben Hooks des Nutzers ---
+
+    [Fact]
+    public void Routine_Gruppen_mit_Nutzer_settings_zusammengeführt()
+    {
+        var cockpit = HookSettingsBuilder.Build(new HookSettingsOptions
+        {
+            BaseUrl = "http://127.0.0.1:5000", Token = "t", CurlPath = @"C:\Windows\System32\curl.exe",
+            Handover = new HandoverHook(@"C:\Cockpit\cockpit-handover.exe", @"C:\S\0f\routine.json"),
+        });
+        const string userHook = """{ "type": "command", "command": "C:\\tools\\my-hook.exe", "args": ["--x"] }""";
+        var user = "{\"hooks\":{\"PostToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[" + userHook + "]}]}}";
+        var plan = SettingsMerge.Plan(["--settings", user], cockpit, Wd, NeverRead);
+        var groups = (JsonArray)JsonNode.Parse(plan.SettingsJson!)!["hooks"]!["PostToolUse"]!;
+        var text = groups.ToJsonString();
+        Assert.Contains("cockpit-handover.exe", text, StringComparison.Ordinal);
+        var mine = groups.Single(g => g!["hooks"]![0]!["command"]?.GetValue<string>() == @"C:\tools\my-hook.exe")!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("{\"matcher\":\"Bash\",\"hooks\":[" + userHook + "]}"), mine));
     }
 
     // --- „Neu starten“ plant die Sitzungsdatei mit dem neuen Schalter neu ---

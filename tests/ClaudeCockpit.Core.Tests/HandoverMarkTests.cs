@@ -1,4 +1,4 @@
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.SessionSwitch;
 using Xunit;
 
@@ -40,4 +40,21 @@ public sealed class HandoverMarkTests
     [InlineData("")]
     [InlineData("\n\n  \n")]
     public void Leer_ist_null(string text) => Assert.Null(HandoverMark.Read(text));
+
+    [Fact]
+    public void Line_ist_eine_gültige_Marke()
+    {
+        const string id = "7fa50d5a-1111-2222-3333-444455556666";
+        var line = HandoverMark.Line(id);
+        Assert.Equal("<!-- handover-complete: " + id + " -->", line);
+        Assert.Equal(id, HandoverMark.Read("# Bericht\n" + line + "\n"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("a b")]
+    [InlineData("a\tb")]
+    [InlineData("a<b")]
+    [InlineData("a>b")]
+    public void Line_lehnt_unlesbare_Kennung_ab(string id) => Assert.Throws<ArgumentException>(() => HandoverMark.Line(id));
 }

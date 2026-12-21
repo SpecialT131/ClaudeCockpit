@@ -1,5 +1,5 @@
-// LogFiles.cs – Namen und Aufbewahrung der Protokolldateien des Cockpits und seines Servers cockpit-mcp.exe
-// Stand: 2026-12-17
+// LogFiles.cs – Namen und Aufbewahrung der Protokolldateien des Cockpits und seiner Programme
+// Stand: 2026-12-21
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -26,6 +26,9 @@ public static partial class LogFiles
     public static string UpdateFileName(DateOnly day) =>
         "cockpit-update-" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".log";
 
+    public static string HandoverFileName(DateOnly day) =>
+        "cockpit-handover-" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".log";
+
     /// <summary>Ob die Datei <paramref name="fileName"/> (ohne Ordner) älter als <see cref="RetentionDays"/> Tage ist.</summary>
     public static bool IsExpired(string? fileName, DateOnly today)
     {
@@ -37,7 +40,6 @@ public static partial class LogFiles
         return day < today.AddDays(-RetentionDays);
     }
 
-    // [0-9] statt \d: \d trifft auch Ziffern anderer Schriften. Gruppe 1 ist das Datum, „mcp-“ oder „update-“ davor wahlweise.
-    [GeneratedRegex(@"^cockpit-(?:mcp-|update-)?([0-9]{4}-[0-9]{2}-[0-9]{2})\.log\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^cockpit-(?:mcp-|update-|handover-)?([0-9]{4}-[0-9]{2}-[0-9]{2})\.log\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
 }

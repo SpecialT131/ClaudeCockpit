@@ -1,7 +1,8 @@
 // StatusLineSetupTests.cs – Entscheidung beim Start über die Weiterleitung der Statuszeile: wirksame Statuszeile des Nutzers aus --settings und den
 //                           Einstellungsdateien, Gründe und Hinweise, Protokollzeilen (nur Kennungen und Gründe, nie der
 //                           Befehl) und die Reihenfolge der Befehlsformen.
-// Stand: 2026-11-10
+//                           EffectiveMode (auto wie on bei Übergabe-Routine).
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Usage;
 
@@ -158,4 +159,33 @@ public sealed class StatusLineSetupTests
         // Nur einer der beiden Pfade kurz genug: zählt nicht.
         Assert.Null(StatusLineSetup.ChooseCommand(SpacedExe, SpacedConfig, () => (@"C:\PROGRA~1\x.exe", SpacedConfig), () => false));
     }
-}
+
+    // ---- Statuszeile auto wie on bei Übergabe-Routine
+
+    [Fact]
+    public void EffectiveMode_auto_mit_Routine_ist_on()
+    {
+        Assert.Equal(StatusLineMode.On, StatusLineSetup.EffectiveMode(StatusLineMode.Auto, true));
+    }
+
+    [Fact]
+    public void EffectiveMode_off_bleibt_off()
+    {
+        Assert.Equal(StatusLineMode.Off, StatusLineSetup.EffectiveMode(StatusLineMode.Off, true));
+        Assert.Equal(StatusLineMode.Off, StatusLineSetup.EffectiveMode(StatusLineMode.Off, false));
+    }
+
+    [Theory]
+    [InlineData("auto")]
+    [InlineData("on")]
+    [InlineData("off")]
+    public void EffectiveMode_ohne_Routine_unverändert(string mode)
+    {
+        Assert.Equal(mode, StatusLineSetup.EffectiveMode(mode, false));
+    }
+
+    [Fact]
+    public void EffectiveMode_on_mit_Routine_bleibt_on()
+    {
+        Assert.Equal(StatusLineMode.On, StatusLineSetup.EffectiveMode(StatusLineMode.On, true));
+    }}

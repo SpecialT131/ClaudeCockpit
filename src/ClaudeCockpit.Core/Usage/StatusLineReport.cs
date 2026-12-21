@@ -1,5 +1,5 @@
 // StatusLineReport.cs – Claudes JSON-Eingabe der Statuszeile, fehlertolerant gelesen
-// Stand: 2026-11-10
+// Stand: 2026-12-21
 using System.Text;
 using System.Text.Json;
 using System.Text.Unicode;
@@ -26,6 +26,8 @@ public sealed record StatusLineReport(
     DateTimeOffset Received,
     HookOrigin Origin)
 {
+    public string? CliVersion { get; init; }
+
     /// <summary>Liest den Body; null bei ungültigem JSON oder einer Wurzel, die kein Objekt ist. Ungültiges UTF-8 wird wie
     /// in <c>HookEvent.TryParse</c> vorher durch U+FFFD ersetzt, einsame Ersatzzeichen als Escape behandeln die Leser in
     /// <c>Json.cs</c>: Ein solches Feld fällt weg (Kennungen) oder wird ersetzt (Anzeige), nie wirft der Leser.</summary>
@@ -50,7 +52,10 @@ public sealed record StatusLineReport(
                 context is { } c3 ? Num(c3, "used_percentage") : null,
                 model is { } m ? StrictStr(m, "id") : null,
                 model is { } m2 ? DisplayStr(m2, "display_name") : null,
-                received, origin);
+                received, origin)
+            {
+                CliVersion = StrictStr(root, "version"),
+            };
         }
         catch (JsonException) { return null; }
     }

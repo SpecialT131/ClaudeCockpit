@@ -3,7 +3,7 @@
 //        Sitzungsdatei entsteht wie im Cockpit über SettingsMerge.Plan mit den Cockpit-Hooks aus T.CockpitSettings
 //        (18 Hooks: 16 HTTP-Hooks und die curl.exe-Hooks SessionStart und InstructionsLoaded). eine statusLine des Cockpits bleibt stehen. mit TasksTools 19 Hooks, die
 //        vierte PostToolUse-Gruppe fällt ebenso weg.
-// Stand: 2026-11-18
+// Stand: 2026-12-21
 using System.Text;
 using System.Text.Json.Nodes;
 using ClaudeCockpit.Core.Hooks;
@@ -92,6 +92,79 @@ public sealed class SettingsDefuseTests
             if (expected is not null) Assert.Equal(expected, result.Json);
             else Assert.True(JsonNode.DeepEquals(Parse(UserSettings), Parse(result.Json)), result.Json);
         }
+    }
+
+
+    private static JsonObject CommandGroup(string command, string? matcher = null)
+    {
+        var g = new JsonObject();
+        if (matcher is not null) g["matcher"] = matcher;
+        g["hooks"] = new JsonArray(new JsonObject { ["type"] = "command", ["command"] = command, ["args"] = new JsonArray(@"C:\S\routine.json") });
+        return g;
+    }
+
+    private static string HandoverFile(params (string Evt, JsonObject Group)[] groups)
+    {
+        var hooks = new JsonObject();
+        foreach (var (evt, group) in groups)
+        {
+            if (hooks[evt] is not JsonArray a) hooks[evt] = a = new JsonArray();
+            a.Add(group.DeepClone());
+        }
+        return new JsonObject { ["hooks"] = hooks }.ToJsonString();
+    }
+
+    [Fact]
+    public void Strip_entfernt_Routine_Gruppen_und_behält_Nutzer_Hooks()
+    {
+        var json = HandoverFile(
+            ("SessionStart", CommandGroup(@"C:\X\COCKPIT-HANDOVER.EXE", "startup|clear|compact")),
+            ("UserPromptSubmit", CommandGroup(@"C:\X\COCKPIT-HANDOVER.EXE")),
+            ("PostToolUse", CommandGroup(@"C:\tools\my-hook.exe")),
+            ("PostToolUse", CommandGroup("\"C:\\X\\cockpit-handover.exe\"")));
+
+        var result = SettingsDefuse.Strip(json);
+
+        Assert.NotNull(result);
+        Assert.Equal(3, result.Removed);
+        var hooks = (JsonObject)Parse(result.Json)["hooks"]!;
+        Assert.Equal(["PostToolUse"], hooks.Select(p => p.Key));   // Ereignisse nur mit Programmgruppe verschwinden
+        var left = Assert.Single((JsonArray)hooks["PostToolUse"]!)!;
+        Assert.Equal(@"C:\tools\my-hook.exe", left["hooks"]![0]!["command"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Strip_erkennt_nur_den_genauen_Dateinamen()
+    {
+        var json = HandoverFile(
+            ("PostToolUse", CommandGroup(@"C:\tools\my-cockpit-handover.exe")),
+            ("PostToolUse", CommandGroup(@"C:\tools\cockpit-handover.exe.bak")));
+
+        var result = SettingsDefuse.Strip(json);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result.Removed);
+        Assert.Equal(2, ((JsonArray)Parse(result.Json)["hooks"]!["PostToolUse"]!).Count);
+    }
+
+    [Fact]
+    public void Strip_ist_idempotent_mit_Programmgruppen()
+    {
+        var cockpit = HookSettingsBuilder.Build(new HookSettingsOptions
+        {
+            BaseUrl = "http://127.0.0.1:5000", Token = "t", CurlPath = @"C:\Windows\System32\curl.exe",
+            Handover = new HandoverHook(@"C:\Cockpit\cockpit-handover.exe", @"C:\S\0f\routine.json"),
+        });
+        var json = SettingsMerge.Plan(["--settings", UserSettings], cockpit, Wd, NeverRead).SettingsJson!;
+        var first = SettingsDefuse.Strip(json);
+        Assert.NotNull(first);
+        Assert.Equal(HookSettingsBuilder.HttpEvents.Count + HookSettingsBuilder.CurlEvents.Count + 3, first.Removed);
+        Assert.DoesNotContain("cockpit-handover", first.Json, StringComparison.OrdinalIgnoreCase);
+        Assert.True(JsonNode.DeepEquals(Parse(UserSettings), Parse(first.Json)), first.Json);
+        var second = SettingsDefuse.Strip(first.Json);
+        Assert.NotNull(second);
+        Assert.Equal(0, second.Removed);
+        Assert.Equal(first.Json, second.Json);
     }
 
     [Fact]   // die Statuszeile des Cockpits bleibt beim Entschärfen

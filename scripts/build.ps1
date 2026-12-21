@@ -1,7 +1,7 @@
 # build.ps1 – baut die Lösung, führt die Tests aus und baut auf Wunsch das Setup
 # Aufruf: pwsh -File scripts\build.ps1 [-Configuration Debug|Release] [-NoTest]
 #         pwsh -File scripts\build.ps1 -Setup [-Pruefung] [-SetupVersion x.y.z] [-NoTest]
-# Stand: 2026-12-17
+# Stand: 2026-12-21
 #Requires -Version 7
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
@@ -90,7 +90,7 @@ function Find-EmbeddedPath([string]$Folder, [string[]]$Needles) {
 }
 function Test-PublishFolder([string]$Folder) {
     $problems = [System.Collections.Generic.List[string]]::new()
-    foreach ($file in 'ClaudeCockpit.exe', 'conpty.dll', 'x64\OpenConsole.exe', 'wwwroot\index.html', 'cockpit-256.png', 'bin\cockpit.exe', 'cockpit-statusline.exe', 'cockpit-mcp.exe', 'cockpit-update.exe') {
+    foreach ($file in 'ClaudeCockpit.exe', 'conpty.dll', 'x64\OpenConsole.exe', 'wwwroot\index.html', 'cockpit-256.png', 'bin\cockpit.exe', 'cockpit-statusline.exe', 'cockpit-handover.exe', 'cockpit-mcp.exe', 'cockpit-update.exe') {
         if (-not (Test-Path (Join-Path $Folder $file) -PathType Leaf)) { $problems.Add("fehlt: $file") }
     }
     foreach ($file in 'cockpit-statusline.dll', 'cockpit-statusline.runtimeconfig.json', 'cockpit-statusline.deps.json') {
@@ -102,6 +102,9 @@ function Test-PublishFolder([string]$Folder) {
     foreach ($file in 'cockpit-update.dll', 'cockpit-update.runtimeconfig.json', 'cockpit-update.deps.json') {
         if (Test-Path (Join-Path $Folder $file)) { $problems.Add("nicht ausliefern (Hilfsprogramm ist NativeAOT): $file") }
     }
+    foreach ($file in 'cockpit-handover.dll', 'cockpit-handover.runtimeconfig.json', 'cockpit-handover.deps.json') {
+        if (Test-Path (Join-Path $Folder $file)) { $problems.Add("nicht ausliefern (Übergabe-Programm ist NativeAOT): $file") }
+    }
     if (-not (Test-Path (Join-Path $Folder 'de') -PathType Container)) { $problems.Add('fehlt: Ordner de') }
     $binExtra = @(Get-ChildItem (Join-Path $Folder 'bin') -Force -ErrorAction SilentlyContinue | Where-Object Name -ne 'cockpit.exe')
     foreach ($item in $binExtra) { $problems.Add("in bin nur cockpit.exe erwartet: $($item.Name)") }
@@ -112,7 +115,7 @@ function Test-PublishFolder([string]$Folder) {
     $files = @(Get-ChildItem $Folder -Recurse -File)
     $mib = ($files | Measure-Object Length -Sum).Sum / 1MB
     $dirs = (Get-ChildItem $Folder -Directory | ForEach-Object Name) -join ', '
-    Write-Host ('Ordner geprüft: {0} Dateien, {1:N1} MiB, Unterordner {2}; cockpit.exe {3:N0} Bytes, cockpit-statusline.exe {4:N0} Bytes, cockpit-mcp.exe {5:N0} Bytes, cockpit-update.exe {6:N0} Bytes' -f $files.Count, $mib, $dirs, (Get-Item (Join-Path $Folder 'bin\cockpit.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-statusline.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-mcp.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-update.exe')).Length)
+    Write-Host ('Ordner geprüft: {0} Dateien, {1:N1} MiB, Unterordner {2}; cockpit.exe {3:N0} Bytes, cockpit-statusline.exe {4:N0} Bytes, cockpit-handover.exe {5:N0} Bytes, cockpit-mcp.exe {6:N0} Bytes, cockpit-update.exe {7:N0} Bytes' -f $files.Count, $mib, $dirs, (Get-Item (Join-Path $Folder 'bin\cockpit.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-statusline.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-handover.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-mcp.exe')).Length, (Get-Item (Join-Path $Folder 'cockpit-update.exe')).Length)
 }
 
 function Get-FolderSnapshot([string]$Folder) {
@@ -155,6 +158,7 @@ if ($Setup) {
     $starterProject = Join-Path $root 'src\ClaudeCockpit.Starter\ClaudeCockpit.Starter.csproj'
     $statusLineProject = Join-Path $root 'src\ClaudeCockpit.StatusLine\ClaudeCockpit.StatusLine.csproj'
     $mcpProject = Join-Path $root 'src\ClaudeCockpit.Mcp\ClaudeCockpit.Mcp.csproj'
+    $handoverProject = Join-Path $root 'src\ClaudeCockpit.Handover\ClaudeCockpit.Handover.csproj'
     $updaterProject = Join-Path $root 'src\ClaudeCockpit.Updater\ClaudeCockpit.Updater.csproj'
     $installerProject = Join-Path $root 'installer\ClaudeCockpit.Installer.proj'
     $publish = Join-Path $root 'artifacts\publish'
@@ -168,7 +172,7 @@ if ($Setup) {
 
     Write-Host "Veröffentliche nach $publish …" -ForegroundColor Cyan
     if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
-    foreach ($project in 'App', 'Core', 'Pty', 'Starter', 'StatusLine', 'Mcp', 'Updater') {
+    foreach ($project in 'App', 'Core', 'Pty', 'Starter', 'StatusLine', 'Handover', 'Mcp', 'Updater') {
         foreach ($sub in 'obj\Release', 'bin\Release') {
             $dir = Join-Path $root "src\ClaudeCockpit.$project\$sub"
             if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
@@ -184,6 +188,17 @@ if ($Setup) {
         Remove-Item -Recurse -Force
     dotnet publish $statusLineProject -c Release -r win-x64 -o $publish -p:DebugType=none -p:DebugSymbols=false -p:CopyOutputSymbolsToPublishDirectory=false @versionProps -nologo
     if ($LASTEXITCODE -ne 0) { throw "Publish des Weiterleiters fehlgeschlagen ($LASTEXITCODE)" }
+    $before = Get-FolderSnapshot $publish
+    Get-ChildItem (Join-Path $root 'src\ClaudeCockpit.Handover\obj\Release') -Directory -Recurse -Filter native -ErrorAction SilentlyContinue |
+        Remove-Item -Recurse -Force
+    dotnet publish $handoverProject -c Release -r win-x64 -o $publish -p:DebugType=none -p:DebugSymbols=false -p:CopyOutputSymbolsToPublishDirectory=false @versionProps -nologo
+    if ($LASTEXITCODE -ne 0) { throw "Publish des Übergabe-Programms fehlgeschlagen ($LASTEXITCODE)" }
+    $after = Get-FolderSnapshot $publish
+    $added = @($after.Keys | Where-Object { -not $before.ContainsKey($_) } | Sort-Object)
+    $changed = @($after.Keys | Where-Object { $before.ContainsKey($_) -and $before[$_] -ne $after[$_] } | Sort-Object)
+    if ($added.Count -ne 1 -or $added[0] -ne 'cockpit-handover.exe' -or $changed.Count -gt 0) {
+        throw "Publish des Übergabe-Programms: neu nur cockpit-handover.exe erwartet.`n  neu: $($added -join ', ')`n  geändert: $($changed -join ', ')"
+    }
     $before = Get-FolderSnapshot $publish
     Get-ChildItem (Join-Path $root 'src\ClaudeCockpit.Mcp\obj\Release') -Directory -Recurse -Filter native -ErrorAction SilentlyContinue |
         Remove-Item -Recurse -Force

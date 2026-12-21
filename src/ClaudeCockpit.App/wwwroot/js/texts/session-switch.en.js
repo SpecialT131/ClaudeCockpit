@@ -1,5 +1,5 @@
 // session-switch.en.js – englische Texte des Sitzungswechsels (Knopf, Popup, Ankündigung)
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 
 export default Object.freeze({
   title: 'Session switch',
@@ -84,7 +84,15 @@ export default Object.freeze({
   toggle: Object.freeze({
     auto: 'Automation for this project',
     own: 'Own routine loads the report after /clear',
+    routine: 'Cockpit handover routine',
   }),
+  note: Object.freeze({
+    'routine-pending': 'takes effect at the next start',
+    'routine-double': 'Own routine and Cockpit handover routine are both on – Claude gets duplicate notes',
+    'routine-no-percent': 'No context percentage without the status line – the handover routine sends no reminders by percentage',
+    'cli-old': 'Claude Code before 2.1.336: percentages count against the full window, reminders come later',
+  }),
+  routineInfo: 'When the handover routine is on, the Cockpit forwards the status line even without one of your own; Claude\'s "? for shortcuts" hint is then missing.',
   listInvalid: 'The list of projects in config.json is invalid – the switches are locked.',
   strip: Object.freeze({
     countdown: ({ seconds }) => `Session switch in ${seconds} s`,

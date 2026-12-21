@@ -2,7 +2,7 @@
   ClaudeCockpit.App – WPF-Host mit WebView2 (ClaudeCockpit.exe)
   Zweck: Fenster, WebView2 mit der Oberfläche aus wwwroot (https://cockpit.example/), Bridge, Start von Claude in der
          ConPTY über die Sitzungssteuerung aus Core.
-  Stand: 2026-11-18
+  Stand: 2026-12-21
 -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -48,6 +48,9 @@
     <ProjectReference Include="..\ClaudeCockpit.Mcp\ClaudeCockpit.Mcp.csproj" ReferenceOutputAssembly="false"
                       Private="false" OutputItemType="McpServerOutput"
                       GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;_IsPublishing" />
+    <ProjectReference Include="..\ClaudeCockpit.Handover\ClaudeCockpit.Handover.csproj" ReferenceOutputAssembly="false"
+                      Private="false" OutputItemType="HandoverProgramOutput"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;_IsPublishing" />
   </ItemGroup>
 
   <ItemGroup>
@@ -90,6 +93,21 @@
       <_McpServerFile Include="@(McpServerOutput->'%(RootDir)%(Directory)cockpit-mcp.deps.json')" />
     </ItemGroup>
     <Copy SourceFiles="@(_McpServerFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
+      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+
+  <!-- Programm der Übergabe-Routine lauffähig neben ClaudeCockpit.exe (exe, dll, runtimeconfig.json, deps.json aus seinem
+       Ausgabeordner), nur im Build: Core, das seine deps.json nennt, liegt dort schon von der App. Der Publish des Setups
+       legt die NativeAOT-exe allein ab (scripts\build.ps1 -Setup). -->
+  <Target Name="CopyHandoverProgram" AfterTargets="CopyFilesToOutputDirectory" Condition="'@(HandoverProgramOutput)' != ''">
+    <ItemGroup>
+      <_HandoverProgramFile Include="@(HandoverProgramOutput->'%(RootDir)%(Directory)cockpit-handover.exe')" />
+      <_HandoverProgramFile Include="@(HandoverProgramOutput->'%(RootDir)%(Directory)cockpit-handover.dll')" />
+      <_HandoverProgramFile Include="@(HandoverProgramOutput->'%(RootDir)%(Directory)cockpit-handover.runtimeconfig.json')" />
+      <_HandoverProgramFile Include="@(HandoverProgramOutput->'%(RootDir)%(Directory)cockpit-handover.deps.json')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_HandoverProgramFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true">
       <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
     </Copy>
   </Target>

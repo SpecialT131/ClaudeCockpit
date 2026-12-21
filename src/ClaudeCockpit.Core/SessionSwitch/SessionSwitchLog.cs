@@ -2,7 +2,7 @@
 // Zweck: Deutsche Zeilen mit Codes und Zahlen (de-DE), nie Inhalte: kein Bericht-, Prompt- oder Bildschirmtext, nie Pfade oder
 //        Dateinamen aus dem Projekt; von der Sitzung nur die Kurzkennung (8 Zeichen). Rein, ohne Uhr; die Aufrufer schreiben
 //        die Zeilen ins Protokoll (Texte nie über Texttypen).
-// Stand: 2026-12-10
+// Stand: 2026-12-21
 using System.Globalization;
 
 namespace ClaudeCockpit.Core.SessionSwitch;
@@ -15,6 +15,10 @@ public static class SessionSwitchLog
 
     public static string Configured(bool auto, bool ownRoutine) => // de: Protokoll
         $"Sitzungswechsel: Automatik {(auto ? "an" : "aus")}, eigene Routine {(ownRoutine ? "an" : "aus")}"; // de: Protokoll
+
+    /// <summary>Routine des Cockpits für das Projekt an (wirkt ab dem nächsten Start) oder aus (wirkt sofort).</summary>
+    public static string RoutineChanged(bool on) => // de: Protokoll
+        on ? "Sitzungswechsel: Routine an (ab nächstem Start)" : "Sitzungswechsel: Routine aus"; // de: Protokoll
 
     public static string MarkValid(string sessionId) => // de: Protokoll
         $"Sitzungswechsel: Fertig-Marke gültig (Sitzung {(sessionId.Length > 8 ? sessionId[..8] : sessionId)})"; // de: Protokoll

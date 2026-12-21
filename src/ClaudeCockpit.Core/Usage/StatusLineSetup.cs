@@ -3,7 +3,7 @@
 // Zweck: HookSession.Start (App) bestimmt damit nur lesend die wirksame Statuszeile des Nutzers (FindUser), entscheidet
 //        nach usage.statusLine (Decide) und wählt die Form von statusLine.command (ChooseCommand). Die App liefert nur
 //        Dateizugriff, Pfade und die 8.3-Kurzpfade (GetShortPathNameW); die Regeln stehen hier und sind getestet.
-// Stand: 2026-11-10
+// Stand: 2026-12-21
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Hooks;
 
@@ -56,6 +56,12 @@ public static class StatusLineSetup
         var inputs = new StatusLineInputs(claudeHome ?? "", workingDirectory, flag, managedSettingsPath ?? "");
         return StatusLineSources.FindEffective(inputs, path => UrlPolicy.CheckLocalPath(path) is { } checkedPath ? readFile(checkedPath).Text : null);
     }
+
+    /// <summary>Wirksamer Modus von <c>usage.statusLine</c>: Läuft die Übergabe-Routine
+    /// des Cockpits ab Start (<paramref name="routineAtStart"/>), braucht sie das Prozent des Kontexts aus der Statuszeile;
+    /// dann gilt <c>auto</c> wie <c>on</c>. <c>off</c> und <c>on</c> bleiben, ohne Routine bleibt jeder Wert.</summary>
+    public static string EffectiveMode(string mode, bool routineAtStart) =>
+        routineAtStart && mode == StatusLineMode.Auto ? StatusLineMode.On : mode;
 
     /// <summary>Weiterleiten oder nicht, mit Grund und Hinweis (Kopf der Datei, „Decide“). <paramref name="mode"/> =
     /// <c>usage.statusLine</c>; <paramref name="forwarderExists"/> = <c>cockpit-statusline.exe</c> liegt neben dem

@@ -2,7 +2,7 @@
 // Zweck: session-switch-report und session-switch-action (Seite → Host, streng),
 //        session-switch und session-switch-run (Host → Seite, genau die Felder des Vertrags, nie Ordner, Dateiname oder
 //        Bericht); beide Seite → Host-Typen nehmen nur die Hauptseite an (alle anderen Fenster verwerfen sie).
-// Stand: 2026-12-17
+// Stand: 2026-12-21
 using System.Text.Json;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.SessionSwitch;
@@ -49,6 +49,28 @@ public sealed class SessionSwitchMessagesTests
         Assert.Equal(new SessionSwitchActionMessage("popup", null, null, false), P("""{"type":"session-switch-action","action":"popup","open":false}"""));
     }
 
+    [Fact]
+    public void Set_mit_routine()
+    {
+        Assert.Equal(new SessionSwitchActionMessage("set", false, false, null, true),
+            P("""{"type":"session-switch-action","action":"set","auto":false,"ownRoutine":false,"routine":true}"""));
+        Assert.Equal(new SessionSwitchActionMessage("set", true, false, null, false),
+            P("""{"type":"session-switch-action","action":"set","auto":true,"ownRoutine":false,"routine":false}"""));
+    }
+
+    [Fact]
+    public void Set_ohne_routine_bleibt_gültig()
+    {
+        var m = Assert.IsType<SessionSwitchActionMessage>(P("""{"type":"session-switch-action","action":"set","auto":true,"ownRoutine":false}"""));
+        Assert.Null(m.Routine);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"session-switch-action","action":"set","auto":true,"ownRoutine":false,"routine":"true"}""")]
+    [InlineData("""{"type":"session-switch-action","action":"set","auto":true,"ownRoutine":false,"routine":1}""")]
+    [InlineData("""{"type":"session-switch-action","action":"set","auto":true,"ownRoutine":false,"routine":null}""")]
+    public void Set_routine_vom_falschen_Typ_ungültig(string json) => Assert.Null(P(json));
+
     [Theory]
     [InlineData("""{"type":"session-switch-action","action":"set","auto":true}""")]
     [InlineData("""{"type":"session-switch-action","action":"set","ownRoutine":true}""")]
@@ -69,12 +91,12 @@ public sealed class SessionSwitchMessagesTests
             null, null, 1, 3, null, [new SessionSwitchReason("no-mark")], "marked", 40.6, null, null);
         var settings = Settings(listed: true, auto: true, ownRoutine: true, projectsValid: true, prompt: "weiter");
         Assert.Equal(
-            """{"type":"session-switch","state":"waiting","reasons":[{"code":"background","count":2},{"code":"interval","until":1765400000000}],"step":null,"runId":null,"auto":true,"ownRoutine":true,"listed":true,"projectsValid":true,"report":"marked","percent":41,"count":1,"maxInRow":3,"countdownEndsAt":null,"now":[{"code":"no-mark"}],"pause":null,"prompt":"weiter","loader":null}""",
-            HostMessages.SessionSwitch(view, settings, null));
+            """{"type":"session-switch","state":"waiting","reasons":[{"code":"background","count":2},{"code":"interval","until":1765400000000}],"step":null,"runId":null,"auto":true,"ownRoutine":true,"listed":true,"projectsValid":true,"report":"marked","percent":41,"count":1,"maxInRow":3,"countdownEndsAt":null,"now":[{"code":"no-mark"}],"pause":null,"prompt":"weiter","loader":null,"routine":false,"routineActive":false,"notes":[]}""",
+            HostMessages.SessionSwitch(view, settings, null, []));
 
         var paused = new SessionSwitchView(8, SessionSwitchState.Paused, [], 5, 12, 3, 3, DateTimeOffset.FromUnixTimeMilliseconds(1765400005000), [],
             "none", null, "failed-no-submit", 5);
-        var json = JsonDocument.Parse(HostMessages.SessionSwitch(paused, Settings(false, false, false, false, "x"), "user")).RootElement;
+        var json = JsonDocument.Parse(HostMessages.SessionSwitch(paused, Settings(false, false, false, false, "x"), "user", [])).RootElement;
         Assert.Equal("paused", json.GetProperty("state").GetString());
         Assert.Equal(5, json.GetProperty("step").GetInt32());
         Assert.Equal(12, json.GetProperty("runId").GetInt64());
@@ -88,7 +110,7 @@ public sealed class SessionSwitchMessagesTests
 
         // Pause ohne Schritt: nur der Code
         var noStep = new SessionSwitchView(9, SessionSwitchState.Paused, [], null, null, 0, 3, null, [], "none", null, "cancelled", null);
-        Assert.Contains("\"pause\":{\"code\":\"cancelled\"}", HostMessages.SessionSwitch(noStep, Settings(true, true, false, true, "x"), null));
+        Assert.Contains("\"pause\":{\"code\":\"cancelled\"}", HostMessages.SessionSwitch(noStep, Settings(true, true, false, true, "x"), null, []));
 
         foreach (var (state, code) in new[]
                  {
@@ -98,8 +120,19 @@ public sealed class SessionSwitchMessagesTests
                  })
         {
             var v = view with { State = state };
-            Assert.Equal(code, JsonDocument.Parse(HostMessages.SessionSwitch(v, settings, null)).RootElement.GetProperty("state").GetString());
+            Assert.Equal(code, JsonDocument.Parse(HostMessages.SessionSwitch(v, settings, null, [])).RootElement.GetProperty("state").GetString());
         }
+    }
+
+    [Fact]
+    public void Zustand_mit_routine_und_notes()
+    {
+        var view = new SessionSwitchView(1, SessionSwitchState.Off, [], null, null, 0, 3, null, [], "none", null, null, null);
+        var settings = Settings(true, false, false, true, "x") with { Routine = true, RoutineActive = true };
+        var json = JsonDocument.Parse(HostMessages.SessionSwitch(view, settings, null, ["routine-double", "cli-old"])).RootElement;
+        Assert.True(json.GetProperty("routine").GetBoolean());
+        Assert.True(json.GetProperty("routineActive").GetBoolean());
+        Assert.Equal(["routine-double", "cli-old"], json.GetProperty("notes").EnumerateArray().Select(e => e.GetString()!).ToArray());
     }
 
     [Fact]
