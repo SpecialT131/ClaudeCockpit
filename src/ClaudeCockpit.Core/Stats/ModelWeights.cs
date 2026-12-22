@@ -2,12 +2,12 @@
 // Zweck: Eingebaute Tabelle der Sätze je Million Token (Eingabe, Cache schreiben 5 min und 1 h, Cache lesen, Ausgabe), mit der die
 //        Seite rohe Token gewichtet. Das ist die Verhältnisrechnung der API-Preise; dass die Abo-Limits ihnen folgen, ist
 //        eine Annahme (Recherche 2026-11-24-zentrale-7d-verbrauch.md, Punkt 3).
-//        Quelle: https://platform.claude.com/docs/en/about-claude/pricing, abgerufen 2026-11-24 (alle Modelle samt älteren;
-//        Cache schreiben 1,25-fach bzw. 2-fach, Cache lesen 0,1-fach, bei Opus 5.5 und Sonnet 5.5 0,05-fach, bei Fable und
+//        Quelle: https://platform.claude.com/docs/en/about-claude/pricing, abgerufen 2026-12-22 (alle Modelle samt älteren;
+//        Cache schreiben 1,25-fach bzw. 2-fach, Cache lesen 0,1-fach, bei Opus und Sonnet 5.5/5.6 0,05-fach, bei Fable und
 //        Mythos 5.1/5.2 0,025-fach; Haiku 5.5 ab 100 000 Token Prompt mit höheren Sätzen). Feste Kopie der Zahlen als Gegenprobe:
-//        tests\ClaudeCockpit.Core.Tests\Daten\modell-gewichte-2026-11-24.txt. Wirft nie; kennt `Find` eine Kennung nicht, bleibt
+//        tests\ClaudeCockpit.Core.Tests\Daten\modell-gewichte-2026-12-22.txt. Wirft nie; kennt `Find` eine Kennung nicht, bleibt
 //        das Gewicht unbekannt (null) statt geraten.
-// Stand: 2026-11-24
+// Stand: 2026-12-22
 namespace ClaudeCockpit.Core.Stats;
 
 /// <summary>Sätze je Million Token: neu eingegeben, Cache schreiben (5 min, 1 h), Cache lesen, Ausgabe.</summary>
@@ -18,7 +18,7 @@ public sealed record ModelWeight(string Prefix, string Name, WeightRates Rates, 
 
 public static class ModelWeights
 {
-    public const string Date = "2026-11-24";
+    public const string Date = "2026-12-22";
     public const long LongPromptTokens = 100_000;
 
     public static IReadOnlyList<ModelWeight> All { get; } = Build();
@@ -62,6 +62,7 @@ public static class ModelWeights
         M("claude-mythos-5-1", "Mythos 5.1", 10m, 0.25m, 50m),
         M("claude-fable-5", "Fable 5", 10m, 1m, 50m),
         M("claude-mythos-5", "Mythos 5", 10m, 1m, 50m),
+        M("claude-opus-5-6", "Opus 5.6", 4m, 0.20m, 20m),
         M("claude-opus-5-5", "Opus 5.5", 4m, 0.20m, 20m),
         M("claude-opus-5", "Opus 5", 5m, 0.50m, 25m),
         M("claude-opus-4-8", "Opus 4.8", 5m, 0.50m, 25m),
@@ -70,6 +71,7 @@ public static class ModelWeights
         M("claude-opus-4-5", "Opus 4.5", 5m, 0.50m, 25m),
         M("claude-opus-4-1", "Opus 4.1", 15m, 1.50m, 75m),
         M("claude-opus-4", "Opus 4", 15m, 1.50m, 75m),
+        M("claude-sonnet-5-6", "Sonnet 5.6", 2m, 0.10m, 10m),
         M("claude-sonnet-5-5", "Sonnet 5.5", 2m, 0.10m, 10m),
         M("claude-sonnet-5", "Sonnet 5", 2m, 0.20m, 10m),
         M("claude-sonnet-4-6", "Sonnet 4.6", 3m, 0.30m, 15m),

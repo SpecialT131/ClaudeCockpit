@@ -1,7 +1,7 @@
 // ModelWeightsTests.cs – Tests der Gewichtstabelle nach Anthropics Preisliste
 // Zweck: Prüfwerte der Recherche (Opus 5.5, Sonnet 5.5, Fable 5.2, Haiku 5.5), Faktoren für Cache schreiben, Treffer über das
 //        längste Präfix und die Gegenprobe der Tabelle gegen die feste Kopie der Preisliste.
-// Stand: 2026-11-24
+// Stand: 2026-12-22
 using System.Globalization;
 using ClaudeCockpit.Core.Stats;
 using Xunit;
@@ -65,6 +65,10 @@ public class ModelWeightsTests
     [Theory]
     [InlineData("claude-haiku-4-5-20251001", "Haiku 4.5")]
     [InlineData("claude-opus-5-5[1m]", "Opus 5.5")]
+    [InlineData("claude-opus-5-6", "Opus 5.6")]
+    [InlineData("claude-opus-5-6[1m]", "Opus 5.6")]
+    [InlineData("claude-sonnet-5-6", "Sonnet 5.6")]
+    [InlineData("claude-sonnet-5-6-20261221", "Sonnet 5.6")]
     [InlineData("claude-opus-4-20250514", "Opus 4")]
     [InlineData("claude-opus-4-1-20250805", "Opus 4.1")]
     [InlineData("claude-sonnet-5", "Sonnet 5")]
@@ -89,7 +93,7 @@ public class ModelWeightsTests
     [Fact]
     public void Tabelle_gleich_der_festen_Kopie()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Daten", "modell-gewichte-2026-11-24.txt");
+        var path = Path.Combine(AppContext.BaseDirectory, "Daten", "modell-gewichte-2026-12-22.txt");
         var lines = File.ReadAllLines(path).Where(l => l.Length > 0 && l[0] != '#').ToArray();
         Assert.Equal(lines.Length, ModelWeights.All.Count);
         for (var i = 0; i < lines.Length; i++)
