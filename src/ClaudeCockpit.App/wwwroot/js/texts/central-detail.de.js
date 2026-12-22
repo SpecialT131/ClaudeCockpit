@@ -69,6 +69,7 @@ export default Object.freeze({
     ofSize: ({ used, size }) => `${used} von ${size}`,
     byStatusLine: 'laut Statuszeile',
     current: 'aktuell',
+    ultracodeOn: 'Ultracode an',
     groupLabel: 'Kennzahlen',
   }),
   // Fakten (dt/dd) der Seite einer Sitzung und eines Laufs

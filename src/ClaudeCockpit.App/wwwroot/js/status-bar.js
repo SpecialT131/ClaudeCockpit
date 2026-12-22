@@ -1,5 +1,5 @@
 // status-bar.js – Statusleiste unten im Hauptfenster
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 
 import { onPress, setAttr, dropAttr } from './dom.js';
 import { setIcon } from './icons.js';
@@ -102,6 +102,7 @@ function describeConpty(description) {
  * „Modell · Effort“ aus session-state ({ model, modelId, effort, … }) und dem vorläufigen Wert des Schalters
  * (`pending` = { kind: 'effort' | 'model', value, turnStarted } oder null). `model`/`effort` = die angezeigten Werte
  * (vorläufig vor gemeldet; null = unbekannt) – die eine Quelle auch für die Haken der Auswahl (model-switch.js).
+ * Ist Ultracode an (`ultracode` === true), steht es nach dem Effort und im Tooltip.
  * @returns {{ text: string, title: string, pending: boolean, model: string | null, effort: string | null }}
  */
 export function describeSessionState(state, pending) {
@@ -110,7 +111,9 @@ export function describeSessionState(state, pending) {
   const pendingModel = shown !== null && pending.kind === 'model';
   const model = pendingModel ? shown : nonEmpty(data.model);
   const effort = shown !== null && pending.kind === 'effort' ? shown : nonEmpty(data.effort);
-  const text = model || effort ? `${model || '–'} · ${effort || '–'}` : '–';
+  const ultracode = data.ultracode === true;   // nur „an“ zeigen; aus und unbekannt sehen gleich aus
+  const levels = model || effort || ultracode ? `${model || '–'} · ${effort || '–'}` : '–';
+  const text = ultracode ? `${levels} · ${T.model.ultracode}` : levels;
   // Die Modellkennung gehört zum gemeldeten Modell; beim vorläufigen Modell fehlt sie.
   const modelId = pendingModel ? null : nonEmpty(data.modelId);
   const lines = [
@@ -118,6 +121,7 @@ export function describeSessionState(state, pending) {
       : modelId ? T.model.modelIdLine({ id: modelId }) : T.model.modelUnknown,
     T.model.effortLine({ effort: effort || T.model.effortUnknown }),
   ];
+  if (ultracode) lines.push(T.model.ultracodeLine);
   if (shown !== null) lines.push(T.model.pendingNote);
   return { text, title: lines.join('\n'), pending: shown !== null, model, effort };
 }

@@ -1,5 +1,5 @@
 // Snapshots.cs – unveränderliche Daten für die Oberfläche (werden als JSON an WebView2 gesendet)
-// Stand: 2026-12-05
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Files;
 using ClaudeCockpit.Core.Messages;
 
@@ -162,8 +162,9 @@ public sealed record SessionStateDto(
     bool Ready,               // Hauptsitzung ohne Arbeit und ohne offene Freigabe (6.4)
     string? NotReady,         // Code (NotReadyCodes) für den gesperrten Schalter; null, wenn Ready
     string Hooks,             // "pending" (noch kein Ereignis) | "ok" | "off" (ohne Cockpit-Hooks; setzt die App)
-    int Turns);               // Zahl der Stop der Hauptsitzung je Tracker (auch über /clear und „Neu starten“), nie
+    int Turns,                // Zahl der Stop der Hauptsitzung je Tracker (auch über /clear und „Neu starten“), nie
                               // zurückgesetzt
+    bool? Ultracode = null);  // Ultracode dieser Sitzung; null = unbekannt (Claude schrieb seit dem Start nichts dazu)
 
 public sealed record WorkflowView(WorkflowSummary Run, IReadOnlyList<AgentSummary> Agents);
 

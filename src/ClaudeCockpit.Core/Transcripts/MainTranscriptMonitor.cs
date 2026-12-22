@@ -2,7 +2,7 @@
 // Zweck: Liest das Hauptprotokoll (transcript_path der Hauptsitzung, vom Tracker geprüft) nach und übersetzt jede
 //        Zeile in wenige Signale für „wartet“, „bereit“ und den Sitzungszustand: Modell und Effort je Antwort,
 //        Werkzeugaufrufe, Ergebnisse (abgelehnt, unterbrochen), Abbruchzeilen und Ausgaben lokaler Befehle.
-// Stand: 2026-11-20
+// Stand: 2026-12-22
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Agents;
@@ -26,6 +26,11 @@ public sealed record EffortSignal(string Level) : MainSignal
     /// <summary>true, wenn <paramref name="level"/> genau eine der <see cref="Levels"/> ist (Groß-/Kleinschreibung zählt).</summary>
     public static bool IsLevel(string? level) => level is not null && Levels.Contains(level, StringComparer.Ordinal);
 }
+
+/// <summary>Ultracode der Sitzung wurde ein- bzw. ausgeschaltet oder von Claude bestätigt:
+/// Ausgabe von <c>/effort</c> und <c>/model</c> oder Anhang <c>ultra_effort_enter</c>/<c>ultra_effort_exit</c> mit dem
+/// nächsten Prompt. Unabhängig von der Effort-Stufe.</summary>
+public sealed record UltracodeSignal(bool On) : MainSignal;
 
 /// <summary>Ausgabe von <c>/model</c>: „Set model to `Fable 5.1` …“ → Anzeigename „Fable 5.1“.</summary>
 public sealed record ModelSwitchSignal(string Display) : MainSignal;
@@ -147,6 +152,7 @@ public sealed partial class MainTranscriptMonitor : IDisposable
             case "assistant": CollectAssistant(root, signals); break;
             case "user": CollectUser(root, signals); break;
             case "system": CollectSystem(root, signals); break;
+            case "attachment": CollectAttachment(root, signals); break;
             // Titel: Form wie im Archiv (ArchiveCatalog) und im Artefakt-Verzeichnis (ArtifactFileScan).
             case "custom-title":
                 if (root.TextOf("customTitle") is { } custom) signals.Add(new TitleSignal(custom, Custom: true));
@@ -248,6 +254,18 @@ public sealed partial class MainTranscriptMonitor : IDisposable
         (text.TrimStart().StartsWith(CrossSessionMessage, StringComparison.Ordinal) ||
          text.Contains(TeammateMessageTag, StringComparison.Ordinal));
 
+    /// <summary>Anhang: nur der Wechsel von Ultracode, unabhängig von <c>reminderType</c> (full, carried nach dem
+    /// Verdichten). <c>workflow_keyword_request</c> (Stichwort im Prompt) gilt nur für einen Zug und zählt nicht.</summary>
+    private static void CollectAttachment(JsonElement root, List<MainSignal> signals)
+    {
+        if (!root.TryGet("attachment", out var attachment) || attachment.ValueKind != JsonValueKind.Object) return;
+        switch (attachment.StrictStr("type"))
+        {
+            case "ultra_effort_enter": signals.Add(new UltracodeSignal(true)); break;
+            case "ultra_effort_exit": signals.Add(new UltracodeSignal(false)); break;
+        }
+    }
+
     private static void CollectSystem(JsonElement root, List<MainSignal> signals)
     {
         if (root.StrictStr("subtype") != "local_command") return;
@@ -279,6 +297,8 @@ public sealed partial class MainTranscriptMonitor : IDisposable
         if (EffortOutput().Match(output) is { Success: true } effort) signals.Add(new EffortSignal(effort.Groups[1].Value));
         else if (ModelOutput().Match(output) is { Success: true } model && model.Groups[1].Value.Trim() is { Length: > 0 } display)
             signals.Add(new ModelSwitchSignal(display));
+        if (UltracodeOutput().Match(output) is { Success: true } ultracode)
+            signals.Add(new UltracodeSignal(ultracode.Groups[1].Value == "on"));
         signals.Add(new LocalCommandSignal());
     }
 
@@ -324,6 +344,11 @@ public sealed partial class MainTranscriptMonitor : IDisposable
 
     [GeneratedRegex(@"^Set effort level to (low|medium|high|xhigh|max)\b", RegexOptions.CultureInvariant)]
     private static partial Regex EffortOutput();
+
+    /// <summary>„Ultracode on (…)“ und „Ultracode off. …“ am Anfang oder als Zusatz „· Ultracode on“ einer Ausgabe von
+    /// <c>/effort</c> bzw. <c>/model</c>.</summary>
+    [GeneratedRegex(@"^(?:Set (?:effort level|model) to [^\r\n]*· )?Ultracode (on|off)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex UltracodeOutput();
 
     [GeneratedRegex(@"^Set model to `([^`]+)`", RegexOptions.CultureInvariant)]
     private static partial Regex ModelOutput();

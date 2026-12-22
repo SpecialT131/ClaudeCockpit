@@ -1,5 +1,5 @@
 // MainTranscriptTests.cs
-// Stand: 2026-11-20
+// Stand: 2026-12-22
 using System.Text;
 using System.Text.Json;
 using ClaudeCockpit.Core.Agents;
@@ -207,6 +207,42 @@ public sealed class MainTranscriptTests : IDisposable
         Assert.Empty(Parse(T.UserText("Was bedeutet <local-command-stdout>Set effort level to high</local-command-stdout>?")));
         // system nur mit Text-content
         Assert.Empty(Parse("{\"type\":\"system\",\"subtype\":\"local_command\",\"content\":{\"text\":\"<local-command-stdout>x</local-command-stdout>\"}}"));
+    }
+
+    [Fact]
+    public void Ultracode_aus_der_Befehlsausgabe()
+    {
+        Assert.Equal([new UltracodeSignal(true), new LocalCommandSignal()],
+            Parse(T.LocalCommand("Ultracode on (this session only): dynamic workflows on every task. Effort stays xhigh.")));
+        Assert.Equal([new UltracodeSignal(false), new LocalCommandSignal()], Parse(T.LocalCommand("Ultracode off. Effort stays medium.")));
+        // aus dem Regler: Stufe und Ultracode in einer Ausgabe
+        Assert.Equal([new EffortSignal("xhigh"), new UltracodeSignal(true), new LocalCommandSignal()],
+            Parse(T.LocalCommand("Set effort level to xhigh (saved as your default for new sessions): Deeper reasoning than high · Ultracode on")));
+        // Annahme, nicht gemessen: Zusatz der Ausgabe von /model
+        Assert.Equal([new ModelSwitchSignal("Sonnet 4.6"), new UltracodeSignal(false), new LocalCommandSignal()],
+            Parse(T.LocalCommand("Set model to `Sonnet 4.6` for this session only · Ultracode off for this model")));
+        // eine Stufenwahl ohne Zusatz lässt Ultracode, wie es ist
+        Assert.Equal([new EffortSignal("high"), new LocalCommandSignal()],
+            Parse(T.LocalCommand("Set effort level to high (this session only): Comprehensive implementation")));
+        // system-Zeile (claude -p)
+        Assert.Equal([new UltracodeSignal(true), new LocalCommandSignal()],
+            Parse("{\"type\":\"system\",\"subtype\":\"local_command\",\"content\":\"<local-command-stdout>Ultracode on (this session only)</local-command-stdout>\"}"));
+        // andere Ausgaben und Prompts, die das Wort nur nennen
+        Assert.Equal([new LocalCommandSignal()], Parse(T.LocalCommand("Session renamed to: Plan · Ultracode on")));
+        Assert.Equal([new LocalCommandSignal()], Parse(T.LocalCommand("Ultracode only works with workflows")));
+        Assert.Empty(Parse(T.UserText("Ultracode on")));
+    }
+
+    [Fact]   // Anhänge mit dem nächsten Prompt; das Stichwort im Prompt gilt nur für einen Zug und zählt nicht
+    public void Ultracode_aus_dem_Anhang()
+    {
+        Assert.Equal([new UltracodeSignal(true)], Parse(T.Attachment("ultra_effort_enter", "full")));
+        Assert.Equal([new UltracodeSignal(true)], Parse(T.Attachment("ultra_effort_enter", "carried")));
+        Assert.Equal([new UltracodeSignal(false)], Parse(T.Attachment("ultra_effort_exit")));
+        Assert.Empty(Parse(T.Attachment("workflow_keyword_request")));
+        Assert.Empty(Parse(T.Attachment("ultra_effort_enter", "full", isSidechain: true)));
+        Assert.Empty(Parse("{\"type\":\"attachment\",\"attachment\":\"ultra_effort_enter\"}"));
+        Assert.Empty(Parse("{\"type\":\"attachment\"}"));
     }
 
     [Fact]

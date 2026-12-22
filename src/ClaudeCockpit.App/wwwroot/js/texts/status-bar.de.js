@@ -1,5 +1,5 @@
 // status-bar.de.js – deutsche Texte der Statusleiste im Hauptfenster
-// Stand: 2026-12-05
+// Stand: 2026-12-22
 
 export default Object.freeze({
   // Beschriftungen und Tooltips der festen Elemente (index.html).
@@ -43,6 +43,8 @@ export default Object.freeze({
     modelUnknown: 'Modell: unbekannt',
     effortLine: ({ effort }) => `Effort: ${effort}`,
     effortUnknown: 'unbekannt',
+    ultracode: 'Ultracode',
+    ultracodeLine: 'Ultracode: an',
     pendingNote: 'Neu eingestellt; Claude bestätigt den Wert mit dem nächsten Hook.',
   }),
   // Punkt am Knopf „Aufgaben“ und Warnung am Knopf „Archiv“.

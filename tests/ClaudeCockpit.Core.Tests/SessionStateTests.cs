@@ -1,5 +1,5 @@
 // SessionStateTests.cs
-// Stand: 2026-12-05
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Agents;
 
 namespace ClaudeCockpit.Core.Tests;
@@ -320,6 +320,50 @@ public sealed class SessionStateTests : TrackerTestBase
         Assert.Equal("high", State().Effort);
         _tracker.Apply(T.Hook("Stop", new { session_id = Session, transcript_path = _main, effort = "max" }));
         Assert.Equal("max", State().Effort);
+    }
+
+    [Fact]
+    public void Ultracode_folgt_dem_zuletzt_gelesenen_Signal()
+    {
+        Start(Session);
+        Assert.Null(State().Ultracode);   // unbekannt, bis Claude etwas dazu schreibt
+
+        T.Append(_main, T.LocalCommand("Ultracode on (this session only): dynamic workflows on every task. Effort stays xhigh."));
+        Assert.True(PollLater());
+        Assert.True(State().Ultracode);
+
+        T.Append(_main, T.LocalCommand("Set effort level to high (this session only): Comprehensive implementation"));
+        Assert.True(PollLater());
+        Assert.Equal(("high", true), (State().Effort, State().Ultracode));   // Stufe und Ultracode sind unabhängig
+
+        T.Append(_main, T.Attachment("ultra_effort_exit"));
+        Assert.True(PollLater());
+        Assert.False(State().Ultracode);
+
+        T.Append(_main, T.Attachment("workflow_keyword_request"));
+        PollLater();
+        Assert.False(State().Ultracode);
+    }
+
+    [Fact]   // /clear behält den Zustand (gleicher Prozess), ein neuer Prozess beginnt unbekannt
+    public void Ultracode_bleibt_ueber_clear_und_endet_mit_dem_Prozess()
+    {
+        Start(Session);
+        T.Append(_main, T.Attachment("ultra_effort_enter", "full"));
+        Assert.True(PollLater());
+
+        var second = Path.Combine(Path.GetDirectoryName(_main)!, "nach-clear.jsonl");
+        _tracker.Apply(T.Hook("SessionEnd", new { session_id = Session, transcript_path = _main, reason = "clear" }));
+        _tracker.Apply(T.Hook("SessionStart", new { session_id = "nach-clear", source = "clear", transcript_path = second }));
+        Assert.True(State().Ultracode);
+
+        var version = _tracker.Version;
+        _tracker.ClaudeStarted();
+        Assert.Null(State().Ultracode);
+        Assert.True(_tracker.Version > version);   // damit die Oberfläche den neuen Zustand bekommt
+        version = _tracker.Version;
+        _tracker.ClaudeStarted();
+        Assert.Equal(version, _tracker.Version);
     }
 
     [Fact]

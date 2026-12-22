@@ -188,7 +188,8 @@ function liveFigures(r) {
   const model = isText(r.model) ? r.model : null;
   const effort = isText(r.effort) ? r.effort : null;
   const used = r.source === 'cockpit' && r.context && typeof r.context.used === 'number' && Number.isFinite(r.context.used) ? r.context.used : null;
-  if (model === null && effort === null && used === null) return null;
+  const ultracode = r.ultracode === true;
+  if (model === null && effort === null && used === null && !ultracode) return null;
   const view = contextView(r);
   let context;
   if (view) {
@@ -201,7 +202,7 @@ function liveFigures(r) {
   }
   return [
     { key: 'model', label: F.model, value: model ?? '–', sub: model ? F.byStatusLine : F.unknown, bar: null },
-    { key: 'effort', label: F.effort, value: effort ?? '–', sub: effort ? F.current : F.unknown, bar: null },
+    { key: 'effort', label: F.effort, value: effort ?? '–', sub: ultracode ? F.ultracodeOn : effort ? F.current : F.unknown, bar: null },
     context,
   ];
 }

@@ -2,13 +2,20 @@
 // Zweck: tasks-state.runner aus „dieses Cockpit ist Ausführer“, tasks.enabled und einer kurzen
 //        Probe des Mutex des Ausführers (WaitOne(0) und sofort ReleaseMutex auf demselben Thread; AbandonedMutexException
 //        gilt als erworben). Nie mit dem echten Mutex-Namen (Global Constraints): je Test ein eigener Name.
-// Stand: 2026-11-17
+//        Verlassener Mutex: Windows gibt ihn erst frei, wenn der Betriebssystem-Thread ganz beendet ist; Thread.Join kehrt
+//        manchmal kurz vorher zurück (gemessen 2026-12-22 unter Last: 43 von 13 173 Läufen, längstens 1,7 ms). Der Test
+//        nimmt dann einen neuen Mutex, höchstens AbandonAttempts Mal (einmal rot im Gate der Ultracode-Anzeige). Je Mutex
+//        fragt er die Probe nur einmal: „Verlassen“ meldet Windows nur beim ersten Erwerb, eine zweite Frage träfe einen
+//        gewöhnlichen freien Mutex und bestünde auch, wenn die Probe einen verlassenen als belegt meldete.
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.AutoTasks;
 
 namespace ClaudeCockpit.Core.Tests;
 
 public sealed class AutoTaskRunnerProbeTests
 {
+    private const int AbandonAttempts = 5;
+
     private static string NewName() => @"Local\ClaudeCockpit.Tests.RunnerProbe." + Guid.NewGuid().ToString("N");
 
     [Theory]
@@ -67,24 +74,29 @@ public sealed class AutoTaskRunnerProbeTests
     [Fact]
     public void Verlassener_Mutex_gilt_als_frei_und_bleibt_frei()
     {
-        var name = NewName();
-        using var keep = new Mutex(false, name);   // hält das Objekt am Leben, besitzt ihn nicht
-        var abandoner = new Thread(() =>
+        for (var attempt = 1; attempt <= AbandonAttempts; attempt++)
         {
-            var m = new Mutex(false, name);
-            m.WaitOne();   // endet, ohne freizugeben: verlassen
-        });
-        abandoner.Start();
-        abandoner.Join();
+            var name = NewName();
+            using var keep = new Mutex(false, name);   // hält das Objekt am Leben, besitzt ihn nicht
+            var abandoner = new Thread(() =>
+            {
+                var m = new Mutex(false, name);
+                m.WaitOne();   // endet, ohne freizugeben: verlassen
+            });
+            abandoner.Start();
+            abandoner.Join();
 
-        Assert.True(AutoTaskRunnerProbe.IsFree(name));
-        Assert.True(OnOtherThread(() =>
-        {
-            using var m = new Mutex(false, name);
-            var got = m.WaitOne(0);
-            if (got) m.ReleaseMutex();
-            return got;
-        }));
+            if (!AutoTaskRunnerProbe.IsFree(name)) continue;   // Thread noch nicht ganz beendet (Kopf): neuer Mutex
+            Assert.True(OnOtherThread(() =>
+            {
+                using var m = new Mutex(false, name);
+                var got = m.WaitOne(0);
+                if (got) m.ReleaseMutex();
+                return got;
+            }));
+            return;
+        }
+        Assert.Fail($"verlassener Mutex galt in {AbandonAttempts} Durchgängen als belegt");
     }
 
     private static bool OnOtherThread(Func<bool> work)

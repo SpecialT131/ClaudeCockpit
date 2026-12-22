@@ -1,5 +1,5 @@
 // AgentTracker.Attention.cs – „wartet“, Sitzungszustand und Hauptprotokoll im AgentTracker
-// Stand: 2026-12-05
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Transcripts;
 using ClaudeCockpit.Core.Usage;
@@ -39,6 +39,9 @@ public sealed partial class AgentTracker
     private string? _sessionModel;
     private string? _sessionModelId;
     private string? _sessionEffort;
+    /// <summary>Ultracode laut Hauptprotokoll, das zuletzt gelesene Signal gilt; null = unbekannt. Bleibt über
+    /// <c>/clear</c> (gleicher Prozess, gemessen), <see cref="ClaudeStarted"/> setzt zurück.</summary>
+    private bool? _sessionUltracode;
     private string? _sessionPermissionMode;
     /// <summary>Die Hauptsitzung arbeitet (seit <c>UserPromptSubmit</c>); vor dem ersten Ereignis frei.</summary>
     private bool _mainWorking;
@@ -93,7 +96,7 @@ public sealed partial class AgentTracker
         var reason = NotReadyCode();
         return new SessionStateDto(_sessionModel, _sessionModelId, _sessionEffort, _sessionPermissionMode,
                                    Ready: reason is null, NotReady: reason, Hooks: _hooksSeen ? "ok" : "pending",
-                                   Turns: _mainTurns);
+                                   Turns: _mainTurns, Ultracode: _sessionUltracode);
     }
 
     /// <summary>Code des Grundes (NotReadyCodes), warum der Schalter gesperrt ist, in dieser Reihenfolge; null = bereit.
@@ -407,6 +410,9 @@ public sealed partial class AgentTracker
                 break;
             case EffortSignal effort:
                 _sessionEffort = effort.Level;
+                break;
+            case UltracodeSignal ultracode:
+                _sessionUltracode = ultracode.On;
                 break;
             case ModelSwitchSignal modelSwitch:
                 _sessionModel = modelSwitch.Display;

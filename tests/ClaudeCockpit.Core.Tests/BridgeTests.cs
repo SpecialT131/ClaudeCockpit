@@ -1195,7 +1195,7 @@ public sealed partial class BridgeTests
             """{"type":"attention","waiting":1,"items":[{"agentId":null,"name":"Hauptsitzung","kind":"permission","tool":"Bash","summary":"git status","since":"2026-10-19T10:00:00+00:00"}]}""",
             HostMessages.Attention(new AttentionSnapshot(1, [new AttentionItem(null, "Hauptsitzung", "permission", "Bash", "git status", at)])));
         Assert.Equal(
-            """{"type":"session-state","model":null,"modelId":null,"effort":null,"permissionMode":null,"ready":false,"notReady":"working","hooks":"pending","turns":0}""",
+            """{"type":"session-state","model":null,"modelId":null,"effort":null,"ultracode":null,"permissionMode":null,"ready":false,"notReady":"working","hooks":"pending","turns":0}""",
             HostMessages.SessionState(new SessionStateDto(null, null, null, null, false, "working", "pending", 0)));
         Assert.EndsWith(""","hooks":"ok","turns":3}""",
             HostMessages.SessionState(new SessionStateDto("Opus 5.5", "claude-opus-5-5", "high", "default", true, null, "ok", 3)));

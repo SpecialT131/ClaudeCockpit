@@ -65,6 +65,7 @@ export default Object.freeze({
     ofSize: ({ used, size }) => `${used} of ${size}`,
     byStatusLine: 'from the status line',
     current: 'current',
+    ultracodeOn: 'Ultracode on',
     groupLabel: 'Figures',
   }),
   facts: Object.freeze({

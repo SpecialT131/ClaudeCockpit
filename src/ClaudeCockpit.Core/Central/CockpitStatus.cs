@@ -3,7 +3,7 @@
 //        (Art session) und die Zentrale selbst (Art central) beschreiben sich in einer kleinen JSON-Datei
 //        ‹pid›-‹startMs›.json (CockpitStatusPaths, CockpitStatusStore). Die Felder kommen aus den vorhandenen Zuständen
 //        des Cockpits; die Zentrale führt sie mit Claudes Daten zusammen.
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using System.Text.Json.Serialization;
 
 namespace ClaudeCockpit.Core.Central;
@@ -42,6 +42,8 @@ namespace ClaudeCockpit.Core.Central;
 /// sonst null – dann fehlt das Feld.</param>
 /// <param name="PromptEmpty">Die Eingabezeile ist leer (<c>true</c>) oder nicht, null = unbekannt;
 /// null lässt das Feld weg.</param>
+/// <param name="Ultracode">Ultracode ist in der Sitzung an; nur dann <c>true</c>, sonst
+/// fehlt das Feld (aus oder unbekannt).</param>
 public sealed record CockpitStatus(
     string Kind,
     int Pid,
@@ -69,7 +71,8 @@ public sealed record CockpitStatus(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StatusArchiveRoom? ArchiveRoom = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ClaudeArgs = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? LastInput = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PromptEmpty = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? PromptEmpty = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Ultracode = null);
 
 /// <summary>Zu wenig Platz am Standardort des Archivs: Laufwerk, freier Platz und was
 /// frei sein muss (<paramref name="NeededBytes"/> = Schätzung + 10 GiB, <c>ArchiveRoom.NeededBytes</c>). Aus einer fremden

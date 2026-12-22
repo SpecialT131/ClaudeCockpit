@@ -1,5 +1,5 @@
 // status-bar.en.js – englische Texte der Statusleiste im Hauptfenster
-// Stand: 2026-12-05
+// Stand: 2026-12-22
 
 export default Object.freeze({
   bar: 'Status bar',
@@ -39,6 +39,8 @@ export default Object.freeze({
     modelUnknown: 'Model: unknown',
     effortLine: ({ effort }) => `Effort: ${effort}`,
     effortUnknown: 'unknown',
+    ultracode: 'Ultracode',
+    ultracodeLine: 'Ultracode: on',
     pendingNote: 'Newly set; Claude confirms the value with the next hook.',
   }),
   tasksDot: Object.freeze({

@@ -1,5 +1,5 @@
 // TestSupport.cs
-// Stand: 2026-11-07
+// Stand: 2026-12-22
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -201,6 +201,12 @@ internal static class T
             type = "user",
             message = new { role = "user", content = $"<local-command-stdout>{stdout}</local-command-stdout>" },
         });
+
+    /// <summary>Anhang ohne Inhalt, wie ihn Claude beim Wechsel von Ultracode mit dem nächsten Prompt schreibt.</summary>
+    public static string Attachment(string attachmentType, string? reminderType = null, bool isSidechain = false) =>
+        reminderType is null
+            ? JsonSerializer.Serialize(new { isSidechain, attachment = new { type = attachmentType }, type = "attachment" })
+            : JsonSerializer.Serialize(new { isSidechain, attachment = new { type = attachmentType, reminderType }, type = "attachment" });
 
     /// <summary>Eine <c>&lt;task-notification&gt;</c> in der echten Form: je Tag eine
     /// eigene Zeile, Texte maskiert wie bei Claude (<c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c>; Anführungszeichen roh).

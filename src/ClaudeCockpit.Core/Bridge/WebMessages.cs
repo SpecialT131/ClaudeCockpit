@@ -2238,6 +2238,7 @@ public static string BannerClear(string scope) => Serialize(new { type = "banner
         model = state.Model,
         modelId = state.ModelId,
         effort = state.Effort,
+        ultracode = state.Ultracode,   // null = unbekannt
         permissionMode = state.PermissionMode,
         ready = state.Ready,
         notReady = state.NotReady,
@@ -3020,6 +3021,7 @@ public static string BannerClear(string scope) => Serialize(new { type = "banner
             context = r.Context is { } c ? new { used = c.Used, size = c.Size } : null,
             model = r.Model,
             effort = r.Effort,
+            ultracode = r.Ultracode,   // nur beim lebenden Cockpit true
             backgroundId = r.BackgroundId,
             endHint = r.EndHint,
             attached = r.Attached,   // Marke „Angehängt“ der Seite

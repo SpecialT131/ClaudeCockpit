@@ -342,6 +342,8 @@ public sealed class CentralModulesTests
           context: { used: 62000, size: 200000, percent: 31 } }));
         eq(figures.map(f => [f.label, f.value, f.sub]).slice(0, 3), [['Model', 'opus', 'from the status line'], ['Effort', 'high', 'current'],
           ['Context', '31%', '62k of 200k']], 'Kennzahlen');
+        const ultra = sessionFigures(row({ source: 'cockpit', open: 'inCockpit', state: 'idle', pid: 4711, model: 'opus', effort: 'xhigh', ultracode: true }));
+        eq([ultra[1].label, ultra[1].value, ultra[1].sub], ['Effort', 'xhigh', 'Ultracode on'], 'Ultracode');
         const facts = sessionFacts(row({ source: 'terminal', open: 'elsewhere' }), { now: NOW });
         eq(facts.map(f => f.label), ['Folder', 'Branch', 'Last active', 'ID', 'Source'], 'Fakten');
         eq(facts[4].value, 'another program', 'Quelle');

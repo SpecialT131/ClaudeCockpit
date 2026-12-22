@@ -1,5 +1,5 @@
 // CentralSessions.cs – Sitzungen der Zentrale aus den Statusdateien der Cockpits, claude agents --json und früheren Protokollen
-// Stand: 2026-11-30
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Hooks;
 using ClaudeCockpit.Core.Launch;
 
@@ -30,11 +30,11 @@ public sealed record PastSession(string SessionId, string? Cwd, string? ProjectD
 /// das mit <c>attach ‹id›</c> an einer Hintergrund-Sitzung hängt. <paramref name="EndedCockpit"/>: zur Zeile gehört ein beendetes Cockpit mit noch vorhandener
 /// Statusdatei – die Seite zeigt „beendet“ statt „früher“. <paramref name="Frame"/>: Lage
 /// des Cockpits der Zeile im Rahmen der Zentrale aus seiner Statusdatei, sonst
-/// null.</summary>
+/// null. <paramref name="Ultracode"/>: Ultracode ist in der Sitzung eines lebenden Cockpits an; alle anderen Quellen kennen es nicht.</summary>
 public sealed record CentralSessionRow(string SessionId, CentralSource Source, string? Cwd, string? ProjectDir, string? Title,
     string State, string? WaitingFor, DateTimeOffset? LastActivity, int? Pid, long? Hwnd, StatusContext? Context,
     string? Model, string? Effort, string? BackgroundId, string? EndHint, bool Attached = false, bool EndedCockpit = false,
-    string? Frame = null);
+    string? Frame = null, bool Ultracode = false);
 
 /// <summary>Ergebnis von <see cref="CentralSessions.CheckOpen"/>.</summary>
 public enum OpenKind
@@ -260,7 +260,7 @@ public static class CentralSessions
         var attachedTo = AttachedId(c);   // nur ein lebendes angehängtes Cockpit
         return new(id, CentralSource.Cockpit, cwd, projectDir, Text(title), c.State, c.WaitingFor, last, c.Pid, Window(c.Hwnd),
             c.Context, c.Model, c.Effort, attachedTo, c.EndHint, Attached: attachedTo is not null,
-            EndedCockpit: !IsLive(c), Frame: Text(c.Frame));
+            EndedCockpit: !IsLive(c), Frame: Text(c.Frame), Ultracode: IsLive(c) && c.Ultracode == true);
     }
 
     private static OpenCheck InCockpit(CockpitStatus c) => new(OpenKind.InCockpit, c.Pid, Window(c.Hwnd), null);

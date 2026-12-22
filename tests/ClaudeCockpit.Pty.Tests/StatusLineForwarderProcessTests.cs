@@ -20,7 +20,15 @@
 //        merkt sich die Anfrage vor seiner Antwort. Seit dem Nachtrag
 //        meldet der HookServer eine ganz gelesene Statuszeile auch ohne gesendete 200 (mit der Probe von 400 ms kommt sie
 //        jetzt im ersten Lauf an); die Läufe bleiben für den Fall, dass der Weiterleiter unter Last gar nicht erst sendet.
-// Stand: 2026-11-30
+//        Seit 2026-12-22: Die beiden Zeitvergleiche (Ohne_HookServer_verzoegert_nichts, Wartet_nur_auf_die_Statuszeile_
+//        der_Antwort) messen unter Last weitere Runden, bis ihre Grenzen gelten, höchstens MaxRounds (MeasureAsync). Anlass:
+//        Der erste Versuch des Release 1.9.0 scheiterte an 2149 ms gegen 1944 ms (erlaubt 150 ms Abstand), während auf dem
+//        Rechner anderes lief; vier Runden reichten nicht für ein ruhiges Minimum. Die Grenzen sind unverändert.
+//        Gegenprobe am selben Tag: Wartet der Weiterleiter vor dem Befehl und ohne SIO_TCP_INITIAL_RTO auf die Verbindung,
+//        bleibt der erste Vergleich über alle zwölf Runden rot (1434 gegen 1232 ms, schneller Befehl 396 gegen 207 ms);
+//        mit der Einstellung kommt die Abweisung sofort, dann kostet auch das Warten vor dem Befehl nichts. Der zweite
+//        Vergleich bleibt rot, wenn der Weiterleiter vor dem Befehl auf die Antwort wartet (698 gegen 218 ms).
+// Stand: 2026-12-22
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
@@ -38,6 +46,10 @@ public sealed class StatusLineForwarderProcessTests : IDisposable
 {
     private const string Token = "tok-7";
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Höchstzahl der Messrunden eines Zeitvergleichs (<see cref="MeasureAsync"/>).</summary>
+    private const int MaxRounds = 12;
+
     private static readonly string Cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
     private static readonly string TestsRoot = Path.Combine(Path.GetTempPath(), "Cockpit Prüfung", "statusline-tests");
 
@@ -185,8 +197,21 @@ public sealed class StatusLineForwarderProcessTests : IDisposable
         var quickOpen = WriteConfig(server.Port, "echo x", "schnell-offen.json");
         var times = new Dictionary<string, List<TimeSpan>> { ["direkt"] = [], ["zu"] = [], ["offen"] = [], ["schnell zu"] = [], ["schnell offen"] = [] };
 
+        // Grenze aus dem Plan: Gesamtzeit ≤ Laufzeit des Befehls + Start des Weiterleiters. Der Start (Debug-exe mit JIT,
+        // ≈ 150 ms, unter Last bis ≈ 400 ms) und die Laufzeit von cmd und ping schwanken mit der Last und sind keine Aussage
+        // über den Port; deshalb nicht gegen die Wanduhr des Befehls, sondern gegen dieselbe Kette mit offenem Port
+        // (gleicher Start, gleicher Befehl, nur der Port unterscheidet sich). Ein Rückfall (Warten auf die Abweisung oder
+        // Verbindungsversuch vor dem Befehl) kostet ohne SIO_TCP_INITIAL_RTO ≥ 200 ms (Kappung, s. u.), bis ≈ 2 s ohne
+        // Kappung; mit der Einstellung kommt die Abweisung sofort (Gegenprobe im Kopf der Datei). Die Zeit direkt
+        // dient nur als grobe Obergrenze gegen etwas ganz anderes (600 ms Spielraum, gemessen ≈ 140 ms, unter Last bis ≈ 320 ms).
+        bool SlowLikeOpen() => times["zu"].Min() <= times["offen"].Min() + TimeSpan.FromMilliseconds(150);
+        bool SlowLikeDirect() => times["zu"].Min() <= times["direkt"].Min() + TimeSpan.FromMilliseconds(600);
+        // Auch bei einem schnellen Befehl kostet der geschlossene Port nichts: Windows meldete die Abweisung sonst erst
+        // nach ≈ 2 s, gekappt bei 200 ms (Kopf von Forwarder.cs, SIO_TCP_INITIAL_RTO).
+        bool QuickLikeOpen() => times["schnell zu"].Min() <= times["schnell offen"].Min() + TimeSpan.FromMilliseconds(100);
+
         // Abwechselnd und das Minimum je Art: robust gegen andere Last (das Gate lässt die Testprojekte parallel laufen).
-        for (var i = 0; i < 4; i++)
+        await MeasureAsync(4, async () =>
         {
             var direct = await RunDirectAsync("cmd", slow, "{}"u8.ToArray());
             var closed = await RunForwarderAsync("cmd", slowClosed, "{}"u8.ToArray());
@@ -197,22 +222,14 @@ public sealed class StatusLineForwarderProcessTests : IDisposable
             times["offen"].Add((await RunForwarderAsync("cmd", slowOpen, "{}"u8.ToArray())).Elapsed);
             times["schnell zu"].Add((await RunForwarderAsync("cmd", quickClosed, "{}"u8.ToArray())).Elapsed);
             times["schnell offen"].Add((await RunForwarderAsync("cmd", quickOpen, "{}"u8.ToArray())).Elapsed);
-        }
+        }, () => SlowLikeOpen() && SlowLikeDirect() && QuickLikeOpen());
 
         _output.WriteLine(string.Join("; ", times.Select(t => $"{t.Key}: {Ms(t.Value)}")));
-        // Grenze aus dem Plan: Gesamtzeit ≤ Laufzeit des Befehls + Start des Weiterleiters. Der Start (Debug-exe mit JIT,
-        // ≈ 150 ms, unter Last bis ≈ 400 ms) und die Laufzeit von cmd und ping schwanken mit der Last und sind keine Aussage
-        // über den Port; deshalb nicht gegen die Wanduhr des Befehls, sondern gegen dieselbe Kette mit offenem Port
-        // (gleicher Start, gleicher Befehl, nur der Port unterscheidet sich). Ein Rückfall (Warten auf die Abweisung oder
-        // Verbindungsversuch vor dem Befehl) kostet ≥ 200 ms (Kappung, s. u.), bis ≈ 2 s ohne Kappung. Die Zeit direkt
-        // dient nur als grobe Obergrenze gegen etwas ganz anderes (600 ms Spielraum, gemessen ≈ 140 ms, unter Last bis ≈ 320 ms).
-        Assert.True(times["zu"].Min() <= times["offen"].Min() + TimeSpan.FromMilliseconds(150),
+        Assert.True(SlowLikeOpen(),
             $"Port zu {times["zu"].Min().TotalMilliseconds:F0} ms, Port offen {times["offen"].Min().TotalMilliseconds:F0} ms");
-        Assert.True(times["zu"].Min() <= times["direkt"].Min() + TimeSpan.FromMilliseconds(600),
+        Assert.True(SlowLikeDirect(),
             $"Weiterleiter {times["zu"].Min().TotalMilliseconds:F0} ms, Befehl {times["direkt"].Min().TotalMilliseconds:F0} ms");
-        // Auch bei einem schnellen Befehl kostet der geschlossene Port nichts: Windows meldete die Abweisung sonst erst
-        // nach ≈ 2 s, gekappt bei 200 ms (Kopf von Program.cs, SIO_TCP_INITIAL_RTO).
-        Assert.True(times["schnell zu"].Min() <= times["schnell offen"].Min() + TimeSpan.FromMilliseconds(100),
+        Assert.True(QuickLikeOpen(),
             $"Port zu {times["schnell zu"].Min().TotalMilliseconds:F0} ms, Port offen {times["schnell offen"].Min().TotalMilliseconds:F0} ms");
     }
 
@@ -232,7 +249,10 @@ public sealed class StatusLineForwarderProcessTests : IDisposable
             ["antwortet nie"] = WriteConfig(silent.Port, "echo x", "stumm.json"),
         };
         var times = configs.Keys.ToDictionary(k => k, _ => new List<TimeSpan>());
-        for (var i = 0; i < 3; i++)
+        bool HoldingLikeClosing() => times["hält offen"].Min() <= times["schließt"].Min() + TimeSpan.FromMilliseconds(100);
+        bool SilentWithinFinalWait() =>
+            times["antwortet nie"].Min() <= times["schließt"].Min() + StatusLineForwarding.FinalWait + TimeSpan.FromMilliseconds(150);
+        await MeasureAsync(3, async () =>
         {
             foreach (var (name, config) in configs)
             {
@@ -240,12 +260,12 @@ public sealed class StatusLineForwarderProcessTests : IDisposable
                 Assert.Equal("x\r\n"u8.ToArray(), result.Stdout);
                 times[name].Add(result.Elapsed);
             }
-        }
+        }, () => HoldingLikeClosing() && SilentWithinFinalWait());
         _output.WriteLine(string.Join("; ", times.Select(t => $"{t.Key}: {Ms(t.Value)}")));
         Assert.Equal("{}"u8.ToArray(), (await holding.NextAsync()).Body);
-        Assert.True(times["hält offen"].Min() <= times["schließt"].Min() + TimeSpan.FromMilliseconds(100),
+        Assert.True(HoldingLikeClosing(),
             $"hält offen {times["hält offen"].Min().TotalMilliseconds:F0} ms, schließt {times["schließt"].Min().TotalMilliseconds:F0} ms");
-        Assert.True(times["antwortet nie"].Min() <= times["schließt"].Min() + StatusLineForwarding.FinalWait + TimeSpan.FromMilliseconds(150),
+        Assert.True(SilentWithinFinalWait(),
             $"antwortet nie {times["antwortet nie"].Min().TotalMilliseconds:F0} ms, schließt {times["schließt"].Min().TotalMilliseconds:F0} ms");
         Assert.True(times["antwortet nie"].Min() < TimeSpan.FromSeconds(2));
     }
@@ -353,6 +373,19 @@ public sealed class StatusLineForwarderProcessTests : IDisposable
     }
 
     // ---- Hilfen ----
+
+    /// <summary>Misst Runde um Runde, mindestens <paramref name="minRounds"/>, danach nur so lange weiter, bis
+    /// <paramref name="met"/> gilt, höchstens <see cref="MaxRounds"/>. Verglichen werden Minima: Last macht Läufe nur
+    /// langsamer, mehr Runden nähern beide Seiten ihrem ruhigen Wert. Ein echter Rückfall steckt in jedem Lauf, auch im
+    /// schnellsten, und bliebe nach allen Runden rot; die Prüfung selbst steht im Test.</summary>
+    private static async Task MeasureAsync(int minRounds, Func<Task> round, Func<bool> met)
+    {
+        for (var i = 1; i <= MaxRounds; i++)
+        {
+            await round();
+            if (i >= minRounds && met()) return;
+        }
+    }
 
     private static string ForwarderPath()
     {

@@ -1,5 +1,5 @@
 // StatusBarTests.cs – Tests für status-bar.js (describeSession, describeSessionState, describeHooks)
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class StatusBarTests
@@ -94,6 +94,22 @@ public sealed class StatusBarTests
         const empty = describeSessionState(state, { kind: 'effort', value: ' ', turnStarted: false });
         eq([empty.effort, empty.pending], ['high', false], 'leerer vorläufiger Wert zählt nicht');
         eq([describeSessionState(null).model, describeSessionState(null).effort], [null, null], 'ohne Zustand');
+        """);
+
+    [Fact]
+    public void Ultracode_steht_nach_dem_Effort_nur_wenn_es_an_ist() => Check("""
+        const state = { model: 'Opus 5.6', modelId: 'claude-opus-5-6', effort: 'xhigh', ultracode: true };
+        const on = describeSessionState(state);
+        eq([on.text, on.model, on.effort, on.pending], ['Opus 5.6 · xhigh · Ultracode', 'Opus 5.6', 'xhigh', false], 'an');
+        eq(on.title.split('\n'), ['Modell: Opus 5.6 (claude-opus-5-6)', 'Effort: xhigh', 'Ultracode: an'], 'Tooltip an');
+        for (const ultracode of [false, null, undefined, 'true', 1]) {
+          const off = describeSessionState({ ...state, ultracode });
+          eq([off.text, off.title.includes('Ultracode')], ['Opus 5.6 · xhigh', false], 'sonst wie bisher');
+        }
+        // Eine Stufenwahl lässt Ultracode, wie es ist (gemessen).
+        const pending = describeSessionState(state, { kind: 'effort', value: 'low', turnStarted: false });
+        eq([pending.text, pending.effort], ['Opus 5.6 · low · Ultracode', 'low'], 'vorläufiger Effort');
+        eq(describeSessionState({ model: null, effort: null, ultracode: true }).text, '– · – · Ultracode', 'Modell und Effort unbekannt');
         """);
 
     [Fact]

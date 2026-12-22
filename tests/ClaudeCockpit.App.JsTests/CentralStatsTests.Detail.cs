@@ -4,7 +4,7 @@
 //        („–“ mit „noch nicht gezählt“), angehängtes Cockpit (nichts Neues), der Textknopf „Im Bereich „Statistik“ zeigen“ (Bereichswechsel,
 //        Auswahl bleibt, Fokus auf den Reiter) und die Zeile im Band (nur bei gewähltem Bereich „Statistik“, laufendem Zählen und nicht
 //        aktiver Zentrale). Zeitzone der Engine Europe/Berlin; die Uhr steht am Mittwoch, 21.10.2026, 12:10 Ortszeit (FakeDom).
-// Stand: 2026-12-09
+// Stand: 2026-12-22
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed partial class CentralStatsTests
@@ -37,6 +37,19 @@ public sealed partial class CentralStatsTests
           ['Werkzeugaufrufe', '16', 'davon 0 in Agenten'],
           ['Token', '18,5' + N + 'M', '86' + N + '% aus dem Cache gelesen']], 'drei Felder nach der ersten Reihe');
         eq([showBtn().textContent, showBtn().className.split(' ').includes('wb-linkbtn')], [SHOW, true], 'darunter der Textknopf');
+        onlyAllowed();
+        """);
+
+    [Fact]   // Unterzeile der Kennzahl „Effort“; ohne Ultracode wie bisher „aktuell“
+    public void Laufende_Sitzung_zeigt_Ultracode_unter_dem_Effort() => CheckDetail("""
+        open();
+        config();
+        state([{ ...live(), ultracode: true }], { folders: [folder(P)] });
+        xstate();
+        rowEl('s:' + RUN).fire('click', { detail: 1 });
+        eq(figsOf()[1], ['Effort', 'high', 'Ultracode an'], 'an');
+        state([{ ...live(), ultracode: false }], { folders: [folder(P)] });
+        eq(figsOf()[1], ['Effort', 'high', 'aktuell'], 'wieder aus');
         onlyAllowed();
         """);
 

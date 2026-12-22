@@ -1,5 +1,5 @@
 // AgentTracker.Background.cs – Hintergrund-Sitzungen im AgentTracker (Claudes Agentenansicht, /bg)
-// Stand: 2026-12-05
+// Stand: 2026-12-22
 using System.Globalization;
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Hooks;
@@ -52,15 +52,17 @@ public sealed partial class AgentTracker
     /// <summary>
     /// Claude startet im Cockpit (jeder Start, auch „Neu starten“; <c>HookSession.ClaudeStarted</c>): Die Verlagerung nach
     /// <c>/bg</c> (<see cref="BackgroundSnapshotDto.MovedTo"/>) und der Merker <c>prompt_input_exit</c> gelten nicht mehr.
-    /// <see cref="Version"/> steigt nur, wenn <c>MovedTo</c> gesetzt war. Thread-sicher.
+    /// Ultracode gilt nur je Prozess und ist wieder unbekannt. <see cref="Version"/> steigt nur, wenn <c>MovedTo</c> oder
+    /// Ultracode gesetzt war. Thread-sicher.
     /// </summary>
     public void ClaudeStarted()
     {
         lock (_gate)
         {
             _promptInputExitAt = null;
-            if (_movedTo is null) return;
+            if (_movedTo is null && _sessionUltracode is null) return;
             _movedTo = null;
+            _sessionUltracode = null;
             _version++;
         }
     }

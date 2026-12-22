@@ -4,7 +4,7 @@
 //        CockpitStatusFacts; From bildet daraus den Eintrag, den CockpitStatusWriter (App) gedrosselt schreibt.
 //        CockpitStatusTimes führt die Zeiten since (letzter Zustandswechsel) und seen (zuletzt irgendein Fenster des
 //        Cockpits aktiv) für DeriveState.
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Agents;
 using ClaudeCockpit.Core.Archive;
 using ClaudeCockpit.Core.Hooks;
@@ -108,7 +108,8 @@ public static class CockpitStatusSnapshot
             ArchiveRoom: archiveRoom is { } room ? new StatusArchiveRoom(room.Drive, room.FreeBytes, room.NeededBytes) : null,
             ClaudeArgs: facts.ClaudeArgs ? true : null,
             LastInput: facts.LastInput,
-            PromptEmpty: facts.PromptEmpty);
+            PromptEmpty: facts.PromptEmpty,
+            Ultracode: facts.Session?.Ultracode == true ? true : null);
     }
 
     /// <summary>Art des Wartens: OSC 7501, dann die jüngste Freigabe der Hauptsitzung, dann die älteste übrige.</summary>
