@@ -1,7 +1,7 @@
 // CentralTextsTests.cs – Texte der Zentrale im Kern in beiden Sprachen (HostTexts als Fassade über CentralTexts)
 // Zweck: Deutsch bleibt wortgleich (die Werte aus main als Literale), Englisch nach Glossar
 //        und ohne deutsche Zeichen; Fassade gleich Texttyp; das Protokoll der Zentrale bleibt unter Englisch deutsch.
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Central;
 using ClaudeCockpit.Core.Config;
@@ -16,6 +16,21 @@ namespace ClaudeCockpit.Core.Tests;
 public sealed class CentralTextsTests
 {
     private static readonly Version Old = new(2, 44, 0);
+
+    [Fact]
+    public void Hinweise_wenn_Aus_oder_Einblenden_scheitert()
+    {
+        using (UiText.Use(UiLanguage.De))
+        {
+            Assert.Equal("Das Projekt ließ sich nicht ausblenden. Bitte gleich noch einmal versuchen.", CentralTexts.Current.HideFailed);
+            Assert.Equal("Das Projekt ließ sich nicht einblenden. Bitte gleich noch einmal versuchen.", CentralTexts.Current.UnhideFailed);
+        }
+        using (UiText.Use(UiLanguage.En))
+        {
+            Assert.Equal("The project could not be hidden. Please try again in a moment.", CentralTexts.Current.HideFailed);
+            Assert.Equal("The project could not be shown again. Please try again in a moment.", CentralTexts.Current.UnhideFailed);
+        }
+    }
 
     private static IEnumerable<(string Name, string Facade, string Typed)> Members()
     {

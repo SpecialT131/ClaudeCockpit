@@ -1,5 +1,5 @@
 // JumpListPlan.cs – Plan der Sprungliste (Rechtsklick auf das Symbol in der Taskleiste) aus der Ordnerliste
-// Stand: 2026-11-09
+// Stand: 2026-12-22
 using System.Text;
 using ClaudeCockpit.Core.Launch;
 
@@ -14,15 +14,17 @@ public static class JumpListPlan
     public const string FolderCategory = "Zuletzt benutzte Ordner";
     private const string CwdOption = "--cockpit-cwd";
 
-    public static IReadOnlyList<JumpEntry> Build(IReadOnlyList<RecentFolder> folders, Func<string, bool> directoryExists)
+    public static IReadOnlyList<JumpEntry> Build(
+        IReadOnlyList<RecentFolder> folders, Func<string, bool> directoryExists, IReadOnlyList<HiddenProject> hidden)
     {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(directoryExists);
+        ArgumentNullException.ThrowIfNull(hidden);
         var result = new List<JumpEntry>();
         foreach (var folder in folders)
         {
             if (result.Count == MaxFolders) break;
-            if (!directoryExists(folder.Path)) continue;
+            if (HiddenProjects.IsHidden(hidden, folder) || !directoryExists(folder.Path)) continue;
             var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder.Path));
             result.Add(new JumpEntry(name.Length > 0 ? name : folder.Path, folder.Path,
                 [CwdOption, folder.Path, LaunchOptions.FromStartOption, "--continue"], FolderCategory));

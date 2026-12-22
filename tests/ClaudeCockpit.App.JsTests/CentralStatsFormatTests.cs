@@ -7,7 +7,7 @@
 //        Listen mit eigenem Anteil, MCP-Server mit Werkzeugen, Dateien mit Projekt, Bilder, Reihenfolge), die Zahlenformen aus 4.15, die
 //        Kennzahlen der Sitzungsseite und die leeren Zustände aus 4.14. Zeitzone der Engine Europe/Berlin; „jetzt“ ist Montag,
 //        23.11.2026, 13:00 Ortszeit.
-// Stand: 2026-12-09
+// Stand: 2026-12-22
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class CentralStatsFormatTests
@@ -372,6 +372,9 @@ public sealed class CentralStatsFormatTests
         eq(normalizeStats(msg({ sessions: S, firstPass: true })).firstPass, true, 'firstPass aus der Nachricht');
         eq(statsView(normalizeStats(msg({ sessions: S, firstPass: true, usage: [u(0, T, 'all', 'main', OPUS, 1, { out: M1 })] })), statsScope('all', {}),
           { now: NOW, projects: band }).projects.pending, 2, 'ohne firstPass im Aufruf gilt der Stand der Nachricht');
+        // „Projekte ausblenden“, Abnahme 6: ein ausgeblendetes Projekt zählt wie vorher, eines ohne jede andere Quelle kommt nicht dazu
+        const veiled = [...band.map(p => ({ ...p, hidden: true })), { key: 'p:k:\\weg', cwd: 'K:\\Weg', name: 'Weg', exists: true, hidden: true, onlyHidden: true }];
+        eq(order(true, { projects: veiled }), first, 'Ausgeblendetes ändert die Statistik nicht');
         """);
 
     // ---------- Zahlen ----------

@@ -1,5 +1,5 @@
 // CentralTexts.En.cs – englische Texte der Zentrale im Kern
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Git;
 
@@ -9,6 +9,10 @@ internal sealed class CentralTextsEn : CentralTexts
 {
     public override string CentralPrefsNotSaved(string reason) =>
         $"The Hub view was not saved ({reason}).";
+
+    public override string HideFailed => "The project could not be hidden. Please try again in a moment.";
+
+    public override string UnhideFailed => "The project could not be shown again. Please try again in a moment.";
 
     public override string PrereqClaudeMissing => "Install Claude Code, then choose \"Check again\".";
 

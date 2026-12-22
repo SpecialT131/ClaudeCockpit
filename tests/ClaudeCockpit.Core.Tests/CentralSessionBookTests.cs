@@ -1,5 +1,5 @@
 // CentralSessionBookTests.cs – Stand der Zentrale aus Statusdateien, claude agents --json und früheren Sitzungen
-// Stand: 2026-12-04
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Archive;
 using ClaudeCockpit.Core.Artifacts;
 using ClaudeCockpit.Core.Bridge;
@@ -131,11 +131,15 @@ public sealed class CentralSessionBookTests
         Assert.Equal((CentralSource.Cockpit, T0.AddMinutes(5)), (book.Find(S3)!.Source, book.Find(S3)!.LastActivity));
         Assert.Equal(S3, book.LatestSessionIn(@"C:\proj"));
 
-        // Beendet (ended): früher mit dem letzten updated; die Statusdatei verschwindet: ebenso.
+        // Beendet (ended): früher mit der Zeit des Endes (since), auch wenn das Cockpit seine Statusdatei danach noch schreibt
+        // (Fenster mit der Ende-Anzeige aktiviert: neues seen und updated) – sonst gälte das als neue Arbeit und holte ein
+        // ausgeblendetes Projekt zurück. Die Statusdatei verschwindet: ebenso.
         book.SetCockpits([Cockpit(4711, S3, CockpitStates.Ended, updated: T0.AddMinutes(8), since: T0.AddMinutes(7))]);
-        Assert.Equal((CentralSource.Past, T0.AddMinutes(8)), (book.Find(S3)!.Source, book.Find(S3)!.LastActivity));
+        Assert.Equal((CentralSource.Past, T0.AddMinutes(7)), (book.Find(S3)!.Source, book.Find(S3)!.LastActivity));
+        book.SetCockpits([Cockpit(4711, S3, CockpitStates.Ended, updated: T0.AddMinutes(30), since: T0.AddMinutes(7)) with { Seen = T0.AddMinutes(30) }]);
+        Assert.Equal(T0.AddMinutes(7), book.Find(S3)?.LastActivity);
         book.SetCockpits([]);
-        Assert.Equal(T0.AddMinutes(8), book.Find(S3)?.LastActivity);
+        Assert.Equal(T0.AddMinutes(7), book.Find(S3)?.LastActivity);
         Assert.Equal(T0.AddMinutes(4), book.Find(S1)?.LastActivity);
     }
 

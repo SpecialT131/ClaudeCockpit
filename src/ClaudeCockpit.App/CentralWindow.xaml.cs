@@ -1,6 +1,6 @@
 // CentralWindow.xaml.cs – Fenster der Zentrale: WebView2 mit central.html, eigene Statusdatei (Art central), Befehle eines
 //                         Zweitstarts, Neuaufbau nach einem Absturz des Browserprozesses
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -308,8 +308,11 @@ public partial class CentralWindow : SideWindow
             case CentralRecheckMessage:
                 Recheck();
                 return;
-            case CentralForgetMessage forget:
-                _ = ForgetAsync(forget.Cwd);
+            case CentralHideMessage hide:
+                _ = ChangeHiddenAsync(hide.Cwd, hide: true);
+                return;
+            case CentralUnhideMessage unhide:
+                _ = ChangeHiddenAsync(unhide.Cwd, hide: false);
                 return;
             case CentralNewMessage start:
                 StartNew(start.Cwd);

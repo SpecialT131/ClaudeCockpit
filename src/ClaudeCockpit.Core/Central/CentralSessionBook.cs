@@ -1,5 +1,5 @@
 // CentralSessionBook.cs – Stand der Zentrale: Statusdateien, claude agents --json und frühere Sitzungen zu den Zeilen der Liste
-// Stand: 2026-12-04
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Archive;
 using ClaudeCockpit.Core.Artifacts;
 using ClaudeCockpit.Core.Bridge;
@@ -210,9 +210,11 @@ public static class CentralPastSessions
             .ToList();
     }
 
-    /// <summary>Sitzung einer Statusdatei der Art session mit Kennung; sonst null.</summary>
+    /// <summary>Sitzung einer Statusdatei der Art session mit Kennung; sonst null. Letzte Aktivität: updated, nach dem Ende von
+    /// Claude dessen Zeit (since) – die Datei wird danach noch geschrieben, etwa wenn das Fenster aktiviert wird.</summary>
     public static PastSession? FromCockpit(CockpitStatus? status) =>
         status is { Kind: CockpitStatusKinds.Session, SessionId: { Length: > 0 } id }
-            ? new PastSession(id, status.Cwd, status.ProjectDir, status.Title, null, status.Updated)
+            ? new PastSession(id, status.Cwd, status.ProjectDir, status.Title, null,
+                              status.State == CockpitStates.Ended ? status.Since ?? status.Updated : status.Updated)
             : null;
 }

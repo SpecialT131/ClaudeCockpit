@@ -5,7 +5,7 @@
 //        Pfade ohne Laufwerk bleiben unverändert, kaputtes, fremdes oder zu großes JSON (über 256 KiB) ergibt eine
 //        leere Liste, einzelne unbrauchbare Einträge fallen weg, Zeitpunkte stehen als UTC-Text mit „Z“ (IsoTime) in
 //        der Datei.
-// Stand: 2026-11-09
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.StartPage;
 
 namespace ClaudeCockpit.Core.Tests;
@@ -82,18 +82,6 @@ public sealed class RecentFoldersTests
         Assert.Throws<ArgumentException>(() => RecentFolders.Touch([], @"\Projekt", T0));    // ohne Laufwerk
         Assert.Throws<ArgumentNullException>(() => RecentFolders.Touch([], null!, T0));
         Assert.Throws<ArgumentNullException>(() => RecentFolders.Touch(null!, @"C:\a", T0));
-    }
-
-    [Fact]
-    public void Remove_entfernt_nur_diesen_Ordner()
-    {
-        IReadOnlyList<RecentFolder> list = [F(@"C:\a", 3), F(@"C:\projekt", 2), F(@"C:\projekt2", 1), F(@"C:\b", 0)];
-
-        Assert.Equal([F(@"C:\a", 3), F(@"C:\projekt2", 1), F(@"C:\b", 0)], RecentFolders.Remove(list, @"c:\PROJEKT\"));
-        Assert.Equal(list, RecentFolders.Remove(list, @"C:\fehlt"));
-        Assert.Equal(list, RecentFolders.Remove(list, "relativ"));
-        Assert.Empty(RecentFolders.Remove([], @"C:\a"));
-        Assert.Equal(4, list.Count);   // die Eingabe bleibt, wie sie war
     }
 
     [Fact]

@@ -1,7 +1,8 @@
 // CentralStateThrottle.cs – wie oft die Zentrale ihren Stand an die Seite schickt und central-quota.json schreibt
-// Stand: 2026-11-22
+// Stand: 2026-12-22
 using System.Text;
 using ClaudeCockpit.Core.Bridge;
+using ClaudeCockpit.Core.StartPage;
 
 namespace ClaudeCockpit.Core.Central;
 
@@ -101,6 +102,18 @@ public sealed class CentralStateThrottle
     {
         ArgumentNullException.ThrowIfNull(stateKey);
         return stateKey + "folder\n" + Field(folder);   // eine Zeile beginnt nie mit „folder“ (Längen bzw. „-;“ vorweg)
+    }
+
+    /// <summary>Schlüssel samt ausgeblendeten Projekten: Aus- und Einblenden ist ein
+    /// Zustandswechsel, die Liste soll dem Klick binnen 250 ms folgen.</summary>
+    public static string WithHidden(string stateKey, IReadOnlyList<HiddenProject> hidden)
+    {
+        ArgumentNullException.ThrowIfNull(stateKey);
+        ArgumentNullException.ThrowIfNull(hidden);
+        var sb = new StringBuilder(stateKey).Append("hidden\n");
+        foreach (var project in hidden)
+            sb.Append(Field(project.Path)).Append(project.HiddenAt.UtcTicks).Append('\n');
+        return sb.ToString();
     }
 
     private static string Field(string? value) =>

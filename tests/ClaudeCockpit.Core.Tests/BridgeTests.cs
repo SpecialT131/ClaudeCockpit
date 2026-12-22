@@ -1,5 +1,5 @@
 // BridgeTests.cs
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -165,7 +165,7 @@ public sealed partial class BridgeTests
     public void Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll()   // eine Tabelle der Namen (WebMessageParser)
     {
         var types = MessageTypes();
-        Assert.Equal(145, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
+        Assert.Equal(146, types.Count);   // kommt ein Typ hinzu, gehört er in TypeName und hierher
         foreach (var type in types)
         {
             var name = NameOf(type);
@@ -233,7 +233,7 @@ public sealed partial class BridgeTests
         // Jeder Typ der Liste existiert (Tippfehler in der Liste fielen sonst nicht auf).
         var names = MessageTypes().Select(NameOf).ToHashSet();
         foreach (var n in AgentWindowAccepted) Assert.Contains(n, names);
-        Assert.Equal(145, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
+        Assert.Equal(146, names.Count);   // ein neuer Typ lässt Typname_jeder_Nachricht_ist_der_aus_dem_Protokoll und diesen Test scheitern
     }
 
     [Fact]
@@ -728,7 +728,7 @@ public sealed partial class BridgeTests
         "central-select" => [("scope", "\"all\"")],
         "central-front" => [("pid", "4711")],
         "central-resume" or "central-copy-id" or "central-messages" => [("sessionId", "\"0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e\"")],
-        "central-new" or "central-continue-last" or "central-forget" or "central-reveal" => [("cwd", APath)],
+        "central-new" or "central-continue-last" or "central-hide" or "central-unhide" or "central-reveal" => [("cwd", APath)],
         "central-attach" => [("backgroundId", "\"ab12cd34\""), ("cwd", APath)],
         "central-prefs" => [("listMode", "\"project\""), ("period", "\"30d\""), ("onlyActive", "false")],
         // Nachrichten des Rahmens (central-side-front, central-side-end, frame-release, frame-request ohne Pflichtfeld).

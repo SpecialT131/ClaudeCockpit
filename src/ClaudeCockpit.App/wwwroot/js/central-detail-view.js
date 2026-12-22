@@ -3,11 +3,11 @@
 // Zweck: macht aus Auswahl und Stand die Ansicht der Detailseite – nur Daten, ohne DOM und ohne Uhr (now und tz kommen vom
 //        Aufrufer). central-detail.js zeichnet sie blockweise und reicht jeden Namen dieses Moduls unverändert
 //        weiter (export … from); die Rahmenlogik steht in central-side.js.
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 import { formatTokens } from './usage-format.js';
 import {
-  contextView, filterCentralRows, filterFolders, folderNames, formatState, frameLage, groupByProject, longWhenText, projectName,
+  contextView, filterCentralRows, filterFolders, folderKey, folderNames, formatState, frameLage, groupByProject, longWhenText, projectName,
   sessionTitle, sideView, sortSessions, stateChip, whenText,
 } from './central-format.js';
 import { listEmptyView } from './central-list.js';
@@ -26,7 +26,7 @@ import { centralTalksTexts } from './texts/central-talks.js';
 
 /** Symbole der Detailseite. */
 export const DETAIL_ICONS = Object.freeze({
-  front: '\uE7C4', play: '\uE768', add: '\uE710', history: '\uE81C', explorer: '\uE838', copy: '\uE8C8', remove: '\uE74D',
+  front: '\uE7C4', play: '\uE768', add: '\uE710', history: '\uE81C', explorer: '\uE838', copy: '\uE8C8', hide: '\uED1A', unhide: '\uE890',
   folder: '\uE8B7', all: '\uE8A9', more: '\uE712', info: '\uE946', warn: '\uE7BA', error: '\uEA39', check: '\uE73E',
   link: '\uE71B', background: '\uE81E', terminal: '\uE756', ended: '\uE71A', waiting: '\uEA8F', refresh: '\uE72C',
   down: '\uE70D', right: '\uE76C',
@@ -264,14 +264,26 @@ function newFirst(project, latest) {
     || (!!latest && latest.endHint === 'no-conversation');
 }
 
+/**
+ * „Projekt ausblenden“ bzw. an einem ausgeblendeten „Wieder einblenden“; ohne Ordner null. Bei offener
+ * Sitzung gesperrt mit Grund: sie holte das Projekt sofort zurück.
+ */
+export function visibilityAction(project) {
+  const p = project && typeof project === 'object' ? project : {};
+  if (!isText(p.cwd)) return null;
+  const fields = { cwd: p.cwd };
+  if (p.hidden === true) return action('unhide', D.actions.unhide, I.unhide, { message: { type: 'central-unhide', fields } });
+  return action('hide', D.actions.hide, I.hide, { reason: p.open === true ? D.actions.hideOpen : null, message: { type: 'central-hide', fields } });
+}
+
 /** Aktionen eines Projekts (6.7). */
 export function projectActions(project, latest, { canStart = true } = {}) {
   const p = project && typeof project === 'object' ? project : {};
   const cwd = isText(p.cwd) ? p.cwd : null;
   const noStart = canStart === false ? NO_CLAUDE_REASON : null;
+  const visibility = visibilityAction(p);
   if (p.exists === false) {
-    const list = [];
-    if (p.inList) list.push(action('forget', D.actions.forget, I.remove, { message: { type: 'central-forget', fields: { cwd } } }));
+    const list = visibility ? [visibility] : [];
     list.push(action('open-folder', D.actions.openFolder, I.add, { reason: noStart, message: { type: 'central-open-folder', fields: {} } }));
     return list;
   }
@@ -280,7 +292,7 @@ export function projectActions(project, latest, { canStart = true } = {}) {
   const neu = action('new', D.actions.newSession, I.add, { start: true, reason: noStart, message: { type: 'central-new', fields: { cwd } } });
   const list = newFirst(p, latest) ? [{ ...neu, primary: true }, cont] : [{ ...cont, primary: true }, neu];
   list.push(action('reveal', L.runs.actionExplorer, I.explorer, { message: { type: 'central-reveal', fields: { cwd } } }));
-  if (p.inList) list.push(action('more', D.actions.more, I.more, { menu: true }));
+  if (visibility) list.push(action('more', D.actions.more, I.more, { menu: true }));
   return list;
 }
 
@@ -329,10 +341,11 @@ export function rowMenuItems(info, { canStart = true, latest = null, frame = nul
       items.push({ kind: 'separator' });
       add(list.find(a => a.act === 'reveal'));
     }
-    if (info.project.inList) {
+    const visibility = visibilityAction(info.project);
+    if (visibility) {
       if (items.length > 0) items.push({ kind: 'separator' });
-      add(action('forget', D.actions.forget, I.remove, { message: { type: 'central-forget', fields: { cwd: info.project.cwd } } }),
-        D.actions.hintDelete, 'Delete');
+      if (visibility.act === 'hide') add(visibility, D.actions.hintDelete, 'Delete');
+      else add(visibility);
     }
   }
   return { items, actions };
@@ -521,8 +534,10 @@ function projectView(p, ctx, stale = false) {
 }
 
 function allView(ctx) {
-  const rows = filterCentralRows(ctx.sessions, ctx.filter, ctx.now, ctx.tz);
-  const projects = groupByProject(rows, filterFolders(ctx.folders, ctx.filter), ctx.now, { selected: ctx.selected, tz: ctx.tz })
+  const shown = path => !ctx.hiddenKeys.has(folderKey(path));
+  const sessions = ctx.sessions.filter(s => shown(s?.cwd));
+  const rows = filterCentralRows(sessions, ctx.filter, ctx.now, ctx.tz);
+  const projects = groupByProject(rows, filterFolders(ctx.folders.filter(f => shown(f?.path)), ctx.filter), ctx.now, { selected: ctx.selected, tz: ctx.tz })
     .filter(p => !p.unknown).length;
   const period = ctx.filter && Object.prototype.hasOwnProperty.call(PERIOD_WORDS, ctx.filter.period) ? ctx.filter.period : 'all';
   const names = folderNames(ctx.folders);
@@ -536,13 +551,16 @@ function allView(ctx) {
   ].map(([cls, title, limit]) => ({ title, table: table(`all:${cls}`, by(cls), { project: true, limit, names, showAll: ctx.showAll, frame: ctx.frame },
     ctx.now, ctx.tz) }))
     .filter(g => g.table.total > 0);
+  // Nur ausgeblendete Sitzungen und kein Filter, der etwas wegnimmt: kein leerer Satz (wie die Liste).
+  const onlyHidden = sessions.length === 0 && ctx.sessions.length > 0 && ctx.filter.onlyActive !== true
+    && !(typeof ctx.filter.query === 'string' && ctx.filter.query.trim() !== '');
   return {
     kind: 'all', key: 'all', title: L.list.allProjects,
     chips: [{ text: D.groups.projectCount({ n: projects }) },
       { text: `${L.list.sessionCount({ n: rows.length })} ${PERIOD_WORDS[period]}` }],
     actions: [action('open-folder', D.actions.openFolder, I.add, { primary: true, reason: ctx.canStart === false ? NO_CLAUDE_REASON : null,
       message: { type: 'central-open-folder', fields: {} } })],
-    groups, empty: groups.length === 0 ? emptyView({ shown: 0, total: ctx.sessions.length, filter: ctx.filter }) : null,
+    groups, empty: groups.length === 0 && !onlyHidden ? emptyView({ shown: 0, total: ctx.sessions.length, filter: ctx.filter }) : null,
     tasks: tasksDigest(ctx.tasks, tasksScope('all'), ctx.now), // Kurzform „Aufgaben“ über alle Aufgaben (4.14)
     artifacts: digestOf(ctx, 'all'), // Kurzform „Artefakte“ über alle Projekte, mit Projekt je Zeile
   };
@@ -559,7 +577,7 @@ export function buildDetailView(selection, ctx) {
     artifacts: c.artifacts && typeof c.artifacts === 'object' ? c.artifacts : null,
     stats: c.stats && typeof c.stats === 'object' ? c.stats : null,
     talk: c.talk && typeof c.talk === 'object' && c.talk.hit && typeof c.talk.hit === 'object' ? c.talk : null,
-    runs: Array.isArray(c.runs) ? c.runs : [],
+    runs: Array.isArray(c.runs) ? c.runs : [], hiddenKeys: c.hiddenKeys instanceof Map ? c.hiddenKeys : new Map(),
   };
   if (c.loaded !== true) return { kind: 'loading', key: 'loading' };
   if (selection === 'side') {

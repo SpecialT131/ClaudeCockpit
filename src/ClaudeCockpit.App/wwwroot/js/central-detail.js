@@ -1,5 +1,5 @@
 // central-detail.js – Detailseite der Zentrale: Sitzung, Projekt, „Alle Projekte“, Willkommen, Laden
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 import { dropAttr, el, onPress, placeInOrder, setAttr, setClass, setHidden, setText } from './dom.js';
 import { branchIcon } from './icons.js';
@@ -18,7 +18,7 @@ const L = centralListTexts;
 export {
   DETAIL_ICONS, ELSEWHERE_REASON, NO_FOLDER_REASON, NO_BACKGROUND_REASON, ATTACH_HINT, NO_FOLDER_TEXT, TABLE_LIMIT, RECENT_LIMIT,
   LOG_CLAMP_LINES, LOG_LINE_CHARS, sessionActions, sessionCallout, sessionChips, sessionFigures, sessionFacts, logLines,
-  latestSession, projectActions, projectCallout, rowMenuItems, emptyView, buildDetailView,
+  latestSession, projectActions, projectCallout, visibilityAction, rowMenuItems, emptyView, buildDetailView,
 } from './central-detail-view.js';
 
 const I = DETAIL_ICONS;

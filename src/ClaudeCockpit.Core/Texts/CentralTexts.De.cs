@@ -1,5 +1,5 @@
 // CentralTexts.De.cs – deutsche Texte der Zentrale im Kern (wörtlich aus HostTexts, Stand main)
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Git;
 
@@ -9,6 +9,10 @@ internal sealed class CentralTextsDe : CentralTexts
 {
     public override string CentralPrefsNotSaved(string reason) =>
         $"Die Ansicht der Zentrale wurde nicht gespeichert ({reason}).";
+
+    public override string HideFailed => "Das Projekt ließ sich nicht ausblenden. Bitte gleich noch einmal versuchen.";
+
+    public override string UnhideFailed => "Das Projekt ließ sich nicht einblenden. Bitte gleich noch einmal versuchen.";
 
     public override string PrereqClaudeMissing => "Claude Code installieren, danach „Erneut prüfen“.";
 

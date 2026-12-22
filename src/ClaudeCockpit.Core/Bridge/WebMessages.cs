@@ -5,7 +5,7 @@
 //        agent-window-open und agent-window-target tragen optional bzw. immer „frame“ (null oder „background“).
 //        Terminalbezogene Nachrichten tragen die Terminal-Kennung `term`.
 //        Die Link-Regeln stehen in UrlPolicy.cs.
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.Agents;
@@ -476,8 +476,12 @@ public sealed record CentralOpenFolderMessage : WebMessage;
 /// <c>drop-files</c>); der erste vorhandene Ordner zählt. Ohne Felder – einen Pfad aus der Seite gibt es nicht.</summary>
 public sealed record CentralDropFolderMessage : WebMessage;
 
-/// <summary>Ordner <paramref name="Cwd"/> aus der Ordnerliste entfernen.</summary>
-public sealed record CentralForgetMessage(string Cwd) : WebMessage;
+/// <summary>„Projekt ausblenden“: das Projekt <paramref name="Cwd"/> verschwindet aus Liste, Übersicht und Sprungliste, bis
+/// dort wieder gearbeitet wird; den Zeitpunkt setzt der Host.</summary>
+public sealed record CentralHideMessage(string Cwd) : WebMessage;
+
+/// <summary>„Wieder einblenden“: das Projekt <paramref name="Cwd"/> steht wieder in der Liste.</summary>
+public sealed record CentralUnhideMessage(string Cwd) : WebMessage;
 
 /// <summary>„📁 Explorer“: Ordner <paramref name="Cwd"/> im Explorer zeigen.</summary>
 public sealed record CentralRevealMessage(string Cwd) : WebMessage;
@@ -679,7 +683,8 @@ public sealed record CentralReading(int Done, int Total, int? Percent, bool Paus
 public sealed record CentralSelection(string Scope, string? Key, string? Branch);
 
 /// <summary>Ganzer Stand der Zentrale für <c>central-state</c>. <paramref name="Agents"/>
-/// genau einer der <see cref="CentralAgentsStates"/>.</summary>
+/// genau einer der <see cref="CentralAgentsStates"/>; <paramref name="Hidden"/> = ausgeblendete Projekte mit Zeitpunkt (null =
+/// keine).</summary>
 public sealed record CentralStateView(
     string Version,
     IReadOnlyList<CentralRowView> Sessions,
@@ -690,7 +695,8 @@ public sealed record CentralStateView(
     CentralReading? Reading,
     string Agents,
     CentralSelection? Selected,
-    CentralFrameView? Frame = null);
+    CentralFrameView? Frame = null,
+    IReadOnlyList<HiddenProject>? Hidden = null);
 
 /// <summary>Ein Eintrag von „Letzte Nachrichten“: <paramref name="Role"/> genau
 /// <see cref="CentralMessageRoles"/>, <paramref name="Text"/> Markdown aus Claudes Protokoll (die Seite baut es über die
@@ -1014,7 +1020,8 @@ public static partial class WebMessageParser
             CentralAttachMessage => "central-attach",
             CentralOpenFolderMessage => "central-open-folder",
             CentralDropFolderMessage => "central-drop-folder",
-            CentralForgetMessage => "central-forget",
+            CentralHideMessage => "central-hide",
+            CentralUnhideMessage => "central-unhide",
             CentralRevealMessage => "central-reveal",
             CentralCopyIdMessage => "central-copy-id",
             CentralMessagesRequest => "central-messages",
@@ -1484,7 +1491,8 @@ public static partial class WebMessageParser
             : null,
         "central-open-folder" => new CentralOpenFolderMessage(),
         "central-drop-folder" => new CentralDropFolderMessage(),
-        "central-forget" => ReadPathField(m, "cwd") is { } forgetCwd ? new CentralForgetMessage(forgetCwd) : null,
+        "central-hide" => ReadPathField(m, "cwd") is { } hideCwd ? new CentralHideMessage(hideCwd) : null,
+        "central-unhide" => ReadPathField(m, "cwd") is { } unhideCwd ? new CentralUnhideMessage(unhideCwd) : null,
         "central-reveal" => ReadPathField(m, "cwd") is { } revealCwd ? new CentralRevealMessage(revealCwd) : null,
         "central-copy-id" => ReadSessionId(m) is { } copyId ? new CentralCopyIdMessage(copyId) : null,
         "central-messages" => ReadSessionId(m) is { } messagesId ? new CentralMessagesRequest(messagesId) : null,
@@ -2713,6 +2721,7 @@ public static string BannerClear(string scope) => Serialize(new { type = "banner
             agents = state.Agents,
             selected = state.Selected is { } s ? new { scope = s.Scope, key = s.Key, branch = s.Branch } : null,
             frame,   // { maxColumns, columns } oder null
+            hidden = (state.Hidden ?? []).Select(p => new { path = p.Path, hiddenAt = IsoTime.Format(p.HiddenAt) }),
         });
     }
 

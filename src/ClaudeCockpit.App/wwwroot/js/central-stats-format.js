@@ -4,7 +4,7 @@
 //        Ranglisten, die Reihenfolge, die Zahlenformen, die leeren Zustände, die Kennzahlen der Sitzungsseite und den Wortlaut.
 //        central-stats.js und central-stats-view.js und die Sitzungsseite bauen daraus; JsTests prüfen die Regeln
 //        (CentralStatsFormatTests).
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 
 import { artifactsScope } from './central-artifacts-format.js';
 import { talkPeriod } from './central-talks-format.js';
@@ -620,7 +620,7 @@ export function statsView(state, scope, ctx = {}) {
     if (firstPass) {
       const counted = new Set(data.sessions.map(s => s.folder));
       for (const [fk, p] of band) {
-        if (counted.has(fk)) continue;
+        if (counted.has(fk) || p.onlyHidden === true) continue; // nur noch in der Liste der Ausgeblendeten: nichts zu zählen
         pending++;
         rows.push(exactRow(`p:${fk}`, isText(p.name) ? p.name : folderName(p.cwd) || fk, newAcc(), bezug, {
           path: isText(p.cwd) ? p.cwd : null, pending: true, missing: p.exists === false, sessions: 0,

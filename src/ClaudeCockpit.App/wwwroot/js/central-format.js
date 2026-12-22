@@ -1,5 +1,5 @@
 // central-format.js – reine Aufbereitung der Zeilen der Zentrale
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 import { barLevel, toMs } from './usage-format.js';
 import { formatDate, formatDateShort, formatDayMonth, formatTime, weekdayShort } from './format.js';
@@ -315,13 +315,13 @@ export function sortSessions(rows) {
 }
 
 function newProject(key, path, index) {
-  return { key: `p:${key}`, cwd: path, name: folderName(path), branch: null, exists: true, inList: false, lastUsed: null,
-    last: null, lastMs: null, when: '', waiting: 0, running: 0, unknown: false, sessions: [], index };
+  return { key: `p:${key}`, cwd: path, name: folderName(path), branch: null, exists: true, lastUsed: null,
+    last: null, lastMs: null, when: '', waiting: 0, running: 0, unknown: false, hidden: false, open: false, sessions: [], index };
 }
 
 /** Projekte aus Zeilen und Ordnerliste (Regeln im Kopf). */
 export function groupByProject(rows, recent, now, options = {}) {
-  const { selected = null, tz, runs = null } = options && typeof options === 'object' ? options : {};
+  const { selected = null, tz, runs = null, hiddenKeys = null, openKeys = null } = options && typeof options === 'object' ? options : {};
   const withRuns = Array.isArray(runs);
   const projects = new Map();
   const orphans = [];
@@ -333,7 +333,6 @@ export function groupByProject(rows, recent, now, options = {}) {
     if (isText(f.name)) p.name = f.name;
     p.branch = isText(f.branch) ? f.branch : null;
     p.exists = f.exists !== false;
-    p.inList = true;
     p.lastUsed = isText(f.lastUsed) && toMs(f.lastUsed) !== null ? f.lastUsed : null;
     projects.set(key, p);
   }
@@ -366,9 +365,22 @@ export function groupByProject(rows, recent, now, options = {}) {
       p.runs.push(run);
     }
   }
+  if (hiddenKeys instanceof Map) {
+    for (const [key, path] of hiddenKeys) {
+      let p = projects.get(key);
+      if (!p) {
+        p = newProject(key, path, projects.size);
+        p.onlyHidden = true;
+        if (withRuns) p.runs = [];
+        projects.set(key, p);
+      }
+      p.hidden = true;
+    }
+  }
   const branchKey = selectedFolder(selected, rows);
   const list = [];
   for (const [key, p] of projects) {
+    p.open = openKeys instanceof Set && openKeys.has(key);
     p.sessions = sortSessions(p.sessions);
     let latest = null;
     for (const s of p.sessions) {
@@ -403,8 +415,8 @@ export function groupByProject(rows, recent, now, options = {}) {
       if (ms !== null && (lastMs === null || ms > lastMs)) lastMs = ms;
     }
     const last = lastMs === null ? null : new Date(lastMs).toISOString();
-    list.push({ key: 'unknown', cwd: null, name: UNKNOWN_FOLDER, branch: null, exists: true, inList: false, last, lastMs,
-      when: rowTime(last, now, tz), waiting: 0, running: 0, unknown: true, sessions });
+    list.push({ key: 'unknown', cwd: null, name: UNKNOWN_FOLDER, branch: null, exists: true, last, lastMs,
+      when: rowTime(last, now, tz), waiting: 0, running: 0, unknown: true, hidden: false, open: false, sessions });
   }
   return list;
 }

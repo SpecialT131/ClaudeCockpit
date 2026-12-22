@@ -1,5 +1,5 @@
 // CentralModulesTests.cs – Tests für die ausgelagerten reinen Bausteine der Zentrale
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 using System.Text.RegularExpressions;
 using Jint;
 using Jint.Runtime;
@@ -16,7 +16,7 @@ public sealed class CentralModulesTests
     [
         "DETAIL_ICONS", "ELSEWHERE_REASON", "NO_FOLDER_REASON", "NO_BACKGROUND_REASON", "ATTACH_HINT", "NO_FOLDER_TEXT", "TABLE_LIMIT",
         "RECENT_LIMIT", "LOG_CLAMP_LINES", "LOG_LINE_CHARS", "sessionActions", "sessionCallout", "sessionChips", "sessionFigures",
-        "sessionFacts", "logLines", "latestSession", "projectActions", "projectCallout", "rowMenuItems", "emptyView", "buildDetailView",
+        "sessionFacts", "logLines", "latestSession", "projectActions", "projectCallout", "visibilityAction", "rowMenuItems", "emptyView", "buildDetailView",
     ];
 
     /// <summary>Exporte von central-page.js vor dem Auslagern: genau diese, nicht mehr und nicht weniger.</summary>
@@ -268,6 +268,30 @@ public sealed class CentralModulesTests
         }
     }
 
+    [Fact]
+    public void Uebersicht_ohne_ausgeblendete_Projekte() =>
+        JsModule.Load(TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), "central-detail-view.js").Check("""
+            const NOW = Date.UTC(2026, 11, 22, 10, 10);
+            const ALPHA = 'C:\\Projekte\\Alpha', BETA = 'D:\\Beta', GAMMA = 'E:\\Gamma';
+            const row = (id, cwd) => ({ sessionId: id, source: 'past', open: 'notOpen', state: 'ended', cwd, title: id, model: null, effort: null,
+              lastActivity: '2026-12-22T09:00:00Z', waitingFor: null, pid: null, context: null, backgroundId: null, endHint: null, attached: false });
+            const base = { loaded: true, sessions: [row('a1', ALPHA), row('b1', BETA), row('b2', 'd:/beta/')], now: NOW, runs: [], filter: { period: 'all' },
+              folders: [{ path: GAMMA, name: 'Gamma', branch: null, lastUsed: '2026-12-01T09:00:00Z', exists: true }] };
+            const seen = f => {
+              const v = buildDetailView('all', { ...base, ...f });
+              return [v.chips.map(c => c.text), v.groups.map(g => [g.table.total, g.table.rows.map(r => r.key)]), v.empty && v.empty.title];
+            };
+            eq(seen({}), [['3 Projekte', '3 Sitzungen insgesamt'], [[3, ['s:a1', 's:b1', 's:b2']]], null], 'ohne Ausgeblendete');
+            const hiddenKeys = new Map([['d:\\beta', BETA], ['e:\\gamma', GAMMA]]);
+            eq(seen({ hiddenKeys }), [['1 Projekt', '1 Sitzung insgesamt'], [[1, ['s:a1']]], null], 'Projekte, Sitzungen und Tabellen ohne sie');
+            const every = new Map([...hiddenKeys, ['c:\\projekte\\alpha', ALPHA]]);
+            eq(seen({ hiddenKeys: every }), [['0 Projekte', '0 Sitzungen insgesamt'], [], null], 'nur Ausgeblendetes: nicht „Noch keine Sitzungen.“');
+            const onlyActive = buildDetailView('all', { ...base, hiddenKeys: every, filter: { period: 'all', onlyActive: true } });
+            eq(onlyActive.empty !== null, true, 'mit „Nur aktive“ der Satz dazu');
+            const beta = buildDetailView('p:d:\\beta', { ...base, hiddenKeys });
+            eq([beta.kind, beta.table.total], ['project', 2], 'die Seite des ausgeblendeten Projekts zeigt alles');
+            """);
+
     private const string EnglishQuery = "?lang=en&dec=.&grp=%2C&dord=mdy&dsep=%2F&dpad=0&mpad=0&y4=1&clock=12&hpad=0&am=AM&pm=PM";
 
     private static void CheckDetailEn(string body) =>
@@ -298,9 +322,9 @@ public sealed class CentralModulesTests
         eq(acts(row({ sessionId: 'pid:9', source: 'cockpit', endedCockpit: true })).primary.label, 'New session', 'Neue Sitzung');
         const front = acts(row({ source: 'cockpit', open: 'inCockpit', state: 'idle', pid: 4711 }));
         eq(front.primary.label, 'Bring Cockpit to front', 'Cockpit nach vorn');
-        const project = projectActions({ cwd: 'C:\\Projects\\Alpha', exists: true, inList: true, sessions: [row({})] }, row({}), { canStart: true });
+        const project = projectActions({ cwd: 'C:\\Projects\\Alpha', exists: true, sessions: [row({})] }, row({}), { canStart: true });
         eq(project.map(a => a.label), ['Resume last', 'New session', 'Show in Explorer', 'More actions'], 'Aktionen eines Projekts');
-        eq(projectActions({ cwd: 'E:\\Gamma', exists: false, inList: true }, null, {}).map(a => a.label), ['Remove from folder list', 'Open folder…'], 'fehlender Ordner');
+        eq(projectActions({ cwd: 'E:\\Gamma', exists: false }, null, {}).map(a => a.label), ['Hide project', 'Open folder…'], 'fehlender Ordner');
         const callouts = [sessionCallout(row({ open: 'gone', source: 'background', backgroundId: 'bg1' })), sessionCallout(row({ cwd: null })),
           sessionCallout(row({ attached: true, source: 'background', open: 'backgroundRunning' })),
           sessionCallout(row({ source: 'terminal', open: 'elsewhere', state: 'waiting' })), sessionCallout(row({ source: 'background', open: 'backgroundRunning' })),
@@ -322,8 +346,8 @@ public sealed class CentralModulesTests
         eq(facts.map(f => f.label), ['Folder', 'Branch', 'Last active', 'ID', 'Source'], 'Fakten');
         eq(facts[4].value, 'another program', 'Quelle');
         eq(emptyView({ shown: 0, total: 0, project: true }).title, 'No session in this folder yet. "New session" starts the first one.', 'leeres Projekt');
-        const menu = rowMenuItems({ kind: 'project', project: { cwd: 'C:\\Projects\\Alpha', exists: true, inList: true, sessions: [] } }, {});
-        eq(menu.items.filter(i => i.id).map(i => [i.label, i.hint]).slice(-1), [['Remove from folder list', 'Del']], 'Menü: Hinweis Del');
+        const menu = rowMenuItems({ kind: 'project', project: { cwd: 'C:\\Projects\\Alpha', exists: true, sessions: [] } }, {});
+        eq(menu.items.filter(i => i.id).map(i => [i.label, i.hint]).slice(-1), [['Hide project', 'Del']], 'Menü: Hinweis Del');
         eq(strings([chips, figures, facts, menu.items]).filter(de), [], 'kein deutsches Zeichen in Chips, Kennzahlen, Fakten und Menü');
         const all = buildDetailView('all', { loaded: true, sessions: [row({ source: 'cockpit', open: 'inCockpit', state: 'waiting', pid: 4711, waitingFor: 'permission' })],
           folders: [], now: NOW, runs: [], filter: { period: 'all' } });

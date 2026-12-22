@@ -2,7 +2,7 @@
 // Zweck: verdrahtet die Bausteine der Zentrale mit der Bridge: Liste (central-list.js), Detailseite (central-detail.js),
 //        Startteile (central-start.js), Menüs (context-menu.js, settings-menu.js) und Hinweise (banner-bar.js). Schickt nur
 //        Nachrichten, die die Tür der Zentrale annimmt (CentralMessages.Accepts); nichts erreicht Claude.
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 
 import { dropAttr, el, onPress, setAttr, setHidden, setText } from './dom.js';
 import { createBannerBar } from './banner-bar.js';
@@ -19,7 +19,8 @@ import { hintById, GUIDE_AREA_NAMES } from './guide-hints.js';
 import { createDetailMarkdown, createDetailMarkdownDom } from './detail-markdown.js';
 import { filterCentralRows, folderKey, folderNames, frameLage, groupByProject, sideView, whenText } from './central-format.js';
 import { createCentralList, createSelectRelay, sessionKey } from './central-list.js';
-import { buildDetailView, createCentralDetail, latestSession, rowMenuItems, sessionActions } from './central-detail.js';
+import { buildDetailView, createCentralDetail, latestSession, rowMenuItems, sessionActions, visibilityAction } from './central-detail.js';
+import { knownRuns, projectVisibility } from './central-hidden.js';
 import { RUNS_TEXTS, mergeTaskRuns } from './central-runs.js';
 import {
   ANNOUNCE_MS, SIDE_START_WAIT_MS, FRAME_SCOPE, createFrameBounds, createSideAnswers, leaveSideTarget, rowTarget,
@@ -60,7 +61,7 @@ export const COPIED_MS = 2000;
 const ICON = Object.freeze({ refresh: '\uE72C', warn: '\uE7BA', down: '\uE70D', right: '\uE76C', check: '\uE73E', info: '\uE946',
   error: '\uEA39', close: '\uE711' });
 const START_ACTS = new Set(['resume', 'attach', 'new', 'continue-last', 'run-continue']);
-const SEND_ACTS = new Set(['front', 'reveal', 'release', 'reframe', 'side-front']); // „forget“ und „open-folder“ haben eigene Wege
+const SEND_ACTS = new Set(['front', 'reveal', 'release', 'reframe', 'side-front', 'unhide']); // „hide“ und „open-folder“ haben eigene Wege
 const SIDE_ACTS = new Set(['side-add', 'side-remove', 'side-toggle']);
 /** Knöpfe, die eine ruhende Sitzung im Rahmen starten: „Startet …“ gilt für jede ihrer Formen. */
 const SIDE_START_IDS = ['side', 'side-add', 'side-toggle'];
@@ -112,7 +113,7 @@ export function createCentralPage({
   let query = '';
   // taskRuns: Läufe aus central-task-runs (undefined bis zur ersten Liste: dann keine Gruppe „Aufgaben“), taskRunsError „unreadable“ oder null.
   let data = { loaded: false, sessions: [], folders: [], prerequisites: [], canStart: true, quota: null, reading: null, agents: 'pending', selected: null,
-    frame: null, taskRuns: undefined, taskRunsError: null };
+    frame: null, hidden: [], taskRuns: undefined, taskRunsError: null };
   // Gezeigter Bereich: ein Klick holt nur im Bereich „Sitzungen“ ein Cockpit nach vorn (F3 a).
   let area = 'sessions';
   let confirmedKey = 'all'; // Auswahl des zuletzt gesendeten central-select (Ordner des Hosts für den Bereich „Dateien“)
@@ -135,6 +136,7 @@ export function createCentralPage({
   const showAll = new Set();
   let remembered = null; // zuletzt bekannter Stand der Auswahl: { key, row } bzw. { key, project }
   let projectsCache = null; // { data, merged, list }: groupByProject je Stand nur einmal
+  let visibilityCache = null; // { data, merged, value }: ausgeblendete Projekte und solche mit offener Sitzung
   let mergedCache = null; // { data, tasks, value }: mergeTaskRuns je Stand und tasks-state nur einmal
   let areaCache = null; // { data, run, list }: Sitzungen der Bereiche mit der Sitzung des gewählten Laufs
   let agentsNote = { sig: null, node: null };
@@ -253,7 +255,7 @@ export function createCentralPage({
       || (!!prereqZone && prereqZone.hidden !== true && (prereqZone.childNodes ?? prereqZone.children ?? []).length > 0)
       || (!!dropZone && dropZone.hidden !== true),
     isActive: guideShown,
-    hasProjects: () => data.loaded && projects().length > 0,
+    hasProjects: () => data.loaded && anyShown(),
     fallbackFocus: () => fallbackFocus(),
     announce: text => {
       if (!guideLive) return;
@@ -264,7 +266,7 @@ export function createCentralPage({
   const guideDialog = createGuideDialog({
     doc, send, guide, win: 'central',
     visible: id => {
-      if (id === 'central.scope') return data.loaded && projects().length > 0;
+      if (id === 'central.scope') return data.loaded && anyShown();
       if (id === 'central.resume') return area === 'sessions' && selection.startsWith('s:') ? true : { reason: 'needsSession' };
       const tab = Object.keys(GUIDE_AREA_HINTS).find(k => GUIDE_AREA_HINTS[k] === id);
       if (tab) return area === tab ? true : { reason: 'needsTab', tab: GUIDE_AREA_NAMES[tab] };
@@ -410,8 +412,8 @@ export function createCentralPage({
         if (a) runAction(a, key);
       } }, spec => rowMenu.open(spec));
     },
-    onForget: (key, info) => {
-      if (info.project && info.project.cwd) forget(key, info.project.cwd);
+    onHide: (key, info) => {
+      if (info.project && info.project.cwd) hide(info.project.cwd);
     },
     onEmptyAction: id => emptyAction(id),
     held: () => hold.held(),
@@ -454,14 +456,14 @@ export function createCentralPage({
         return;
       }
       if (a.act === 'more') {
-        const project = projectOf(selection);
-        if (!project || !project.inList) return;
-        // „Weitere Aktionen“ (6.7): nur „Aus der Ordnerliste entfernen“ (Tastenhinweis „Entf“ wie in der Liste).
-        const item = { act: 'forget', reason: null, message: { type: 'central-forget', fields: { cwd: project.cwd } } };
-        rowMenu.open({ items: [{ id: 'forget', label: centralDetailTexts.actions.forget, hint: centralDetailTexts.actions.hintDelete, shortcut: 'Delete' }], anchor: node,
+        // „Weitere Aktionen“ (6.7): „Projekt ausblenden“ (Tastenhinweis „Entf“ wie in der Liste) bzw. „Wieder einblenden“.
+        const item = visibilityAction(projectOf(selection));
+        if (!item) return;
+        const key = item.act === 'hide' ? { hint: centralDetailTexts.actions.hintDelete, shortcut: 'Delete' } : {};
+        rowMenu.open({ items: [{ id: item.act, label: item.label, disabled: item.reason !== null, title: item.reason ?? '', ...key }], anchor: node,
           opener: node, point: null, via: ev && ev.type === 'keydown' ? 'keyboard' : 'pointer', key: ev && ev.type === 'keydown' ? ev : null,
           restore: node, onChoose: id => {
-            if (id === 'forget') runAction(item, selection);
+            if (id === item.act) runAction(item, selection);
           } });
         return;
       }
@@ -521,7 +523,7 @@ export function createCentralPage({
     log: (level, text) => (typeof bridge.log === 'function' ? bridge.log(level, text) : send('log', { level, text })),
     onEscape: () => { if (!list.focus()) fallbackFocus(); },
     onKey: ev => pageKey(ev),
-    onForget: cwd => forget(selection, cwd),
+    onHide: cwd => hide(cwd),
   });
   const editorChoice = createEditorChoice(byId('editor-choice'), { send, onClosed: () => { if (!files.focusTree()) fallbackFocus(); } });
 
@@ -713,12 +715,25 @@ export function createCentralPage({
     return list;
   }
 
-  /** Projekte des jetzigen Stands, je Stand nur einmal gruppiert (mit den Läufen: ein Projekt auch nur mit Läufen). */
+  /** Ausgeblendete Projekte und Projekte mit offener Sitzung (central-hidden.js), je Stand nur einmal; dieselbe Regel wie in der Liste. */
+  function visibility() {
+    const m = mergedRuns();
+    if (!visibilityCache || visibilityCache.data !== data || visibilityCache.merged !== m) {
+      visibilityCache = { data, merged: m, value: projectVisibility({ hidden: data.hidden, sessions: m ? m.sessions : data.sessions,
+        folders: data.folders, runs: m ? knownRuns(m.runs, data.taskRunsError) : null }) };
+    }
+    return visibilityCache.value;
+  }
+
+  /** Gibt es ein Projekt, das nicht ausgeblendet ist? (Hinweis „Alle Projekte“ der Anleitung) */
+  const anyShown = () => projects().some(p => !p.hidden);
+
+  /** Projekte des jetzigen Stands, auch ausgeblendete (hidden), je Stand nur einmal gruppiert (mit den Läufen: ein Projekt auch nur mit Läufen). */
   function projects() {
     const m = mergedRuns();
     if (!projectsCache || projectsCache.data !== data || projectsCache.merged !== m) {
       projectsCache = { data, merged: m, list: groupByProject(m ? m.sessions : data.sessions, data.folders, now(),
-        { selected: data.selected, runs: m ? m.runs : null }) };
+        { selected: data.selected, runs: m ? m.runs : null, ...visibility() }) };
     }
     return projectsCache.list;
   }
@@ -860,16 +875,28 @@ export function createCentralPage({
     for (const other of [...logOpen.keys()]) if (other !== id) logOpen.delete(other);
   }
 
-  /** „Aus der Ordnerliste entfernen“; war das Projekt gewählt, gilt danach „Alle Projekte“. */
-  function forget(key, cwd) {
-    send('central-forget', { cwd });
-    if (selection === key) {
-      setSelection('all');
-      remembered = null;
-      list.select('all', { focus: false });
-      relay.offer({ scope: 'all' }, { immediate: true });
-      drawDetail();
-    }
+  /** Ordnerschlüssel des gewählten Projekts bzw. des Projekts der gewählten Sitzung oder des gewählten Laufs, sonst null. */
+  function selectedFolderKey() {
+    if (selection.startsWith('p:')) return selection.slice(2);
+    if (!selection.startsWith('s:')) return null;
+    const m = mergedRuns();
+    const run = m ? m.runs.find(r => `s:${r.sessionId}` === selection) : null;
+    const row = data.sessions.find(s => `s:${s.sessionId}` === selection) ?? (remembered && remembered.key === selection ? remembered.row : null);
+    return folderKey(run ? run.folder : row ? row.cwd : null);
+  }
+
+  /**
+   * „Projekt ausblenden“; war das Projekt, eine seiner Sitzungen oder ein Lauf darin gewählt, gilt danach „Alle Projekte“. Den
+   * Tab-Halt lässt die Seite stehen: mit dem nächsten Stand rückt ihn die Liste auf die Nachbarzeile.
+   */
+  function hide(cwd) {
+    send('central-hide', { cwd });
+    if (selectedFolderKey() !== folderKey(cwd)) return;
+    setSelection('all');
+    remembered = null;
+    list.select('all', { keepFocus: true });
+    relay.offer({ scope: 'all' }, { immediate: true });
+    drawDetail();
   }
 
   function emptyAction(id) {
@@ -894,8 +921,8 @@ export function createCentralPage({
   function runAction(a, key) {
     if (!a || a.reason) return;
     if (typeof key === 'string' && key.startsWith('r:')) key = `s:${key.slice(2)}`; // Kontextmenü eines Laufs: dieselbe Zeile wie die Seite
-    if (a.act === 'forget') {
-      if (a.message && a.message.fields && a.message.fields.cwd) forget(key, a.message.fields.cwd);
+    if (a.act === 'hide') {
+      if (a.message && a.message.fields && a.message.fields.cwd) hide(a.message.fields.cwd);
       return;
     }
     if (a.act === 'open-folder') {
@@ -1050,7 +1077,7 @@ export function createCentralPage({
     // Ein gewähltes Projekt nimmt die Gruppen aus dem Cache.
     const merged = mergedRuns();
     const view = buildDetailView(selection, { ...data, sessions: merged ? merged.sessions : data.sessions, runs: merged ? merged.runs : [],
-      filter: filter(), now: now(), showAll, remembered, projects: data.loaded && selection.startsWith('p:') ? projects() : null, tasks: tasksArea.state(), artifacts: artifactsArea.state(),
+      hiddenKeys: visibility().hiddenKeys, filter: filter(), now: now(), showAll, remembered, projects: data.loaded && selection.startsWith('p:') ? projects() : null, tasks: tasksArea.state(), artifacts: artifactsArea.state(),
       stats: statsArea.state(), talk: talkPick && talkPick.key === selection ? talkPick : null });
     const id = selection.startsWith('s:') ? selection.slice(2) : '';
     const entry = view.kind === 'session' || view.kind === 'run' ? messages.get(id) ?? null : null;
@@ -1094,7 +1121,7 @@ export function createCentralPage({
     // Gruppe „Aufgaben“: die Läufe aus central-task-runs und die Aufgaben aus dem letzten tasks-state (Name, Zustand, „gibt es nicht mehr“).
     const tasksState = tasksArea.state();
     return { sessions: data.sessions, folders: data.folders, selected: data.selected, mode: prefs.current().listMode, filter: filter(), now: now(),
-      frame: data.frame, taskRuns: data.taskRuns, tasks: tasksState && Array.isArray(tasksState.tasks) ? tasksState.tasks : null };
+      frame: data.frame, hidden: data.hidden, taskRuns: data.taskRuns, taskRunsError: data.taskRunsError, tasks: tasksState && Array.isArray(tasksState.tasks) ? tasksState.tasks : null };
   }
 
   /**
@@ -1669,6 +1696,7 @@ export function createCentralPage({
       agents: typeof message.agents === 'string' ? message.agents : 'pending',
       selected: message.selected ?? null,
       frame: message.frame && typeof message.frame === 'object' ? message.frame : null,
+      hidden: Array.isArray(message.hidden) ? message.hidden : [],
       taskRuns: data.taskRuns, // kommt nur mit central-task-runs
       taskRunsError: data.taskRunsError,
     };
@@ -1696,7 +1724,7 @@ export function createCentralPage({
     drawVersion(message.version);
     rowMenu.closeIfDetached();
     // Erste Projektzeile im Band: central.scope kommt einzeln, wenn die Folge ohne Projekte ihn übersprungen hat (G 2.1).
-    const hasProjects = projects().length > 0;
+    const hasProjects = anyShown();
     if (guideHadProjects === false && hasProjects) guideTrigger('central.scope');
     guideHadProjects = hasProjects;
     guideRelayout(); // drawDetail ruft es schon; hier nach Liste, Rahmen und Band

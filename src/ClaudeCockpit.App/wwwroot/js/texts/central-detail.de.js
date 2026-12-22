@@ -1,5 +1,5 @@
 // central-detail.de.js – deutsche Texte der Detailseite der Zentrale (Sitzung, Projekt, „Alle Projekte“, Lauf, Willkommen, Nachrichten)
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 export default Object.freeze({
   // Gründe gesperrter Aktionen (Tooltip und Beschreibung des Knopfs)
@@ -16,7 +16,9 @@ export default Object.freeze({
     attach: 'Anhängen',
     resume: 'Fortsetzen',
     newSession: 'Neue Sitzung',
-    forget: 'Aus der Ordnerliste entfernen',
+    hide: 'Projekt ausblenden',
+    unhide: 'Wieder einblenden',
+    hideOpen: 'Dort ist noch eine Sitzung offen.',
     openFolder: 'Ordner öffnen …',
     continueLast: 'Letzte fortsetzen',
     more: 'Weitere Aktionen',

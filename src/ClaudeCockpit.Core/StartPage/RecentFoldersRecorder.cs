@@ -1,32 +1,37 @@
 // RecentFoldersRecorder.cs – Ordnerliste „zuletzt geöffnet“ für Hauptfenster und Zentrale: Eintrag nach einem Start,
-//                            Vergessen, Ordner für die Anzeige und Plan der Sprungliste
-// Stand: 2026-11-20
+//                            Aus- und Einblenden der Projekte, Ordner für die Anzeige und Plan der Sprungliste
+// Stand: 2026-12-22
 namespace ClaudeCockpit.Core.StartPage;
 
 /// <summary>Ordnerliste für Hauptfenster und Zentrale (Regeln im Kopf der Datei).</summary>
 public sealed class RecentFoldersRecorder
 {
-    /// <summary>So lange warten Eintragen und Vergessen höchstens auf den Mutex der Liste.</summary>
+    /// <summary>So lange wartet das Eintragen höchstens auf den Mutex der Liste.</summary>
     public static readonly TimeSpan MutexWait = TimeSpan.FromSeconds(2);
 
     private readonly string _mutexName;
+    private readonly string _hiddenMutexName;
+    private readonly string _hiddenPath;
     private readonly TimeSpan _mutexWait;
 
     /// <param name="path">Datei der Ordnerliste (<c>StartupState.RecentFoldersPath</c>).</param>
     /// <param name="testList">Prüf-Ordnerliste (<c>--cockpit-recent-folders</c>): keine Sprungliste.</param>
     public RecentFoldersRecorder(string path, bool testList)
-        : this(path, testList, RecentFolderStore.MutexName, MutexWait)
+        : this(path, testList, RecentFolderStore.MutexName, MutexWait, HiddenProjectStore.MutexName)
     {
     }
 
-    /// <summary>Mit eigenem Mutex und eigener Wartezeit.</summary>
-    internal RecentFoldersRecorder(string path, bool testList, string mutexName, TimeSpan mutexWait)
+    /// <summary>Mit eigenem Mutex und eigener Wartezeit. Ohne <paramref name="hiddenMutexName"/>
+    /// leitet sich der Mutex der ausgeblendeten Projekte vom eigenen Namen ab, damit kein Test den echten trifft.</summary>
+    internal RecentFoldersRecorder(string path, bool testList, string mutexName, TimeSpan mutexWait, string? hiddenMutexName = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentException.ThrowIfNullOrEmpty(mutexName);
         Path = path;
         IsTestList = testList;
         _mutexName = mutexName;
+        _hiddenMutexName = hiddenMutexName ?? mutexName + ".Hidden";
+        _hiddenPath = HiddenProjectStore.PathBeside(path);
         _mutexWait = mutexWait;
     }
 
@@ -44,13 +49,23 @@ public sealed class RecentFoldersRecorder
         return Task.Run(() => Update(list => RecentFolders.Touch(list, folder, now)), token);
     }
 
-    /// <summary>Nimmt <paramref name="folder"/> aus der Liste (im Hintergrund). false = Liste gesperrt, nicht lesbar oder
-    /// nicht schreibbar.</summary>
-    public Task<bool> ForgetAsync(string folder, CancellationToken token = default)
+    /// <summary>Blendet <paramref name="folder"/> in der Zentrale ab <paramref name="now"/> aus (im Hintergrund). false =
+    /// Datei gesperrt, nicht lesbar oder nicht schreibbar.</summary>
+    public Task<bool> HideAsync(string folder, DateTimeOffset now, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(folder);
-        return Task.Run(() => Update(list => RecentFolders.Remove(list, folder)), token);
+        return Task.Run(() => UpdateHidden(list => HiddenProjects.Hide(list, folder, now)), token);
     }
+
+    /// <summary>Blendet <paramref name="folder"/> wieder ein (im Hintergrund). false wie bei <see cref="HideAsync"/>.</summary>
+    public Task<bool> UnhideAsync(string folder, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        return Task.Run(() => UpdateHidden(list => HiddenProjects.Unhide(list, folder)), token);
+    }
+
+    /// <summary>Die ausgeblendeten Projekte, synchron (nur im Hintergrund aufrufen); nicht lesbar → leer.</summary>
+    public IReadOnlyList<HiddenProject> Hidden() => HiddenProjectStore.Read(_hiddenPath);
 
     /// <summary>Ordner für die Anzeige, synchron (nur im Hintergrund aufrufen): vorhanden, Name und – mit
     /// <paramref name="withBranches"/> – Branch.</summary>
@@ -66,9 +81,13 @@ public sealed class RecentFoldersRecorder
     public Task<IReadOnlyList<JumpEntry>?> JumpEntriesAsync(CancellationToken token = default)
     {
         if (IsTestList) return Task.FromResult<IReadOnlyList<JumpEntry>?>(null);
-        return Task.Run<IReadOnlyList<JumpEntry>?>(() => JumpListPlan.Build(RecentFolderStore.Read(Path), Directory.Exists), token);
+        return Task.Run<IReadOnlyList<JumpEntry>?>(
+            () => JumpListPlan.Build(RecentFolderStore.Read(Path), Directory.Exists, Hidden()), token);
     }
 
     private bool Update(Func<IReadOnlyList<RecentFolder>, IReadOnlyList<RecentFolder>> change) =>
         RecentFolderStore.Update(Path, change, _mutexWait, _mutexName) is not null;
+
+    private bool UpdateHidden(Func<IReadOnlyList<HiddenProject>, IReadOnlyList<HiddenProject>> change) =>
+        HiddenProjectStore.Update(_hiddenPath, change, _mutexWait, _hiddenMutexName) is not null;
 }

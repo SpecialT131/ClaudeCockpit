@@ -1,5 +1,5 @@
 // RecentFolders.cs – Logik der gemeinsamen Ordnerliste „zuletzt geöffnet“ (Startseite und Sprungliste)
-// Stand: 2026-11-09
+// Stand: 2026-12-22
 using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -43,14 +43,6 @@ public static class RecentFolders
             .Prepend(new RecentFolder(normalized, now))
             .Take(Max)
             .ToArray();
-    }
-
-    /// <summary>Entfernt jeden Eintrag für denselben Ordner wie <paramref name="path"/>; die übrigen bleiben.</summary>
-    public static IReadOnlyList<RecentFolder> Remove(IReadOnlyList<RecentFolder> list, string path)
-    {
-        ArgumentNullException.ThrowIfNull(list);
-        ArgumentNullException.ThrowIfNull(path);
-        return list.Where(f => !SamePath(f.Path, path)).ToArray();
     }
 
     /// <summary>Normalisierte Form eines vollständigen Pfads; „X:“ → „X:\“ ohne GetFullPath; Pfade ohne Laufwerk

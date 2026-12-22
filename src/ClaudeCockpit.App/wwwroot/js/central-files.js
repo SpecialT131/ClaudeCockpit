@@ -1,7 +1,7 @@
 // central-files.js – Bereich „Dateien“ der Zentrale: Suche, Trefferliste, „Nicht committet“ und Vorschau je Projekt
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 
-import { el, onPress, placeInOrder, scrollWithin, setAttr, setClass, setData, setHidden, setText } from './dom.js';
+import { dropAttr, el, onPress, placeInOrder, scrollWithin, setAttr, setClass, setData, setHidden, setText } from './dom.js';
 import { attachListMenu, createMenuHold } from './context-menu.js';
 import { fileKind, pathKey } from './file-kinds.js';
 import { createFolderSearch } from './folder-search.js';
@@ -24,7 +24,7 @@ const plainKey = ev => !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposi
  */
 export function createCentralFiles(root, {
   send, doc = globalThis.document, fileMenu = null, renderer = null, log = null, onEscape = () => {}, onKey = null,
-  onForget = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id),
+  onHide = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id),
 } = {}) {
   const post = (type, fields) => send(type, fields);
   const icon = (code, cls = 'wb-icon') => el('span', { className: cls, attrs: { 'aria-hidden': 'true' }, text: code });
@@ -36,10 +36,10 @@ export function createCentralFiles(root, {
   const emptyText = el('p', { className: 'wb-empty__text' });
   const emptyBox = el('div', { className: 'wb-empty' }, emptyIcon, emptyTitle, emptyText);
   const missingTitle = el('b', { className: 'wb-callout__title', text: TEXTS.missingTitle });
-  const forgetButton = el('button', { className: 'wb-btn', attrs: { type: 'button' } }, el('span', { className: 'wb-btn__label', text: TEXTS.forget }));
+  const hideButton = el('button', { className: 'wb-btn', attrs: { type: 'button' } }, el('span', { className: 'wb-btn__label', text: TEXTS.hide }));
   const missing = el('div', { className: 'wb-callout wb-callout--warn', dataset: { level: 'warn' } }, icon(FILES_ICONS.warn),
     el('div', { className: 'wb-callout__body' }, missingTitle, el('p', { className: 'wb-callout__text', text: TEXTS.missingText }),
-      el('div', { className: 'wb-actions' }, forgetButton)));
+      el('div', { className: 'wb-actions' }, hideButton)));
   const emptyPad = el('div', { className: 'wb-files__pad' }, emptyBox);
 
   const nameNode = el('h1', { className: 'wb-files__name' });
@@ -674,8 +674,8 @@ export function createCentralFiles(root, {
   onPress(revealButton, () => {
     if (target.kind === 'folder') post('central-reveal', { cwd: target.folder });
   });
-  onPress(forgetButton, () => {
-    if (target.kind === 'folder' && target.inList) onForget(target.folder);
+  onPress(hideButton, () => {
+    if (target.kind === 'folder' && !target.hidden && !target.open) onHide(target.folder);
   });
   onPress(cardEdit, () => {
     if (cardRow) post('open-file', { path: cardRow.path, line: openLineOf(cardRow) });
@@ -720,7 +720,7 @@ export function createCentralFiles(root, {
     // Lag der Fokus in der Karte „Ordner nicht gefunden“ und fällt sie weg, geht er an den Bereich.
     const padFocus = !!active() && emptyPad.contains(active());
     drawAreaBody();
-    const stays = !emptyPad.hidden && emptyPad.contains(active()) && !forgetButton.hidden && !missing.hidden && missing.parentNode === emptyPad;
+    const stays = !emptyPad.hidden && emptyPad.contains(active()) && !hideButton.hidden && !missing.hidden && missing.parentNode === emptyPad;
     if (padFocus && !stays) root.focus({ preventScroll: true });
   }
 
@@ -734,7 +734,12 @@ export function createCentralFiles(root, {
       if (missingFolder) {
         if (missing.parentNode !== emptyPad) emptyPad.append(missing);
         setHidden(missing, false);
-        setHidden(forgetButton, !target.inList);
+        setHidden(hideButton, target.hidden);
+        // Offene Sitzung: gesperrt, aber erreichbar, mit Grund – wie die Knöpfe der Detailseite.
+        for (const [name, value] of [['aria-disabled', 'true'], ['title', TEXTS.hideOpen], ['aria-description', TEXTS.hideOpen]]) {
+          if (target.open) setAttr(hideButton, name, value);
+          else dropAttr(hideButton, name);
+        }
       } else {
         if (missing.parentNode === emptyPad) missing.remove();
         const unknown = target.kind === 'unknown';

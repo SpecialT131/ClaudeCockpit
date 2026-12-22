@@ -3,7 +3,7 @@
   Zweck: Kopfzeile, Voraussetzungen-Leiste, Bereiche, Panel mit Band (Liste, Hinweise, Fuß, Kontingent) und Detailseite, Hinweise,
          Menüs, Dialog und Ablegen. Die Bausteine aus cockpit.css und markdown-detail.css (Hinweise, Menüs, Markdown) lesen
          --wb-* selbst; hier steht nur, was die Werkbank anders macht (Glas, Radien, Höhen, Glyphen).
-  Stand: 2026-12-01
+  Stand: 2026-12-22
 */
 
 /* ---------- Grundlagen ---------- */
@@ -997,6 +997,21 @@
 .wb-row--run.wb-row--end,
 .wb-row--more.wb-row--end {
   padding-left: 30px;
+}
+
+/* Ausgeblendete Projekte: Kopf .wb-row--hgroup am Ende der Liste und die Projekte darunter, gedämpft
+   nur über die Farbe (--wb-band-text-3: 7,3 : 1 auf dem Band, 5,3 : 1 gewählt; das Band ist in beiden Farbsätzen gleich), nie über Deckkraft. */
+.wb-row--hgroup {
+  min-height: 30px;
+  margin-top: var(--wb-space-2);
+  padding-left: 2px;
+  color: var(--wb-text-3);
+}
+
+.wb-row--hidden .wb-row__name,
+.wb-row--hidden > .wb-icon {
+  color: var(--wb-text-3);
+  font-weight: 400;
 }
 
 .wb-list-empty {

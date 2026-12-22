@@ -1,6 +1,6 @@
 // CentralMessagesTests.cs – die feste Liste der Zentrale (CentralMessages.Accepts), der Parser ihrer Nachrichten (central-*)
 //                           und die Host-Nachrichten central-state und central-messages
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClaudeCockpit.Core.AutoTasks;
@@ -22,15 +22,16 @@ public sealed partial class CentralMessagesTests
     private static WebMessage Blank(Type type) =>
         (WebMessage)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
 
-    /// <summary>Die 26 Nachrichten der Seite der Zentrale.</summary>
+    /// <summary>Die Nachrichten der Seite der Zentrale.</summary>
     private static readonly string[] CentralTypes =
     [
         "central-ready", "central-select", "central-front", "central-resume", "central-new", "central-continue-last",
-        "central-attach", "central-open-folder", "central-drop-folder", "central-forget", "central-reveal", "central-copy-id",
+        "central-attach", "central-open-folder", "central-drop-folder", "central-reveal", "central-copy-id",
         "central-messages", "central-refresh", "central-prefs", "central-recheck",
         "central-frame-bounds", "central-side-toggle", "central-side-front", "central-side-end", "central-release",
         "central-reframe", "central-area", "central-side-with", "central-task-continue",
         "central-stats-hint",
+        "central-hide", "central-unhide",
     ];
 
     /// <summary>Dateinachrichten des Bereichs „Dateien“.</summary>
@@ -87,9 +88,9 @@ public sealed partial class CentralMessagesTests
             }
         }
         foreach (var n in Accepted) Assert.Contains(n, names);
-        Assert.Equal(145, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
+        Assert.Equal(146, names.Count);   // ein neuer Typ muss hier bewusst eingeordnet werden
         // Die 26 der Seite der Zentrale und central-open der Hauptseite.
-        Assert.Equal(27, names.Count(n => n.StartsWith("central-", StringComparison.Ordinal)));
+        Assert.Equal(28, names.Count(n => n.StartsWith("central-", StringComparison.Ordinal)));
         Assert.DoesNotContain("central-open", Accepted);
         // die Nachrichten des Rahmens der Hauptseite heißen bewusst nicht central-… (MessageRouter verwirft die).
         Assert.Contains("frame-release", names);
@@ -258,13 +259,14 @@ public sealed partial class CentralMessagesTests
             new CentralReadyMessage(), new CentralSelectMessage(CentralScopes.All, null), new CentralFrontMessage(Sid, null),
             new CentralResumeMessage(Sid), new CentralNewMessage(@"C:\p"), new CentralContinueLastMessage(@"C:\p"),
             new CentralAttachMessage("ab12cd34", @"C:\p"), new CentralOpenFolderMessage(), new CentralDropFolderMessage(),
-            new CentralForgetMessage(@"C:\p"), new CentralRevealMessage(@"C:\p"), new CentralCopyIdMessage(Sid),
+            new CentralRevealMessage(@"C:\p"), new CentralCopyIdMessage(Sid),
             new CentralMessagesRequest(Sid), new CentralRefreshMessage(), new CentralPrefsMessage("project", "30d", false),
             new CentralRecheckMessage(),
             new CentralFrameBoundsMessage(0, 0, 800, 600), new CentralSideToggleMessage(Sid, null, false), new CentralSideFrontMessage(null, null),
             new CentralSideEndMessage(), new CentralReleaseMessage(null, 4711), new CentralReframeMessage(Sid, null),
             new CentralAreaMessage(CentralAreas.Files), new CentralSideWithMessage(Sid, null, null, 4712),
             new CentralTaskContinueMessage("0000000a", "20261117-080000"), new CentralStatsHintMessage(1, CentralStatsHintActions.Seen, [("k", "info")]),
+            new CentralHideMessage(@"C:\p"), new CentralUnhideMessage(@"C:\p"),
         ];
         Assert.Equal(CentralTypes, all.Select(WebMessageParser.TypeName));
         Assert.All(all, m => Assert.False(WebMessageParser.IsTerminalMessage(m)));
@@ -585,7 +587,8 @@ public sealed partial class CentralMessagesTests
                  {
                      ("central-new", new CentralNewMessage(@"C:\proj")),
                      ("central-continue-last", new CentralContinueLastMessage(@"C:\proj")),
-                     ("central-forget", new CentralForgetMessage(@"C:\proj")),
+                     ("central-hide", new CentralHideMessage(@"C:\proj")),
+                     ("central-unhide", new CentralUnhideMessage(@"C:\proj")),
                      ("central-reveal", new CentralRevealMessage(@"C:\proj")),
                  })
         {
@@ -729,7 +732,7 @@ public sealed partial class CentralMessagesTests
     {
         var json = HostMessages.CentralState(State([new CentralRowView(Row(Sid, CentralSource.Cockpit, CockpitStates.Waiting), OpenKind.InCockpit)]));
         Assert.Equal(
-            """{"type":"central-state","version":"1.1.0","sessions":[{"sessionId":"0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e","source":"cockpit","open":"inCockpit","cwd":"C:\\proj","title":"Plan","state":"waiting","waitingFor":"permission","lastActivity":"2026-11-20T10:00:00.000Z","pid":4711,"context":{"used":1000,"size":200000},"model":"claude-opus-5-5","effort":"high","backgroundId":null,"endHint":null,"attached":false,"endedCockpit":false,"frame":"none","front":false,"column":null}],"folders":[{"path":"C:\\proj","name":"proj","branch":"main","lastUsed":"2026-11-20T09:00:00.000Z","exists":true}],"prerequisites":[{"id":"claude","state":"ok","detail":"2.1.330 \u00B7 C:\\x\\claude.exe","hint":null,"link":null}],"canStart":true,"quota":{"windows":[{"name":"five_hour","percent":42,"resetsAt":"2026-11-20T13:00:00.000Z"},{"name":"seven_day","percent":17,"resetsAt":null}],"at":"2026-11-20T10:00:00.000Z","live":true},"reading":{"done":1,"total":3,"percent":40,"paused":false},"agents":"failed","selected":{"scope":"project","key":"C:\\proj","branch":"main"},"frame":null}""",
+            """{"type":"central-state","version":"1.1.0","sessions":[{"sessionId":"0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e","source":"cockpit","open":"inCockpit","cwd":"C:\\proj","title":"Plan","state":"waiting","waitingFor":"permission","lastActivity":"2026-11-20T10:00:00.000Z","pid":4711,"context":{"used":1000,"size":200000},"model":"claude-opus-5-5","effort":"high","backgroundId":null,"endHint":null,"attached":false,"endedCockpit":false,"frame":"none","front":false,"column":null}],"folders":[{"path":"C:\\proj","name":"proj","branch":"main","lastUsed":"2026-11-20T09:00:00.000Z","exists":true}],"prerequisites":[{"id":"claude","state":"ok","detail":"2.1.330 \u00B7 C:\\x\\claude.exe","hint":null,"link":null}],"canStart":true,"quota":{"windows":[{"name":"five_hour","percent":42,"resetsAt":"2026-11-20T13:00:00.000Z"},{"name":"seven_day","percent":17,"resetsAt":null}],"at":"2026-11-20T10:00:00.000Z","live":true},"reading":{"done":1,"total":3,"percent":40,"paused":false},"agents":"failed","selected":{"scope":"project","key":"C:\\proj","branch":"main"},"frame":null,"hidden":[]}""",
             json);
 
         // Leere Felder und eine frühere Sitzung ohne Werte: jedes Feld wird geschrieben, ein fehlendes als null.
@@ -737,7 +740,7 @@ public sealed partial class CentralMessagesTests
             null, CockpitStates.Ended, null, null, null, null, null, null, null, null, "no-conversation"), OpenKind.NotOpen)], [], [], false,
             null, null, CentralAgentsStates.Pending, null);
         Assert.Equal(
-            """{"type":"central-state","version":"1.1.0","sessions":[{"sessionId":"pid:4712","source":"past","open":"notOpen","cwd":null,"title":null,"state":"ended","waitingFor":null,"lastActivity":null,"pid":null,"context":null,"model":null,"effort":null,"backgroundId":null,"endHint":"no-conversation","attached":false,"endedCockpit":false,"frame":"none","front":false,"column":null}],"folders":[],"prerequisites":[],"canStart":false,"quota":null,"reading":null,"agents":"pending","selected":null,"frame":null}""",
+            """{"type":"central-state","version":"1.1.0","sessions":[{"sessionId":"pid:4712","source":"past","open":"notOpen","cwd":null,"title":null,"state":"ended","waitingFor":null,"lastActivity":null,"pid":null,"context":null,"model":null,"effort":null,"backgroundId":null,"endHint":"no-conversation","attached":false,"endedCockpit":false,"frame":"none","front":false,"column":null}],"folders":[],"prerequisites":[],"canStart":false,"quota":null,"reading":null,"agents":"pending","selected":null,"frame":null,"hidden":[]}""",
             HostMessages.CentralState(empty));
 
         // Angehängtes Cockpit: attached true, Kurzkennung in backgroundId; die Seite zeigt die Marke
@@ -750,6 +753,17 @@ public sealed partial class CentralMessagesTests
         var ended = Row(Sid, CentralSource.Past, CockpitStates.Ended) with { EndedCockpit = true };
         Assert.Contains("\"source\":\"past\"", HostMessages.CentralState(State([new CentralRowView(ended, OpenKind.NotOpen)])), StringComparison.Ordinal);
         Assert.Contains("\"attached\":false,\"endedCockpit\":true,\"frame\":\"none\"", HostMessages.CentralState(State([new CentralRowView(ended, OpenKind.NotOpen)])), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void central_state_traegt_die_ausgeblendeten_Projekte()
+    {
+        var json = HostMessages.CentralState(State([]) with
+        {
+            Hidden = [new HiddenProject(@"C:\proj", T0), new HiddenProject(@"C:\Größe", T0.AddMilliseconds(5))],
+        });
+        Assert.EndsWith(""","hidden":[{"path":"C:\\proj","hiddenAt":"2026-11-20T10:00:00.000Z"},{"path":"C:\\Gr\u00F6\u00DFe","hiddenAt":"2026-11-20T10:00:00.005Z"}]}""",
+                        json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -898,15 +912,15 @@ public sealed partial class CentralMessagesTests
         var json = HostMessages.CentralState(state);
         Assert.Contains("\"attached\":false,\"endedCockpit\":false,\"frame\":\"framed\",\"front\":true,\"column\":1}", json, StringComparison.Ordinal);
         Assert.Contains("\"attached\":false,\"endedCockpit\":false,\"frame\":\"detached\",\"front\":false,\"column\":null}", json, StringComparison.Ordinal);
-        Assert.EndsWith(""","selected":{"scope":"project","key":"C:\\proj","branch":"main"},"frame":{"maxColumns":2,"columns":["0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e"]}}""",
+        Assert.EndsWith(""","selected":{"scope":"project","key":"C:\\proj","branch":"main"},"frame":{"maxColumns":2,"columns":["0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e"]},"hidden":[]}""",
                         json, StringComparison.Ordinal);
 
         // Nebeneinander mit drei Spalten (Kennungen der Zeilen, auch pid:‹pid›), ein Rahmen ohne Spalten, kein Rahmen.
-        Assert.EndsWith(""","frame":{"maxColumns":3,"columns":["0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e","pid:4712","1a2b3c4d-0000-4000-8000-000000000001"]}}""",
+        Assert.EndsWith(""","frame":{"maxColumns":3,"columns":["0b1c2d3e-4f5a-6b7c-8d9e-0f1a2b3c4d5e","pid:4712","1a2b3c4d-0000-4000-8000-000000000001"]},"hidden":[]}""",
                         HostMessages.CentralState(State([]) with { Frame = new CentralFrameView(3, [Sid, "pid:4712", other]) }), StringComparison.Ordinal);
-        Assert.EndsWith(""","frame":{"maxColumns":1,"columns":[]}}""",
+        Assert.EndsWith(""","frame":{"maxColumns":1,"columns":[]},"hidden":[]}""",
                         HostMessages.CentralState(State([]) with { Frame = new CentralFrameView(1, []) }), StringComparison.Ordinal);
-        Assert.EndsWith(""","selected":null,"frame":null}""", HostMessages.CentralState(State([]) with { Selected = null }), StringComparison.Ordinal);
+        Assert.EndsWith(""","selected":null,"frame":null,"hidden":[]}""", HostMessages.CentralState(State([]) with { Selected = null }), StringComparison.Ordinal);
 
         // Die Lage steht wie in der Statusdatei (Unbekanntes als Text), ohne Wert none; Spalten 1 bis 3.
         using (var doc = JsonDocument.Parse(HostMessages.CentralState(State([new CentralRowView(framed with { Frame = "neu" }, OpenKind.InCockpit, Column: 2)]))))

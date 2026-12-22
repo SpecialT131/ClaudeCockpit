@@ -1,6 +1,6 @@
 // RecentFoldersRecorderTests.cs – Ordnerliste „zuletzt geöffnet“ für Cockpit und Zentrale (RecentFoldersRecorder):
 //                                 Eintrag nach einem Start, Vergessen, Anzeige der Ordner und Plan der Sprungliste
-// Stand: 2026-11-20
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.StartPage;
 
 namespace ClaudeCockpit.Core.Tests;
@@ -50,23 +50,6 @@ public sealed class RecentFoldersRecorderTests : IDisposable
     }
 
     [Fact]
-    public async Task Vergessen_entfernt_nur_diesen_Ordner()
-    {
-        var recorder = Recorder();
-        var a = Folder("a");
-        var b = Folder("b");
-        await recorder.RecordAsync(a, T0);
-        await recorder.RecordAsync(b, T0.AddMinutes(1));
-
-        Assert.True(await recorder.ForgetAsync(a.ToUpperInvariant() + @"\"));
-        Assert.Equal([new RecentFolder(b, T0.AddMinutes(1))], RecentFolderStore.Read(ListPath));
-
-        // Ein unbekannter Ordner ändert nichts, das Vergessen gelingt trotzdem (die Liste ist lesbar).
-        Assert.True(await recorder.ForgetAsync(_dir.Combine("Projekte", "fehlt")));
-        Assert.Equal([new RecentFolder(b, T0.AddMinutes(1))], RecentFolderStore.Read(ListPath));
-    }
-
-    [Fact]
     public async Task Gesperrt_oder_nicht_lesbar_ergibt_false_und_schreibt_nichts()
     {
         var recorder = Recorder();
@@ -89,7 +72,6 @@ public sealed class RecentFoldersRecorderTests : IDisposable
         {
             Assert.True(held.Wait(TimeSpan.FromSeconds(30)));
             Assert.False(await recorder.RecordAsync(Folder("b"), T0.AddMinutes(1)));
-            Assert.False(await recorder.ForgetAsync(a));
         }
         finally
         {
@@ -103,7 +85,6 @@ public sealed class RecentFoldersRecorderTests : IDisposable
         Directory.CreateDirectory(blocked);
         var other = Recorder(path: blocked);
         Assert.False(await other.RecordAsync(a, T0));
-        Assert.False(await other.ForgetAsync(a));
         Assert.True(Directory.Exists(blocked));
     }
 
@@ -145,7 +126,7 @@ public sealed class RecentFoldersRecorderTests : IDisposable
 
         var entries = await Recorder().JumpEntriesAsync();
         Assert.NotNull(entries);
-        Assert.Equal(Flat(JumpListPlan.Build(RecentFolderStore.Read(ListPath), Directory.Exists)), Flat(entries));
+        Assert.Equal(Flat(JumpListPlan.Build(RecentFolderStore.Read(ListPath), Directory.Exists, [])), Flat(entries));
         Assert.Equal(2, entries.Count);   // der Ordner und „Ordner öffnen …“
         Assert.False(Recorder().IsTestList);
         Assert.Equal(ListPath, Recorder().Path);
@@ -162,6 +143,5 @@ public sealed class RecentFoldersRecorderTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(2), RecentFoldersRecorder.MutexWait);   // wie bisher beim Eintragen
         var recorder = Recorder();
         await Assert.ThrowsAsync<ArgumentNullException>(() => recorder.RecordAsync(null!, T0));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => recorder.ForgetAsync(null!));
     }
 }

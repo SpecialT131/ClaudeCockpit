@@ -14,7 +14,7 @@
 //        data-pick der Teilung (ohne gewählte Datei nimmt die Liste die Höhe), Fokus in Liste oder Vorschau rollt bis zur Teilung.
 //        Doppelklick nach dem Rollen öffnet die Datei des ersten Klicks
 //        (Mausweg mit Klickzahl); Karte „Wähle in der Liste eine Datei …“.
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class CentralFilesTests
@@ -733,7 +733,7 @@ public sealed class CentralFilesTests
         const sent = [];
         const root = document.createElement('main'); root.setAttribute('tabindex', '-1'); document.body.append(root);
         const files = createCentralFiles(root, { send: (type, f) => sent.push({ type, ...f }) });
-        const FOLDER = { kind: 'folder', folder: 'C:\\Alpha', folderKey: 'c:\\alpha', name: 'Alpha', branch: null, exists: true, inList: true };
+        const FOLDER = { kind: 'folder', folder: 'C:\\Alpha', folderKey: 'c:\\alpha', name: 'Alpha', branch: null, exists: true, hidden: false, open: false };
         const upd = (target, f = {}) => files.update({ shown: true, target, hostFolder: target.folderKey ?? null, hostKey: 'k', ...f });
         const allOf = (n, f, out = []) => { if (f(n)) out.push(n); for (const c of n.children) allOf(c, f, out); return out; };
         const nodeOfClass = c => allOf(root, n => n.className === c)[0];
@@ -759,30 +759,49 @@ public sealed class CentralFilesTests
         eq([cardEl().hidden, document.activeElement === cardEl()], [false, true], 'Link zu einer Programmdatei: Fokus auf der Karte');
         """);
 
-    [Fact]   // „Aus der Ordnerliste entfernen“ – der Fokus bleibt im Bereich
-    public void Fokus_nach_Aus_der_Ordnerliste_entfernen_nie_auf_body() => CheckStandalone("""
+    [Fact]   // der Knopf bei fehlendem Ordner
+    public void Projekt_ausblenden_bei_fehlendem_Ordner_mit_Sperre() => CheckStandalone("""
+        const hides = [];
+        const box = document.createElement('main'); document.body.append(box);
+        const area = createCentralFiles(box, { send: () => {}, onHide: cwd => hides.push(cwd) });
+        const show = f => area.update({ shown: true, target: { ...FOLDER, exists: false, ...f }, hostFolder: 'c:\\alpha', hostKey: 'k' });
+        const button = () => { const b = allOf(box, n => n.tagName === 'BUTTON' && n.textContent === 'Projekt ausblenden')[0];
+          b.fire('click', { detail: 1 }); return [b.hidden === true, b.getAttribute('aria-disabled'), b.getAttribute('title'), b.getAttribute('aria-description'), hides.length]; };
+        const REASON = 'Dort ist noch eine Sitzung offen.';
+        show({ open: true });
+        eq(button(), [false, 'true', REASON, REASON, 0], 'offene Sitzung: gesperrt mit Grund, ohne Wirkung');
+        show({});
+        eq([button(), hides], [[false, null, null, null, 1], ['C:\\Alpha']], 'frei: blendet aus, kein Grund mehr am Knopf');
+        show({ hidden: true });
+        eq(button()[0], true, 'schon ausgeblendet: kein Knopf');
+        """);
+
+    [Fact]   // „Projekt ausblenden“ – der Fokus bleibt im Bereich
+    public void Fokus_nach_Projekt_ausblenden_nie_auf_body() => CheckStandalone("""
         upd({ ...FOLDER, exists: false });
-        const forgetBtn = allOf(root, n => n.tagName === 'BUTTON' && n.textContent === 'Aus der Ordnerliste entfernen')[0];
-        eq(!!forgetBtn && !forgetBtn.hidden, true, 'Karte „Ordner nicht gefunden“ mit dem Knopf');
-        forgetBtn.focus();
+        const hideBtn = allOf(root, n => n.tagName === 'BUTTON' && n.textContent === 'Projekt ausblenden')[0];
+        eq(!!hideBtn && !hideBtn.hidden, true, 'Karte „Ordner nicht gefunden“ mit dem Knopf');
+        hideBtn.focus();
         upd({ kind: 'none' });
         eq([document.activeElement === document.body, document.activeElement === root], [false, true], 'Karte weg: Fokus auf dem Bereich');
         """);
 
     [Fact]   // Reine Regeln
     public void Reine_Regeln_des_Bereichs() => Check("""
-        const projectsList = [{ key: PK, cwd: P, name: 'Alpha', branch: 'main', exists: true, inList: true },
-          { key: 'p:x:\\weg', cwd: 'X:\\weg', name: 'weg', branch: null, exists: false, inList: true }];
+        const projectsList = [{ key: PK, cwd: P, name: 'Alpha', branch: 'main', exists: true, hidden: true, open: false },
+          { key: 'p:x:\\weg', cwd: 'X:\\weg', name: 'weg', branch: null, exists: false, hidden: false, open: true }];
         const sessions = [row(G(1), { cwd: P }), row(G(2), { cwd: null })];
         eq(filesTarget('all', { sessions, projects: projectsList }), { kind: 'none' }, 'Alle Projekte');
         eq(filesTarget('side', { sessions, projects: projectsList }), { kind: 'none' }, 'Nebeneinander');
         eq(filesTarget(PK, { sessions, projects: projectsList }), { kind: 'folder', folder: P, folderKey: 'c:\\projekte\\alpha', name: 'Alpha', branch: 'main',
-          exists: true, inList: true }, 'Projekt');
-        eq(filesTarget('s:' + G(1), { sessions, projects: projectsList }).folderKey, 'c:\\projekte\\alpha', 'Sitzung mit Ordner');
+          exists: true, hidden: true, open: false }, 'Projekt, auch ein ausgeblendetes');
+        const inside = filesTarget('s:' + G(1), { sessions, projects: projectsList });
+        eq([inside.folderKey, inside.hidden, inside.open], ['c:\\projekte\\alpha', true, false], 'Sitzung mit Ordner');
         eq(filesTarget('s:' + G(2), { sessions, projects: projectsList }), { kind: 'unknown' }, 'Sitzung ohne Ordner');
         eq(filesTarget('s:' + G(9), { sessions, projects: projectsList, remembered: { key: 's:' + G(9), row: row(G(9), { cwd: P }) } }).kind, 'folder',
           'fehlende Zeile: der gemerkte Stand gilt');
-        eq(filesTarget('p:x:\\weg', { sessions, projects: projectsList }).exists, false, 'Ordner fehlt');
+        const gone = filesTarget('p:x:\\weg', { sessions, projects: projectsList });
+        eq([gone.exists, gone.hidden, gone.open], [false, false, true], 'Ordner fehlt');
         eq([filesTabState('sessions', { kind: 'none' }), filesTabState('sessions', { kind: 'unknown' }), filesTabState('files', { kind: 'none' }),
             filesTabState('sessions', { kind: 'folder' })],
           [{ disabled: true, reason: 'Projekt links wählen' }, { disabled: true, reason: 'Ordner unbekannt' }, { disabled: false, reason: null },
@@ -843,7 +862,7 @@ public sealed class CentralFilesTests
             FILES_TEXTS.searchName === filesTexts.mode.folderLabel, FILES_TEXTS.noChanges === filesTexts.git.empty,
             FILES_TEXTS.loading === agentDetailTexts.view.loading, FILES_TEXTS.unknownTitle === centralListTexts.list.unknownFolder,
             FILES_TEXTS.missingTitle === centralListTexts.list.folderMissing, FILES_TEXTS.clear === centralListTexts.list.clearSearch,
-            FILES_TEXTS.forget === centralDetailTexts.actions.forget, FILES_TEXTS.preview === previewTexts.pane.previewText,
+            FILES_TEXTS.hide === centralDetailTexts.actions.hide, FILES_TEXTS.preview === previewTexts.pane.previewText,
             FILES_TAB_REASONS.unknown === centralListTexts.list.unknownFolder],
           [true, true, true, true, true, true, true, true, true, true, true], 'Sätze aus E2 und Task 6/7 importiert');
         const P = 'C:\\P';

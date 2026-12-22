@@ -1,5 +1,5 @@
 // CentralFormatTests.cs – Tests für central-format.js
-// Stand: 2026-12-09
+// Stand: 2026-12-22
 namespace ClaudeCockpit.App.JsTests;
 
 public sealed class CentralFormatTests
@@ -106,13 +106,13 @@ public sealed class CentralFormatTests
         eq(groups.map(g => g.name), ['Gamma', 'Beta', 'Alpha', 'Epsilon', 'Delta', 'Weg', 'Ordner unbekannt'],
           'wartend zuerst, dann laufend, dann nach letzter Aktivität; Ordner unbekannt am Ende');
         const alpha = groups[2];
-        eq([alpha.cwd, alpha.branch, alpha.exists, alpha.inList, alpha.last], ['C:\\Projekte\\Alpha', 'feat/zentrale-7a-1', true, true, at(2026, 11, 20, 14, 0)],
+        eq([alpha.cwd, alpha.branch, alpha.exists, alpha.last], ['C:\\Projekte\\Alpha', 'feat/zentrale-7a-1', true, at(2026, 11, 20, 14, 0)],
           'Pfad, Branch und Name aus der Ordnerliste, letzte Aktivität');
         eq(ids(alpha.sessions), ['a3', 'a2', 'a1'], 'Groß/Klein und „\\“ am Ende zählen nicht; fertig, ruhig, früher');
         eq([groups[0].waiting, groups[0].running, groups[1].waiting, groups[1].running], [1, 0, 0, 1], 'Zähler der Zusammenfassung');
-        eq([groups[0].inList, groups[0].exists], [false, true], 'Projekt nur aus Sitzungen');
+        eq(groups[0].exists, true, 'Projekt nur aus Sitzungen');
         eq([groups[4].sessions.length, groups[4].last], [0, at(2026, 11, 19, 10, 0)], 'Ordner der Liste ohne Sitzung, Zeit aus lastUsed');
-        eq([groups[5].exists, groups[5].inList], [false, true], 'fehlender Ordner der Liste');
+        eq(groups[5].exists, false, 'fehlender Ordner der Liste');
         const unknown = groups[6];
         eq([unknown.unknown, unknown.cwd, ids(unknown.sessions)], [true, null, ['o1']], 'Sitzungen ohne Ordner');
         eq(groups.slice(0, 6).every(g => g.key === 'p:' + g.cwd.toLowerCase()), true, 'Schlüssel aus dem Ordner, Groß/Klein egal');
@@ -143,8 +143,8 @@ public sealed class CentralFormatTests
         const groups = groupByProject(rows, [], NOW, { runs });
         eq(groups.map(g => g.name), ['Beta', 'kappa', 'Alpha'], 'wartend zuerst; danach nach der Zeit samt Läufen; ein laufender Lauf hebt nicht');
         const [beta, kappa, alpha] = groups;
-        eq([kappa.sessions.length, kappa.runs.map(r => r.key), kappa.waiting, kappa.running, kappa.inList, kappa.cwd, kappa.key],
-          [0, ['r:2'], 0, 0, false, 'k:\\kappa\\', 'p:k:\\kappa'], 'Projekt nur mit Läufen');
+        eq([kappa.sessions.length, kappa.runs.map(r => r.key), kappa.waiting, kappa.running, kappa.cwd, kappa.key],
+          [0, ['r:2'], 0, 0, 'k:\\kappa\\', 'p:k:\\kappa'], 'Projekt nur mit Läufen');
         eq([alpha.lastMs, alpha.last, alpha.when, alpha.runs.map(r => r.key)], [L(2026, 11, 20, 2, 5), at(2026, 11, 20, 2, 5), '02:05', ['r:1']],
           'lastMs vom jüngsten Lauf (sein Ende)');
         eq([kappa.lastMs, beta.runs, beta.waiting], [L(2026, 11, 20, 3, 0), [], 1], 'laufend: Beginn; ohne Läufe leere Liste');
@@ -152,6 +152,22 @@ public sealed class CentralFormatTests
         const plain = groupByProject(rows, [], NOW);
         eq([plain.map(g => g.name), plain.some(g => Object.prototype.hasOwnProperty.call(g, 'runs')), plain[1].lastMs],
           [['Beta', 'Alpha'], false, L(2026, 11, 18, 9, 0)], 'ohne Option unverändert');
+        """);
+
+    [Fact]
+    public void groupByProject_mit_ausgeblendeten_und_offenen_Projekten() => Run("""
+        const rows = [row('a1'), row('b1', { cwd: 'D:\\Beta', lastActivity: at(2026, 11, 19, 9, 0) }), row('o1', { cwd: null })];
+        const hiddenKeys = new Map([['d:\\beta', 'd:/BETA/'], ['k:\\kappa', 'K:\\Kappa\\']]);
+        const openKeys = new Set(['c:\\projekte\\alpha']);
+        const groups = groupByProject(rows, [], NOW, { hiddenKeys, openKeys, runs: [] });
+        eq(groups.map(g => [g.name, g.hidden, g.open]), [['Alpha', false, true], ['Beta', true, false], ['Kappa', true, false], ['Ordner unbekannt', false, false]],
+          'Alpha offen, Beta und Kappa ausgeblendet');
+        const kappa = groups[2];
+        eq(groups.map(p => p.onlyHidden === true), groups.map(p => p === kappa), 'nur Kappa hat keine andere Quelle als die Liste der Ausgeblendeten');
+        eq([kappa.key, kappa.cwd, kappa.sessions, kappa.runs, kappa.last, groups[1].cwd], ['p:k:\\kappa', 'K:\\Kappa\\', [], [], null, 'D:\\Beta'],
+          'Kappa nur aus seinem Pfad; bei Beta geht der Pfad der Sitzung vor');
+        eq(groupByProject(rows, [], NOW).map(g => [g.name, g.hidden, g.open]), [['Alpha', false, false], ['Beta', false, false], ['Ordner unbekannt', false, false]],
+          'ohne die Optionen nichts ausgeblendet');
         """);
 
     [Fact]

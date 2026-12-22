@@ -1,5 +1,5 @@
 // central-list.en.js – englische Texte der Liste der Zentrale (Zustände, Marken, Lagen im Rahmen, Zeilen, Nebeneinander, Läufe)
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 export default Object.freeze({
   states: Object.freeze({ waiting: 'waiting', working: 'running', done: 'done', idle: 'idle', unknown: 'unknown' }),
@@ -71,6 +71,9 @@ export default Object.freeze({
     onlyActiveOff: 'Turn off "Only active"',
     noneInPeriod: 'No session in this period.',
     periodAll: 'Period: All',
+    showHidden: ({ n }) => (n === 1 ? 'Show 1 hidden' : `Show ${n} hidden`),
+    hiddenProjects: ({ n }) => (n === 1 ? '1 hidden project' : `${n} hidden projects`),
+    hiddenWord: 'hidden',
   }),
   side: Object.freeze({
     noClaude: 'Claude Code was not found – see Prerequisites.',

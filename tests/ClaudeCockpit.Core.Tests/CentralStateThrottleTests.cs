@@ -1,7 +1,8 @@
 // CentralStateThrottleTests.cs – Drossel der Zentrale für central-state, den Lesestand und central-quota.json
-// Stand: 2026-11-22
+// Stand: 2026-12-22
 using ClaudeCockpit.Core.Bridge;
 using ClaudeCockpit.Core.Central;
+using ClaudeCockpit.Core.StartPage;
 
 namespace ClaudeCockpit.Core.Tests;
 
@@ -84,6 +85,24 @@ public sealed class CentralStateThrottleTests
         Assert.Equal(CentralSendStep.Later(S(0.65)), throttle.OfferState(S(0.9), minimized: false));
         throttle.Reset();
         Assert.Equal(CentralSendStep.Now, throttle.OfferState(S(0.95), minimized: false, idle));
+    }
+
+    [Fact]
+    public void Aus_und_Einblenden_geht_wie_ein_Zustandswechsel()
+    {
+        var t = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var rows = CentralStateThrottle.StateKey([Row("a", "working")]);
+        var none = CentralStateThrottle.WithHidden(rows, []);
+        var one = CentralStateThrottle.WithHidden(rows, [new HiddenProject(@"C:\a", t)]);
+        Assert.NotEqual(none, one);
+        Assert.NotEqual(one, CentralStateThrottle.WithHidden(rows, [new HiddenProject(@"C:\a", t.AddMilliseconds(1))]));
+        Assert.Equal(one, CentralStateThrottle.WithHidden(rows, [new HiddenProject(@"C:\a", t)]));
+
+        var throttle = new CentralStateThrottle();
+        var now = TimeSpan.FromSeconds(10);
+        throttle.StateSent(now, null, none);
+        Assert.Equal(CentralSend.Later, throttle.OfferState(now + TimeSpan.FromMilliseconds(400), minimized: false, none).Kind);
+        Assert.Equal(CentralSend.Now, throttle.OfferState(now + TimeSpan.FromMilliseconds(400), minimized: false, one).Kind);
     }
 
     [Fact]

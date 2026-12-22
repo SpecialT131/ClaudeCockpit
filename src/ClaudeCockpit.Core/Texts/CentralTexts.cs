@@ -1,5 +1,5 @@
 // CentralTexts.cs – Texte der Zentrale im Kern (Hinweise, Voraussetzungen, Übergabe, Rahmen), je Sprache eine Klasse
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 namespace ClaudeCockpit.Core.Texts;
 
 /// <summary>Texte der Zentrale im Kern in der aktuellen Sprache.</summary>
@@ -13,6 +13,12 @@ public abstract class CentralTexts
 
     /// <summary>Meldung, wenn die Ansicht der Zentrale (Ordnung, Zeitraum, „Nur aktive“) nicht gespeichert wurde.</summary>
     public abstract string CentralPrefsNotSaved(string reason);
+
+    /// <summary>Hinweis, wenn „Projekt ausblenden“ nicht geschrieben werden konnte.</summary>
+    public abstract string HideFailed { get; }
+
+    /// <summary>Hinweis, wenn „Wieder einblenden“ nicht geschrieben werden konnte.</summary>
+    public abstract string UnhideFailed { get; }
 
     // ---- Voraussetzungen der Startseite
 

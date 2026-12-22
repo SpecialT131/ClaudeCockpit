@@ -14,7 +14,7 @@
     <Company>SpecialT131</Company>
     <Authors>SpecialT131</Authors>
     <Copyright>Copyright 2026 SpecialT131</Copyright>
-    <Version>1.8.1</Version>
+    <Version>1.9.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <NeutralLanguage>de-DE</NeutralLanguage>
   </PropertyGroup>

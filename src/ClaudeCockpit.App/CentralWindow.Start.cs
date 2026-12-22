@@ -1,6 +1,6 @@
-// CentralWindow.Start.cs – Start-Teile der Zentrale: Voraussetzungen, Ordnerliste und Vergessen, Ordnerdialog, Ziehen eines
+// CentralWindow.Start.cs – Start-Teile der Zentrale: Voraussetzungen, Ordnerliste, Aus- und Einblenden, Ordnerdialog, Ziehen eines
 //                          Ordners, neue Cockpits starten (ohne sich zu schließen), Sprungliste, Stand central-state
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -15,6 +15,7 @@ using ClaudeCockpit.Core.Config;
 using ClaudeCockpit.Core.Launch;
 using ClaudeCockpit.Core.StartPage;
 using ClaudeCockpit.Core.Windowing;
+using ClaudeCockpit.Core.Texts;
 using Microsoft.Win32;
 
 namespace ClaudeCockpit.App;
@@ -32,6 +33,8 @@ public partial class CentralWindow
     private Task<IReadOnlyList<PrerequisiteItem>>? _prerequisites;     // laufende oder letzte Messung
     private IReadOnlyList<PrerequisiteItem> _lastPrerequisites = [];   // letztes fertiges Ergebnis
     private IReadOnlyList<StartFolderView> _folders = [];             // zuletzt gelesene Ordner
+    private IReadOnlyList<HiddenProject> _hidden = [];                // ausgeblendete Projekte, zuletzt gelesen
+    private int _hiddenRequest;                                       // jüngste Lesung von _hidden
     private bool _canStart;                                           // Claude auffindbar bzw. Voraussetzungen erfüllt
     private int _startDataRequest;                                    // jüngste Anfrage für Ordner und Voraussetzungen
     private bool _stateQueued;                                        // ein Senden von central-state steht aus
@@ -61,6 +64,7 @@ public partial class CentralWindow
         _pickOnFirstReady = _startup.Options?.PickFolder == true;
         _discovery.Start();   // im Hintergrund; „Öffnen mit …“ und die Voraussetzung „Editor“ warten sonst
         _ = MeasurePrerequisites();
+        _ = RefreshHiddenAsync();
         _ = RefreshJumpListAsync();
     }
 
@@ -113,7 +117,33 @@ public partial class CentralWindow
     }
 
     /// <summary>Ordner und Voraussetzungen lesen (Kopf, „central-state“) und senden; kehrt sofort zurück. UI-Thread.</summary>
-    private void RefreshStartData(bool remeasure = false) => _ = RefreshStartDataAsync(remeasure);
+    private void RefreshStartData(bool remeasure = false)
+    {
+        _ = RefreshHiddenAsync();
+        _ = RefreshStartDataAsync(remeasure);
+    }
+
+    /// <summary>Ausgeblendete Projekte im Hintergrund lesen und mit central-state senden (Kopf). UI-Thread, wirft nie.</summary>
+    private async Task RefreshHiddenAsync()
+    {
+        if (IsClosed || _closing || _folderList is not { } list) return;
+        var request = ++_hiddenRequest;
+        try
+        {
+            var hidden = await Task.Run(list.Hidden, _startLifetime.Token);
+            if (request != _hiddenRequest || IsClosed || _closing) return;
+            _hidden = hidden;
+            QueueCentralState();
+        }
+        catch (OperationCanceledException)
+        {
+            // Fenster geschlossen
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"{LogPrefix}Ausgeblendete Projekte nicht gelesen: {ex.GetType().Name}\n{ex.StackTrace}");   // de: Protokoll
+        }
+    }
 
     private async Task RefreshStartDataAsync(bool remeasure)
     {
@@ -163,7 +193,8 @@ public partial class CentralWindow
         QueueCentralState();
     }
 
-    private string StateKeyNow => CentralStateThrottle.WithFolder(_sessionKey, _filesRules.SelectionFolder);
+    private string StateKeyNow =>
+        CentralStateThrottle.WithHidden(CentralStateThrottle.WithFolder(_sessionKey, _filesRules.SelectionFolder), _hidden);
 
     /// <summary>central-state entprellt und gedrosselt senden (Kopf): minimiert nur als veraltet merken; sonst höchstens einmal
     /// je Sekunde (Zeitgeber), dann ein Beitrag je Takt des Dispatchers mit dem Stand von dann. UI-Thread.</summary>
@@ -241,7 +272,8 @@ public partial class CentralWindow
         var agents = _startup.Options is null ? CentralAgentsStates.Off : _book.AgentsState;
         sink.Send(HostMessages.CentralState(new CentralStateView(version, _sessionViews, _folders, _lastPrerequisites, _canStart,
                                                                  _book.Quota, _reading, agents, _selection,
-                                                                 _frames.View(_sessionViews))));   // frame { maxColumns, columns }
+                                                                 _frames.View(_sessionViews),   // frame { maxColumns, columns }
+                                                                 _hidden)));
         _stateThrottle.StateSent(Now(), _reading, StateKeyNow);
     }
 
@@ -254,16 +286,20 @@ public partial class CentralWindow
         _ = RefreshAgentsRunnerAsync("„Erneut prüfen“");   // auch der Läufer von claude agents   // de: Protokoll
     }
 
-    /// <summary>central-forget: Ordner im Hintergrund aus der Liste, dann central-state und Sprungliste. Wirft nie.</summary>
-    private async Task ForgetAsync(string cwd)
+    /// <summary>central-hide und central-unhide (Kopf): im Hintergrund schreiben, dann central-state und Sprungliste;
+    /// gescheitert → Hinweis an die Seite. Wirft nie.</summary>
+    private async Task ChangeHiddenAsync(string cwd, bool hide)
     {
         if (IsClosed || _closing || _folderList is not { } list) return;
+        var written = false;
         try
         {
-            var written = await list.ForgetAsync(cwd, _startLifetime.Token);
+            written = hide
+                ? await list.HideAsync(cwd, DateTimeOffset.UtcNow, _startLifetime.Token)
+                : await list.UnhideAsync(cwd, _startLifetime.Token);
             Log.Info(written
-                ? $"{LogPrefix}Eintrag aus der Ordnerliste entfernt."   // de: Protokoll
-                : $"{LogPrefix}Ordnerliste nicht geändert (gesperrt, nicht lesbar oder nicht schreibbar).");   // de: Protokoll
+                ? $"{LogPrefix}Projekt {(hide ? "ausgeblendet" : "wieder eingeblendet")}."   // de: Protokoll
+                : $"{LogPrefix}Ausgeblendete Projekte nicht geändert (gesperrt, nicht lesbar oder nicht schreibbar).");   // de: Protokoll
         }
         catch (OperationCanceledException) when (_startLifetime.IsCancellationRequested)
         {
@@ -271,9 +307,11 @@ public partial class CentralWindow
         }
         catch (Exception ex)
         {
-            Log.Error($"{LogPrefix}Eintrag nicht entfernt: {ex.GetType().Name}\n{ex.StackTrace}");
+            // auch ein Pfad ohne Laufwerk (ArgumentException): die Seite schickt nur Ordner aus central-state
+            Log.Error($"{LogPrefix}Ausgeblendete Projekte nicht geändert: {ex.GetType().Name}\n{ex.StackTrace}");   // de: Protokoll
         }
-        RefreshStartData();
+        if (!written) Banner("warn", hide ? CentralTexts.Current.HideFailed : CentralTexts.Current.UnhideFailed);
+        await RefreshHiddenAsync();
         await RefreshJumpListAsync();
     }
 

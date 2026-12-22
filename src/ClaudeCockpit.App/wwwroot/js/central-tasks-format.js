@@ -3,7 +3,7 @@
 //        Auswahl links, Filter und ihre Zahlen, Reihenfolge nach Dringlichkeit, Aufklappen beim ersten Zeigen, Zahl und Punkt am
 //        Reiter, Ausführerzeile, Leisten, leere Zustände und was eine Zeile der Liste zeigt samt ihrem Namen für Bildschirmleser.
 //        central-tasks.js und central-tasks-view.js bauen daraus den Bereich; JsTests prüfen die Regeln (CentralTasksFormatTests).
-// Stand: 2026-12-18
+// Stand: 2026-12-22
 
 import { LOG_CLAMP_LINES, folderKey, folderName, logLines, normalizeFrame, sessionTitle } from './central-format.js';
 import { formatTime } from './format.js';
@@ -787,7 +787,7 @@ export function formFolderChips(state, { projects = [], columns = [] } = {}) {
   if (side.length > 0) {
     for (const c of side) add(c.cwd, c.name);
   } else {
-    const recent = (Array.isArray(projects) ? projects : []).filter(p => p && p.unknown !== true && isText(p.cwd))
+    const recent = (Array.isArray(projects) ? projects : []).filter(p => p && p.unknown !== true && p.onlyHidden !== true && isText(p.cwd))
       .map((p, i) => ({ p, i, ms: Number.isFinite(p.lastMs) ? p.lastMs : -Infinity }))
       .sort((a, b) => b.ms - a.ms || a.i - b.i).slice(0, 5);
     for (const { p } of recent) add(p.cwd, p.name);

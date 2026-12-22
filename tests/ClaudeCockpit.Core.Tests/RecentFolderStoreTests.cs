@@ -1,5 +1,5 @@
 // RecentFolderStoreTests.cs – Datei der gemeinsamen Ordnerliste unter einem benannten Mutex (RecentFolderStore)
-// Stand: 2026-11-09
+// Stand: 2026-12-22
 using System.Collections.Concurrent;
 using System.Text;
 using ClaudeCockpit.Core.StartPage;
@@ -41,10 +41,10 @@ public sealed class RecentFolderStoreTests
         Assert.Equal([new RecentFolder(@"D:\Zweiter", T0.AddMinutes(1)), new RecentFolder(@"C:\Projekt", T0)], second);
         Assert.Equal(second, RecentFolderStore.Read(path));
 
-        // Remove über denselben Weg.
-        var removed = RecentFolderStore.Update(path, l => RecentFolders.Remove(l, @"d:\zweiter\"), Wait, mutex);
-        Assert.Equal([new RecentFolder(@"C:\Projekt", T0)], removed);
-        Assert.Equal(removed, RecentFolderStore.Read(path));
+        // Eine kürzere Liste über denselben Weg.
+        var shorter = RecentFolderStore.Update(path, l => l.Skip(1).ToArray(), Wait, mutex);
+        Assert.Equal([new RecentFolder(@"C:\Projekt", T0)], shorter);
+        Assert.Equal(shorter, RecentFolderStore.Read(path));
         Assert.Empty(TmpFiles(dir));
     }
 

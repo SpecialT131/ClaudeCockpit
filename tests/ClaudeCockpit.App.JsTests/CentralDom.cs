@@ -22,7 +22,7 @@
 //        fünfter Reiter „Statistik“ #central-tab-stats (E9D2, ohne Zahl und Punkt) und sein Bereich
 //        #central-panel-stats mit dem festen Gerüst aus central.html (Rollfläche, Kopf mit h1 und Chips, Quellen- und Zählzeile, Leisten,
 //        Sprungleiste, Inhalt mit drei stillen Platzhaltern, leerem Zustand und Abschnitten).
-// Stand: 2026-12-17
+// Stand: 2026-12-22
 namespace ClaudeCockpit.App.JsTests;
 
 internal static class CentralDom
@@ -356,7 +356,7 @@ internal static class CentralDom
         const act = name => walk(detail, n => n.tagName === 'BUTTON' && n.dataset.act === name)[0] ?? null;
         const label = button => button ? text(button, 'wb-btn__label') : null;
         const allowed = ['central-ready', 'central-select', 'central-front', 'central-resume', 'central-new', 'central-continue-last',
-          'central-attach', 'central-open-folder', 'central-drop-folder', 'central-forget', 'central-reveal', 'central-copy-id',
+          'central-attach', 'central-open-folder', 'central-drop-folder', 'central-hide', 'central-unhide', 'central-reveal', 'central-copy-id',
           'central-messages', 'central-refresh', 'central-prefs', 'central-recheck', 'log', 'set-theme',
           'open-config', 'open-link', 'tasks-mcp', 'artifacts-in-app', 'artifact-view-signout', 'command',
           // Teil 7b, Task 3/7: Bereich „Aufgaben“ (CentralMessages.Accepts, Q-11; Pre-flight K-5) – ohne central-tasks-open

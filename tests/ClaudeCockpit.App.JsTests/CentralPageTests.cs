@@ -1,5 +1,5 @@
 // CentralPageTests.cs – Tests für central-page.js und central-detail.js
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -590,7 +590,7 @@ public sealed partial class CentralPageTests
         eq([view().dataset.view, text(view(), 'wb-d__title'), last('central-select')], ['project', 'Alpha', { type: 'central-select', scope: 'project', key: ALPHA }],
           'Projekt gewählt');
         eq(walk(one(view(), 'wb-actions'), n => n.tagName === 'BUTTON').map(b => [b.dataset.act, b.className.includes('primary')]),
-          [['continue-last', true], ['new', false], ['reveal', false], ['more', false]], 'Letzte fortsetzen zuerst; Weitere Aktionen für die Ordnerliste');
+          [['continue-last', true], ['new', false], ['reveal', false], ['more', false]], 'Letzte fortsetzen zuerst; Weitere Aktionen an jedem Projekt mit Ordner');
         act('continue-last').fire('click', { detail: 1 });
         eq(last('central-continue-last'), { type: 'central-continue-last', cwd: ALPHA }, 'Letzte fortsetzen');
         eq(walk(view(), n => n.tagName === 'TH').map(n => n.textContent), ['Zustand', 'Sitzung', 'Zuletzt', 'Kontext'], 'Tabelle');
@@ -619,9 +619,9 @@ public sealed partial class CentralPageTests
         state([], { folders: [folder('E:\\Gamma', { exists: false })] });
         rowEl('p:e:\\gamma').fire('click', { detail: 1 });
         eq([text(view(), 'wb-callout__title'), walk(one(view(), 'wb-actions'), n => n.tagName === 'BUTTON').map(b => b.dataset.act)],
-          ['Ordner nicht gefunden', ['forget', 'open-folder']], 'fehlender Ordner');
-        act('forget').fire('click', { detail: 1 });
-        eq(last('central-forget'), { type: 'central-forget', cwd: 'E:\\Gamma' }, 'aus der Ordnerliste entfernen');
+          ['Ordner nicht gefunden', ['hide', 'open-folder']], 'fehlender Ordner');
+        act('hide').fire('click', { detail: 1 });
+        eq(last('central-hide'), { type: 'central-hide', cwd: 'E:\\Gamma' }, 'Projekt ausblenden');
         state([], { folders: [] });
         eq([view().dataset.view, text(view(), 'wb-empty__title')], ['welcome', 'Willkommen in der Zentrale'], 'nichts da: Willkommen');
         onlyAllowed();
@@ -968,10 +968,10 @@ public sealed partial class CentralPageTests
         const recent = v => v.groups.find(g => g.title === 'Zuletzt').table;
         eq([recent(buildDetailView('all', base)).rows.length, recent(buildDetailView('all', base)).total], [10, 30], 'nur gezeigte Zeilen (Code K3)');
         eq(recent(buildDetailView('all', { ...base, showAll: new Set(['all:recent']) })).rows.length, 30, 'alle mit „Alle n zeigen“');
-        const project = { key: 'p:c:\\x', cwd: 'C:\\x', name: 'x', exists: true, inList: true, sessions: [] };
+        const project = { key: 'p:c:\\x', cwd: 'C:\\x', name: 'x', exists: true, sessions: [] };
         const menu = rowMenuItems({ kind: 'project', project }, { canStart: true, latest: null });
-        eq(menu.items.map(i => i.id ?? i.kind), ['new', 'continue-last', 'separator', 'reveal', 'separator', 'forget'], 'Folge wie die Detailseite (UX K12)');
-        eq(menu.items.find(i => i.id === 'forget').shortcut, 'Delete', 'aria-keyshortcuts für Entf (UX K11)');
+        eq(menu.items.map(i => i.id ?? i.kind), ['new', 'continue-last', 'separator', 'reveal', 'separator', 'hide'], 'Folge wie die Detailseite (UX K12)');
+        eq(menu.items.find(i => i.id === 'hide').shortcut, 'Delete', 'aria-keyshortcuts für Entf (UX K11)');
         const front = rowMenuItems({ kind: 'session', session: row(G(1), { source: 'cockpit', open: 'inCockpit', state: 'idle', pid: 1 }) }, {});
         eq([front.items[0].hint, front.items[0].shortcut], ['Eingabe', 'Enter'], 'Eingabe');
         eq(sessionCallout(row(G(1), { cwd: null })).text,
@@ -981,7 +981,7 @@ public sealed partial class CentralPageTests
         eq([id({}), id({ endHint: 'no-conversation' }), id({ attached: true })], ['noch keine', 'keine (kein Gespräch)', 'keine (angehängt)'], 'Kennung');
         eq(sessionFacts(row(G(2), { endedCockpit: true, pid: 77 }), {}).find(x => x.label === 'Quelle').value, 'Cockpit, Prozess 77', 'Quelle mit Prozess');
         eq([logLines('kurz'), logLines('x'.repeat(2000)), logLines('a\nb\nc')], [1, 28, 3], 'Zeilen eines Eintrags ≈ ⌈Länge/72⌉ je Textzeile');
-        const cached = [{ key: 'p:c:\\cache', cwd: 'C:\\Cache', name: 'Aus dem Cache', exists: true, inList: true, sessions: [] }];
+        const cached = [{ key: 'p:c:\\cache', cwd: 'C:\\Cache', name: 'Aus dem Cache', exists: true, sessions: [] }];
         eq([buildDetailView('p:c:\\cache', { ...base, projects: cached }).title, buildDetailView('p:c:\\cache', base).kind],
           ['Aus dem Cache', 'all'], 'ein gewähltes Projekt kommt aus ctx.projects (Nachprüfung N1), ohne sie wird selbst gruppiert');
         """);

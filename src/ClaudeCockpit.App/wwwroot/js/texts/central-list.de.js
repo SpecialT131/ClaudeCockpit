@@ -1,5 +1,5 @@
 // central-list.de.js – deutsche Texte der Liste der Zentrale (Zustände, Marken, Lagen im Rahmen, Zeilen, Nebeneinander, Läufe)
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 export default Object.freeze({
   // Zustandswörter einer Sitzungszeile (formatState); unknown = Rückfall ohne Zustand.
@@ -77,6 +77,10 @@ export default Object.freeze({
     onlyActiveOff: '„Nur aktive“ ausschalten',
     noneInPeriod: 'Keine Sitzung in diesem Zeitraum.',
     periodAll: 'Zeitraum: Alle',
+    // Abschnitt der ausgeblendeten Projekte am Ende der Liste: Zeile zu und offen, Zusatz im Namen eines Projekts.
+    showHidden: ({ n }) => (n === 1 ? '1 ausgeblendetes anzeigen' : `${n} ausgeblendete anzeigen`),
+    hiddenProjects: ({ n }) => (n === 1 ? '1 ausgeblendetes Projekt' : `${n} ausgeblendete Projekte`),
+    hiddenWord: 'ausgeblendet',
   }),
   // Nebeneinander: Gründe, Hinweise, Ansagen, Beschriftungen und Seite „Nebeneinander“.
   side: Object.freeze({

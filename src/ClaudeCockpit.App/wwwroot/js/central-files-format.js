@@ -2,7 +2,7 @@
 // Zweck: alles am Bereich „Dateien“, was ohne DOM geht: Ordner der Auswahl, Zustand des Reiters, Symbole und Wörter, Inhalt
 //        der Liste (Gruppen, Zeilen, Namen für Bildschirmleser), Statuszeile und was die Vorschau für eine Zeile oder einen
 //        Datei-Link zeigt. central-files.js zeichnet daraus den Bereich; JsTests prüfen die Regeln (CentralFilesTests).
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 
 import { fileKind, pathKey } from './file-kinds.js';
 import { markRanges, searchStatus } from './folder-search.js';
@@ -53,7 +53,8 @@ export const FILES_TEXTS = Object.freeze({
   unknownText: T.texts.unknownText,
   missingTitle: centralListTexts.list.folderMissing,
   missingText: T.texts.missingText,
-  forget: centralDetailTexts.actions.forget,
+  hide: centralDetailTexts.actions.hide,
+  hideOpen: centralDetailTexts.actions.hideOpen,
   reveal: agentDetailTexts.workfiles.revealInExplorer,
   placeholder: T.texts.placeholder,
   searchName: filesTexts.mode.folderLabel,
@@ -88,7 +89,8 @@ export function filesTarget(key, { sessions = [], projects = [], remembered = nu
     if (!project) return { kind: 'none' };
     if (!isText(project.cwd) || folderKey(project.cwd) === null) return { kind: 'unknown' };
     return { kind: 'folder', folder: project.cwd, folderKey: folderKey(project.cwd), name: isText(project.name) ? project.name : folderName(project.cwd),
-      branch: isText(project.branch) ? project.branch : null, exists: project.exists !== false, inList: project.inList === true };
+      branch: isText(project.branch) ? project.branch : null, exists: project.exists !== false,
+      hidden: project.hidden === true, open: project.open === true };
   }
   if (typeof key === 'string' && key.startsWith('s:')) {
     const rows = Array.isArray(sessions) ? sessions : [];
@@ -99,7 +101,7 @@ export function filesTarget(key, { sessions = [], projects = [], remembered = nu
     const project = list.find(p => p && p.key === `p:${fk}`) ?? null;
     return { kind: 'folder', folder: row.cwd, folderKey: fk, name: project && isText(project.name) ? project.name : folderName(row.cwd),
       branch: project && isText(project.branch) ? project.branch : null, exists: !project || project.exists !== false,
-      inList: !!project && project.inList === true };
+      hidden: !!project && project.hidden === true, open: !!project && project.open === true };
   }
   return { kind: 'none' };
 }

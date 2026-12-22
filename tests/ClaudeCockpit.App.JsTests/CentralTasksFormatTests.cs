@@ -1,5 +1,5 @@
 // CentralTasksFormatTests.cs – Tests der reinen Regeln des Bereichs „Aufgaben“ der Zentrale
-// Stand: 2026-12-16
+// Stand: 2026-12-22
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -676,6 +676,8 @@ public sealed class CentralTasksFormatTests
         eq(formFolderChips(state, { projects, columns: [{ cwd: 'E:\\Spalte', name: 'Spalte' }, { cwd: 'C:\\Neu', name: 'Neu' }] }),
           [{ label: 'Spalte', folder: 'E:\\Spalte' }, { label: 'Neu', folder: 'C:\\Neu' }, { label: 'Bericht', folder: 'D:\\Daten\\Bericht' }],
           'Nebeneinander: zuerst die Ordner der Spalten');
+        const veiled = [{ ...projects[0], hidden: true }, { ...proj('Weg', 'K:\\Weg', null), hidden: true, onlyHidden: true }];
+        eq(formFolderChips(null, { projects: veiled }).map(c => c.label), ['Alt'], 'ausgeblendet wie bisher, aber nichts, das nur noch in dieser Liste steht');
         eq(formFolderChips(null, {}), [], 'ohne Stand und Projekte: keine');
         """);
 

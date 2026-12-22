@@ -1,5 +1,5 @@
 // central-detail.en.js – englische Texte der Detailseite der Zentrale (Sitzung, Projekt, „Alle Projekte“, Lauf, Willkommen, Nachrichten)
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 export default Object.freeze({
   reasons: Object.freeze({
@@ -15,7 +15,9 @@ export default Object.freeze({
     attach: 'Attach',
     resume: 'Resume',
     newSession: 'New session',
-    forget: 'Remove from folder list',
+    hide: 'Hide project',
+    unhide: 'Show again',
+    hideOpen: 'A session is still open there.',
     openFolder: 'Open folder…',
     continueLast: 'Resume last',
     more: 'More actions',

@@ -4,7 +4,7 @@
 //        zeigen“, „Ordner unbekannt“ am Ende) und „Nach Zeit“ (Tagesgruppen, das Projekt in der Zeile). Die Daten kommen
 //        aus central-state (sessions, folders, selected), Filter und Ansicht von der Seite. Aufbereitung in
 //        central-format.js.
-// Stand: 2026-12-07
+// Stand: 2026-12-22
 
 import { dropAttr, el, moveFocus, onPress, placeInOrder, scrollWithin, setAttr, setClass, setHidden, setText } from './dom.js';
 import { attachListMenu } from './context-menu.js';
@@ -13,6 +13,7 @@ import {
   CENTRAL_ICONS, contextView, filterCentralRows, filterFolders, folderKey, folderName, formatState, frameLage, groupByProject, groupByTime,
   isActiveRow, rowTime, sessionTitle, sideView, whenText,
 } from './central-format.js';
+import { knownRuns, projectVisibility } from './central-hidden.js';
 import { ANNOUNCE_MS, makeLageMark } from './central-side.js';
 import { centralListTexts as T } from './texts/central-list.js';
 import {
@@ -37,6 +38,8 @@ const SIDE_TITLE = T.list.sideTitle;
 const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 /** Schlüssel der Gruppe für Läufe ohne Ordner (Nach Projekt; wie „Ordner unbekannt“ am Ende der Liste). */
 const UNKNOWN_RUNS_KEY = 't:unknown';
+/** Schlüssel des Abschnitts mit den ausgeblendeten Projekten (letzte Zeile der Liste). */
+const HIDDEN_KEY = 'hidden';
 /** Takt von „läuft seit m:ss“. */
 const RUN_TICK_MS = 1000;
 
@@ -120,7 +123,8 @@ function sessionRow(s, { level, parent = null, group = null, flat, projectText =
 function projectRow(p, open) {
   const count = p.sessions.length;
   const runCount = Array.isArray(p.runs) ? p.runs.length : 0;
-  const expandable = count > 0 || runCount > 0;
+  const hidden = p.hidden === true;
+  const expandable = !hidden && (count > 0 || runCount > 0);
   const expanded = expandable && open;
   const branch = expanded && isText(p.branch) ? p.branch : '';
   // Der Kopf zählt nur eigene Sitzungen, ohne Zeichen für Läufe; ein Projekt nur mit Läufen heißt „keine Sitzungen“ (4.5).
@@ -133,8 +137,9 @@ function projectRow(p, open) {
   if (p.waiting > 0) parts.push(RUNS_TEXTS.waitingTitle(p.waiting));
   if (!p.exists) parts.push(T.list.folderMissing);
   if (branch !== '') parts.push(T.list.branch({ branch }));
+  if (hidden) parts.push(T.list.hiddenWord);
   return {
-    key: p.key, kind: 'project', level: 1, cwd: p.cwd, name: p.name, branch, exists: p.exists, inList: p.inList, expandable,
+    key: p.key, kind: 'project', ...(hidden ? { level: 2, parent: HIDDEN_KEY, end: true } : { level: 1 }), hidden, open: p.open === true, cwd: p.cwd, name: p.name, branch, exists: p.exists, expandable,
     expanded, when: p.when, summary, title: p.cwd, ariaLabel: parts.join(', '), project: p,
   };
 }
@@ -214,6 +219,37 @@ function pushRuns(out, plan, { level, open, end, rowOf }) {
   if (plan.over.size > 0) out.push(runMoreRow(plan, level + 1, end));
 }
 
+/** list geteilt nach test: [trifft nicht zu, trifft zu]. */
+function partition(list, test) {
+  const parts = [[], []];
+  for (const item of list) parts[test(item) ? 1 : 0].push(item);
+  return parts;
+}
+
+/** Ausgeblendetes Projekt mit Treffer in Name, Pfad, Titel einer Sitzung oder Name eines Laufs; ohne Suchtext jedes. */
+function hiddenMatches(p, needle) {
+  if (needle === '') return true;
+  const texts = [p.name, p.cwd, ...p.sessions.map(s => s.title), ...(p.runs ?? []).map(r => r.name)];
+  return texts.some(text => isText(text) && text.toLowerCase().includes(needle));
+}
+
+/** Abschnitt der ausgeblendeten Projekte ans Ende von out; liefert ihre Zahl, 0 = kein Abschnitt. */
+function pushHidden(out, projects, { filter, open, held, order, parentOf }) {
+  const byKey = new Map(filter.onlyActive ? [] : projects.filter(p => hiddenMatches(p, filter.needle)).map(p => [p.key, p]));
+  if (byKey.size === 0) return 0;
+  const keys = held(HIDDEN_KEY, [...byKey.keys()]);
+  order.children.set(HIDDEN_KEY, keys);
+  for (const p of byKey.values()) {
+    parentOf.set(p.key, HIDDEN_KEY);
+    for (const s of p.sessions) parentOf.set(`s:${s.sessionId}`, p.key);
+    for (const run of p.runs ?? []) parentOf.set(run.key, p.key);
+  }
+  const label = open ? T.list.hiddenProjects({ n: byKey.size }) : T.list.showHidden({ n: byKey.size });
+  out.push({ key: HIDDEN_KEY, kind: 'hgroup', level: 1, parent: null, group: null, end: true, count: byKey.size, expanded: open, label, ariaLabel: label });
+  if (open) for (const k of keys) out.push(projectRow(byKey.get(k), false));
+  return byKey.size;
+}
+
 /** aria-setsize und aria-posinset: Ebene 1 gemeinsam, jede tiefere Ebene je Eltern. */
 function setPositions(rows) {
   const top = rows.filter(r => r.kind !== 'group' && r.level === 1);
@@ -263,7 +299,8 @@ export function listEmptyView({ shown = 0, total = 0, folders = 0, filter = null
  * Zeilen der Liste aus dem Stand (Regeln im Kopf).
  * ui = { expanded: Map, defaults: Map, showAll: Set, searchCollapsed: Set, runsSeen: Set, hold: order | null } (nur gelesen).
  * input.taskRuns = Einträge aus central-task-runs (undefined: noch keine Liste – keine Gruppe, kein Platzhalter), input.tasks =
- * tasks-state.tasks oder null (Name, Zustand, „gibt es nicht mehr“; central-runs.js).
+ * tasks-state.tasks oder null (Name, Zustand, „gibt es nicht mehr“; central-runs.js). input.hidden und input.taskRunsError bestimmen die
+ * ausgeblendeten Projekte (central-hidden.js).
  */
 export function buildListRows(input, ui = {}) {
   const src = input && typeof input === 'object' ? input : {};
@@ -278,7 +315,14 @@ export function buildListRows(input, ui = {}) {
   const merged = runsKnown ? mergeTaskRuns({ sessions: allSessions, runs: src.taskRuns, tasks: Array.isArray(src.tasks) ? src.tasks : null })
     : { sessions: allSessions, runs: [] };
   const ownSessions = merged.sessions;
-  const rows = filterCentralRows(ownSessions, src.filter, now, tz);
+  // Ausgeblendete Projekte fallen vor allen Filtern weg; ihr Abschnitt am Ende bildet sich gesondert, ohne den Zeitraum.
+  const { hiddenKeys, openKeys } = projectVisibility({ hidden: src.hidden, sessions: ownSessions, folders: allFolders,
+    runs: runsKnown ? knownRuns(merged.runs, src.taskRunsError) : null });
+  const isHidden = path => hiddenKeys.size > 0 && hiddenKeys.has(folderKey(path));
+  const [shownSessions, hiddenSessions] = partition(ownSessions, s => isHidden(s?.cwd));
+  const [shownFolders, hiddenFolders] = partition(allFolders, f => isHidden(f?.path));
+  const [shownRuns, hiddenRuns] = partition(merged.runs, v => isHidden(v.folder));
+  const rows = filterCentralRows(shownSessions, src.filter, now, tz);
   const expanded = ui.expanded instanceof Map ? ui.expanded : new Map();
   const defaults = ui.defaults instanceof Map ? ui.defaults : new Map();
   const showAll = ui.showAll instanceof Set ? ui.showAll : new Set();
@@ -305,10 +349,10 @@ export function buildListRows(input, ui = {}) {
   for (const f of allFolders) {
     if (f && typeof f === 'object' && isText(f.path) && isText(f.name) && !names.has(folderKey(f.path))) names.set(folderKey(f.path), f.name);
   }
-  const runs = runsKnown ? filterTaskRuns(merged.runs, src.filter, now, tz, names) : [];
+  const runs = runsKnown ? filterTaskRuns(shownRuns, src.filter, now, tz, names) : [];
   const runKeys = new Map(merged.runs.map(v => [v.sessionId.toLowerCase(), v.key]));
   const plan = { held, order, parentOf, limited, showAll };
-  const runOpen = key => (filter.needle !== '' ? !searchCollapsed.has(key) : expanded.get(key) === true);
+  const groupOpen = key => (filter.needle !== '' ? !searchCollapsed.has(key) : expanded.get(key) === true);
 
   if (mode === 'project') {
     const open = new Set();
@@ -318,8 +362,8 @@ export function buildListRows(input, ui = {}) {
         if (key !== null) open.add(key);
       }
     }
-    const groups = groupByProject(rows, filterFolders(allFolders, src.filter), now,
-      runsKnown ? { selected: src.selected, tz, runs } : { selected: src.selected, tz });
+    const groups = groupByProject(rows, filterFolders(shownFolders, src.filter), now,
+      { selected: src.selected, tz, openKeys, runs: runsKnown ? runs : null });
     const projects = groups.filter(g => !g.unknown);
     const orphan = groups.find(g => g.unknown) ?? null;
     const byKey = new Map(projects.map(p => [p.key, p]));
@@ -358,7 +402,7 @@ export function buildListRows(input, ui = {}) {
       if (keys.length > MAX_PROJECT_SESSIONS) out.push(moreRow(key, everything ? 0 : keys.length - MAX_PROJECT_SESSIONS, everything));
       // Gruppe unten im Projekt, nach den Sitzungen und „weitere“; Läufe auf Ebene 3.
       if (runPlan) {
-        pushRuns(out, runPlan, { level: 2, open: runOpen(runPlan.key), end: false,
+        pushRuns(out, runPlan, { level: 2, open: groupOpen(runPlan.key), end: false,
           rowOf: (view, level) => runRow(view, { level, parent: runPlan.key, end: false, now, tz, frame }) });
       }
     }
@@ -377,7 +421,7 @@ export function buildListRows(input, ui = {}) {
     const orphanRuns = runs.filter(v => folderKey(v.folder) === null);
     if (orphanRuns.length > 0) {
       const runPlan = planRuns(UNKNOWN_RUNS_KEY, null, orphanRuns, plan);
-      pushRuns(out, runPlan, { level: 1, open: runOpen(runPlan.key), end: true,
+      pushRuns(out, runPlan, { level: 1, open: groupOpen(runPlan.key), end: true,
         rowOf: (view, level) => runRow(view, { level, parent: runPlan.key, end: true, projectPart: UNKNOWN_FOLDER, now, tz, frame }) });
     }
   } else {
@@ -401,7 +445,7 @@ export function buildListRows(input, ui = {}) {
     // „Nach Zeit“: eine eigene Gruppe „Aufgaben“ am Ende, Ebene 1, nicht klebend; Läufe auf Ebene 2 mit dem Projekt in Zeile 2.
     if (runs.length > 0) {
       const runPlan = planRuns(TASK_RUNS_TIME_KEY, null, runs, plan);
-      pushRuns(out, runPlan, { level: 1, open: runOpen(runPlan.key), end: true, rowOf: (view, level) => {
+      pushRuns(out, runPlan, { level: 1, open: groupOpen(runPlan.key), end: true, rowOf: (view, level) => {
         const fk = folderKey(view.folder);
         const name = fk === null ? '' : names.get(fk) ?? folderName(view.folder);
         return runRow(view, { level, parent: runPlan.key, end: true, projectText: name !== '' ? name : UNKNOWN_FOLDER, ariaProject: name,
@@ -410,14 +454,24 @@ export function buildListRows(input, ui = {}) {
     }
   }
 
-  setPositions(out);
   const shown = out.filter(r => r.kind === 'project' || r.kind === 'session' || r.kind === 'tgroup' || r.kind === 'run').length;
   const total = ownSessions.filter(s => s && typeof s === 'object' && isText(s.sessionId)).length;
   const folderCount = allFolders.filter(f => f && typeof f === 'object' && isText(f.path)).length;
-  const empty = listEmptyView({ shown, total, folders: folderCount, filter: src.filter, runs: merged.runs.length });
+  const hiddenCount = hiddenKeys.size === 0 ? 0 : pushHidden(out,
+    groupByProject(hiddenSessions, hiddenFolders, now, { selected: src.selected, tz, hiddenKeys, openKeys, runs: runsKnown ? hiddenRuns : null }),
+    { filter, open: groupOpen(HIDDEN_KEY), held, order, parentOf });
+  setPositions(out);
+  // Der leere Satz gilt den sichtbaren Zeilen: nicht, wenn die Suche nur unten trifft, und nicht, wenn es sonst nichts gibt.
+  const nothingElse = shownSessions.length + shownFolders.length + shownRuns.length === 0;
+  const empty = hiddenCount > 0 && (filter.needle !== '' || nothingElse) ? null
+    : listEmptyView({ shown, total, folders: folderCount, filter: src.filter, runs: merged.runs.length });
   return { rows: out, byKey: new Map(out.map(r => [r.key, r])), empty, order, parentOf, firstSeen, runFirstSeen, limited, runKeys,
     count: rows.length };
 }
+
+/** Köpfe, die nur klappen: Gruppe „Aufgaben“ und Abschnitt der ausgeblendeten Projekte. */
+const isFoldHead = row => row.kind === 'tgroup' || row.kind === 'hgroup';
+const canFold = row => isFoldHead(row) || (row.kind === 'project' && row.expandable === true);
 
 /** Pfeile, Pos1 und Ende im Baum: Fokus, aufklappen, zuklappen; nichts zu tun → null. */
 export function listStep(rows, currentKey, key) {
@@ -430,8 +484,9 @@ export function listStep(rows, currentKey, key) {
   const at = list.findIndex(r => r.key === currentKey);
   if (at < 0) return null;
   const row = list[at];
-  // Projekt und Kopf der Gruppe „Aufgaben“ klappen: → auf bzw. zur ersten Zeile darunter, ← zu bzw. zum Elternteil.
-  const opens = (row.kind === 'project' && row.expandable) || row.kind === 'tgroup';
+  // Projekt, Kopf der Gruppe „Aufgaben“ und Abschnitt der Ausgeblendeten klappen: → auf bzw. zur ersten Zeile darunter,
+  // ← zu bzw. zum Elternteil.
+  const opens = canFold(row);
   if (key === 'ArrowRight') {
     if (!opens) return null;
     if (!row.expanded) return { expand: row.key };
@@ -439,8 +494,7 @@ export function listStep(rows, currentKey, key) {
     return child && child.parent === row.key ? { focus: child.key } : null;
   }
   if (key === 'ArrowLeft') {
-    if (row.kind === 'project') return row.expanded ? { collapse: row.key } : null;
-    if (row.kind === 'tgroup' && row.expanded) return { collapse: row.key };
+    if (opens && row.expanded) return { collapse: row.key };
     return row.level >= 2 && row.parent ? { focus: row.parent } : null;
   }
   return null;
@@ -501,7 +555,7 @@ function setStyleVar(node, name, value) {
  * @param {HTMLElement} root Rollbehälter
  */
 export function createCentralList(root, {
-  onSelect = () => {}, onActivate = () => {}, onContext = null, onForget = () => {}, onToggle = () => {},
+  onSelect = () => {}, onActivate = () => {}, onContext = null, onHide = () => {}, onToggle = () => {},
   onEmptyAction = () => {}, onSideToggle = () => {}, held = () => false, label = T.list.treeLabel, doc = globalThis.document,
   now = () => Date.now(),
 } = {}) {
@@ -636,6 +690,15 @@ export function createCentralList(root, {
           icon(CENTRAL_ICONS.tasks), el('span', { className: 'wb-row__name', text: RUNS_TEXTS.group }), count, marks),
         chevIcon, count, marks, markSig: null,
       };
+    } else if (row.kind === 'hgroup') {
+      // Abschnitt der ausgeblendeten Projekte: Pfeil und Satz mit der Zahl, sonst nichts.
+      const chevIcon = icon(CENTRAL_ICONS.collapsed);
+      const name = el('span', { className: 'wb-row__name' });
+      rec = {
+        node: el('div', { className: 'wb-row wb-row--hgroup wb-row--end', attrs, dataset },
+          el('span', { className: 'wb-chev', attrs: { 'aria-hidden': 'true' } }, chevIcon), name),
+        chevIcon, name,
+      };
     } else if (row.kind === 'run') {
       // Lauf (4.2): Zeile 1 Zustandssymbol, Name, Punkt „ungesehen“, Zeit; Zeile 2 Zustandswort, Projekt (Nach Zeit), „Im Cockpit offen“, Lage.
       const stateIcon = icon('');
@@ -694,7 +757,7 @@ export function createCentralList(root, {
 
   function fillProject(rec, row) {
     const n = rec.node;
-    setClass(n, row.exists ? 'wb-row wb-row--project' : 'wb-row wb-row--project wb-row--missing');
+    setClass(n, `wb-row wb-row--project${row.exists ? '' : ' wb-row--missing'}${row.hidden ? ' wb-row--hidden wb-row--end' : ''}`);
     setText(rec.name, row.name);
     setAttr(n, 'title', row.title);
     setAttr(n, 'aria-label', row.ariaLabel);
@@ -713,6 +776,13 @@ export function createCentralList(root, {
     else dropAttr(rec.sum, 'title');
     setHidden(rec.sum, !sum);
     setText(rec.time, row.when);
+  }
+
+  function fillHidden(rec, row) {
+    setText(rec.chevIcon, row.expanded ? CENTRAL_ICONS.expanded : CENTRAL_ICONS.collapsed);
+    setText(rec.name, row.label);
+    setAttr(rec.node, 'aria-expanded', row.expanded ? 'true' : 'false');
+    setAttr(rec.node, 'aria-label', row.ariaLabel);
   }
 
   function fillGroup(rec, row) {
@@ -763,6 +833,7 @@ export function createCentralList(root, {
     } else if (row.kind === 'project') fillProject(rec, row);
     else if (row.kind === 'session') fillSession(rec, row);
     else if (row.kind === 'tgroup') fillGroup(rec, row);
+    else if (row.kind === 'hgroup') fillHidden(rec, row);
     else if (row.kind === 'run') fillRun(rec, row);
     else if (row.kind === 'more') {
       // „weitere“ der Läufe: Ebene 3 im Projekt (deep), am Ende der Liste wie die Läufe dort (end).
@@ -789,12 +860,12 @@ export function createCentralList(root, {
     if (hadFocus && !kids.includes(emptyButton)) focusList(false);
   }
 
-  /** Nächste, sonst vorige noch gezeigte Zeile nach `lost` in der alten Folge `order`. */
-  function neighbour(order, lost) {
+  /** Nächste, sonst vorige noch gezeigte Zeile nach `lost` in der alten Folge `order`; stays(key) = sie steht noch an ihrem Platz. */
+  function neighbour(order, lost, stays) {
     const at = order.indexOf(lost);
     if (at < 0) return null;
-    for (let i = at + 1; i < order.length; i++) if (isFocusable(order[i])) return order[i];
-    for (let i = at - 1; i >= 0; i--) if (isFocusable(order[i])) return order[i];
+    for (let i = at + 1; i < order.length; i++) if (stays(order[i])) return order[i];
+    for (let i = at - 1; i >= 0; i--) if (stays(order[i])) return order[i];
     return null;
   }
 
@@ -854,21 +925,30 @@ export function createCentralList(root, {
     }
     placeInOrder(tree, nodes);
     built = result;
+    // Ein Projekt, das gerade in den Abschnitt der Ausgeblendeten gewandert ist, gilt wie eine verschwundene Zeile; zurück an
+    // seinen Platz folgt ihm der Fokus.
+    const movedAway = key => {
+      const was = previous ? previous.byKey.get(key) : null;
+      const is = result.byKey.get(key);
+      return !!was && !!is && is.hidden === true && was.hidden === false;
+    };
+    const stays = key => isFocusable(key) && !movedAway(key);
 
     if (hadFocus !== null) {
       let key = hadFocus;
-      if (!isFocusable(key)) {
+      if (!stays(key)) {
         const asRun = runKeyOf(result, hadFocus);
         if (hadFollow !== null && isFocusable(hadFollow)) key = hadFollow;
         else if (asRun !== null && isFocusable(asRun)) key = asRun;
-        else if (focusKey !== hadFocus && isFocusable(focusKey)) key = focusKey;
-        else key = runAncestor(previous, hadFocus) ?? neighbour(before, hadFocus) ?? tabStopKey();
+        else if (focusKey !== hadFocus && stays(focusKey)) key = focusKey;
+        else key = runAncestor(previous, hadFocus, stays) ?? neighbour(before, hadFocus, stays) ?? tabStopKey();
         focusKey = key;
       }
       markAll();
       const rec = key !== null ? records.get(key) : null;
       if (rec && doc.activeElement !== rec.node) rec.node.focus({ preventScroll: true });
     } else {
+      if (movedAway(focusKey)) focusKey = neighbour(before, focusKey, stays) ?? focusKey;
       markAll();
     }
     drawEmpty(result.empty);
@@ -881,10 +961,10 @@ export function createCentralList(root, {
    * Verschwindet eine Zeile der Gruppe „Aufgaben“ (Lauf, „weitere“, Kopf) mit dem Fokus, geht er auf den Kopf bzw. das Projekt
    * – über die Eltern des vorigen Stands; andere Zeilen nehmen die Nachbarn wie bisher.
    */
-  function runAncestor(previous, key) {
+  function runAncestor(previous, key, stays) {
     const row = previous ? previous.byKey.get(key) : null;
     if (!row || !(row.kind === 'run' || row.kind === 'tgroup' || (row.kind === 'more' && key.startsWith('mt:')))) return null;
-    for (let r = row; r && r.parent; r = previous.byKey.get(r.parent) ?? null) if (isFocusable(r.parent)) return r.parent;
+    for (let r = row; r && r.parent; r = previous.byKey.get(r.parent) ?? null) if (stays(r.parent)) return r.parent;
     return null;
   }
 
@@ -1028,10 +1108,10 @@ export function createCentralList(root, {
     return false;
   }
 
-  /** Projekt oder Kopf der Gruppe „Aufgaben“ auf- bzw. zuklappen; → true, wenn sich etwas änderte. */
+  /** Projekt, Kopf der Gruppe „Aufgaben“ oder Abschnitt der Ausgeblendeten auf- bzw. zuklappen; → true, wenn sich etwas änderte. */
   function toggle(key, open) {
     const row = rowOf(key);
-    if (!row || !((row.kind === 'project' && row.expandable) || row.kind === 'tgroup')) return false;
+    if (!row || !canFold(row)) return false;
     const next = typeof open === 'boolean' ? open : !row.expanded;
     if (next === row.expanded) return false;
     const inside = focusUnder(key);
@@ -1075,7 +1155,7 @@ export function createCentralList(root, {
       toggleMore(row);
       return;
     }
-    if (row.kind === 'tgroup') {
+    if (isFoldHead(row)) {
       toggle(key); // Eingabe am Kopf klappt nur, wählt nichts und ruft kein onActivate
       return;
     }
@@ -1089,6 +1169,8 @@ export function createCentralList(root, {
     if (!built) return;
     const chain = [];
     for (let k = built.parentOf.get(key); k; k = built.parentOf.get(k)) chain.push(k);
+    // Ein ausgeblendetes Projekt ist ein Blatt: nur sein Abschnitt klappt auf.
+    if (chain[chain.length - 1] === HIDDEN_KEY) chain.splice(0, chain.length - 1);
     if (chain.length === 0) return;
     let changed = false;
     for (const parent of chain) {
@@ -1131,14 +1213,14 @@ export function createCentralList(root, {
     } else if (key === 'Enter') {
       ev.preventDefault();
       if (!ev.repeat) activate(rec.key);
-    } else if (isSpace(ev) && rec.kind === 'tgroup') {
+    } else if (isSpace(ev) && isFoldHead(rec)) {
       ev.preventDefault(); // Leertaste am Kopf klappt, ohne Wiederholung; die Liste rollt nicht
       if (!ev.repeat) toggle(rec.key);
     } else if (key === 'Delete') {
       const row = rowOf(rec.key);
-      if (!row || row.kind !== 'project' || !row.inList) return;
+      if (!row || row.kind !== 'project' || !isText(row.cwd) || row.hidden) return;
       ev.preventDefault();
-      if (!ev.repeat) onForget(rec.key, infoOf(rec.key, 'key', false));
+      if (!ev.repeat && !row.open) onHide(rec.key, infoOf(rec.key, 'key', false));
     }
   });
 
@@ -1147,7 +1229,7 @@ export function createCentralList(root, {
     if (!rec || rec.kind === 'group') return;
     const row = rowOf(rec.key);
     if (!row) return;
-    if (row.kind === 'tgroup') {
+    if (isFoldHead(row)) {
       // Klick auf den Kopf (ganze Zeile, auch der Pfeil) klappt und wählt nichts; der zweite Klick eines Doppelklicks zählt nicht.
       if (typeof ev.detail === 'number' && ev.detail >= 2) return;
       focusKey = row.key;
@@ -1232,6 +1314,9 @@ export function createCentralList(root, {
       // Gruppe „Aufgaben“: ohne Liste (undefined) keine Gruppe; tasks = tasks-state.tasks oder null.
       taskRuns: Array.isArray(next.taskRuns) ? next.taskRuns : undefined,
       tasks: Array.isArray(next.tasks) ? next.tasks : null,
+      // Ausgeblendete Projekte (central-hidden.js): Liste des Hosts und ob die Läufe lesbar sind.
+      hidden: Array.isArray(next.hidden) ? next.hidden : [],
+      taskRunsError: next.taskRunsError ?? null,
     };
     if (tree.getAttribute('aria-busy') !== 'false') {
       setAttr(tree, 'aria-busy', 'false');
@@ -1244,13 +1329,14 @@ export function createCentralList(root, {
   return {
     update,
     refresh: () => draw(),
-    select(key, { focus = false, reveal = false } = {}) {
+    /** Auswahl setzen; keepFocus lässt den Tab-Halt stehen. */
+    select(key, { focus = false, reveal = false, keepFocus = false } = {}) {
       if (!isText(key)) return false;
       // Eine Sitzung, die als Lauf steht, ist ihre Laufzeile.
       const target = runKeyOf(built, key) ?? key;
       if (reveal) revealKey(target);
       selectedKey = target;
-      focusKey = target;
+      if (!keepFocus) focusKey = target;
       markAll();
       if (focus) return focusRow(target, true);
       return isFocusable(target);

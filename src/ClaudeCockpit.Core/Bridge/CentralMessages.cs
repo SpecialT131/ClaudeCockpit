@@ -1,9 +1,9 @@
 // CentralMessages.cs – die feste Liste der Nachrichten, die das Fenster der Zentrale (central.html) vom Host annimmt
 // Zweck: Nichts aus der
 //        Zentrale erreicht Claude. Der Router des Fensters fragt Accepts vor seinem switch; alles
-//        andere wird verworfen (je Typ einmal ins Protokoll, mit dem Grund). Angenommen: die 16 Nachrichten der Seite
+//        andere wird verworfen (je Typ einmal ins Protokoll, mit dem Grund). Angenommen: die 17 Nachrichten der Seite
 //        (central-ready, central-select, central-front, central-resume, central-new, central-continue-last, central-attach,
-//        central-open-folder, central-drop-folder, central-forget, central-reveal, central-copy-id, central-messages,
+//        central-open-folder, central-drop-folder, central-hide, central-unhide, central-reveal, central-copy-id, central-messages,
 //        central-refresh, central-prefs, central-recheck), die gemeinsamen log, set-theme, open-config
 //        und open-link, die Einträge des Menüs ⚙ wie im Cockpit:
 //        tasks-mcp, stats-mcp, artifacts-in-app, artifact-view-signout, und command nur mit dem Namen close (Alt+F4 wie in den übrigen
@@ -30,7 +30,8 @@
 //        dazu artifact-tab (Reiter der Anzeige; kein central-…, 26 bleiben).
 //        dazu central-stats-hint (126 Typen, 27 central-…).
 //        dazu guide-request, guide-seen, guide-reset und guide-enabled (kein central-…-Typ); nicht guide-offer (nur Hauptseite).
-// Stand: 2026-12-17
+//        Seit „Projekte ausblenden“: central-hide und central-unhide statt des Entfernens aus der Ordnerliste (146 Typen, 28 central-…).
+// Stand: 2026-12-22
 namespace ClaudeCockpit.Core.Bridge;
 
 public static class CentralMessages
@@ -51,7 +52,8 @@ public static class CentralMessages
             case CentralAttachMessage:
             case CentralOpenFolderMessage:
             case CentralDropFolderMessage:
-            case CentralForgetMessage:
+            case CentralHideMessage:
+            case CentralUnhideMessage:
             case CentralRevealMessage:
             case CentralCopyIdMessage:
             case CentralMessagesRequest:
@@ -103,7 +105,7 @@ public static class CentralMessages
             case OpenConfigMessage:
             case OpenLinkMessage:
             case TasksMcpMessage:
-            case StatsMcpMessage:   // Menü ⚙ wie tasks-mcp (kein central-…-Typ, Zähler 27 bleibt)
+            case StatsMcpMessage:   // Menü ⚙ wie tasks-mcp (kein central-…-Typ)
             case UpdateCheckNowMessage:   // Menü ⚙ der Zentrale
             case UpdateAutoCheckMessage:
             case UpdateOpenNotesMessage:

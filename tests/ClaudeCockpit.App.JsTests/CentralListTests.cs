@@ -10,7 +10,7 @@
 //        Lage-Marken (data-lage, gefüllt/umrandet, Tooltip, Wort im Namen, Ort in der Zeile), Zeile
 //        „Nebeneinander“ nur ab zwei Spalten, Strg+Klick und Strg+Leertaste (onSideToggle, ohne Wiederholung, Pfeile nie),
 //        Eingabe und Kontextmenü an „Nebeneinander“.
-// Stand: 2026-12-08
+// Stand: 2026-12-22
 using System.Text.RegularExpressions;
 
 namespace ClaudeCockpit.App.JsTests;
@@ -58,7 +58,7 @@ public sealed partial class CentralListTests
             onSelect: (key, info) => calls.push(['select', key, info.source, info.changed]),
             onActivate: key => calls.push(['activate', key]),
             onContext: (key, info, place) => calls.push(['context', key, place.via]),
-            onForget: key => calls.push(['forget', key]),
+            onHide: key => calls.push(['hide', key]),
             onEmptyAction: id => calls.push(['empty', id]),
           }, options));
           return { root, list, tree: one(root, 'wb-tree') };
@@ -235,13 +235,13 @@ public sealed partial class CentralListTests
         press(document.activeElement, 'Delete', { repeat: true });
         press(document.activeElement, 'Delete', { ctrlKey: true });
         press(document.activeElement, 'Delete');
-        eq(calls, [['forget', pG]], 'Entf am Ordner der Liste: einmal, ohne Zusatztaste');
-        list.select(pD, { focus: true });
+        eq(calls, [['hide', pG]], 'Entf an einem Projekt: einmal, ohne Zusatztaste');
+        list.select(pB, { focus: true });
         calls.length = 0;
         press(document.activeElement, 'Delete');
         list.select('s:b-run', { focus: true });
         press(document.activeElement, 'Delete');
-        eq(calls, [], 'Entf an anderen Zeilen: nichts');
+        eq(calls, [], 'Entf an einem Projekt mit offener Sitzung und an einer Sitzung: nichts');
         press(document.activeElement, 'ContextMenu');
         list.select(pB, { focus: true });
         press(document.activeElement, 'F10', { shiftKey: true });
